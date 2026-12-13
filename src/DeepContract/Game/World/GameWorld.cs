@@ -33,12 +33,23 @@ namespace DeepContract.Game.World
         public readonly List<WorldChunk> Chunks = new List<WorldChunk>();
         public readonly Boat Boat = new Boat();
         public readonly AirVents Vents = new AirVents();
+        public readonly List<Wreck> Wrecks;
 
         public GameWorld(int seed)
         {
             Seed = seed;
-            Seabed = new Seabed(seed);
-            Vents.Generate(seed, Seabed);
+            Wrecks = World.Wrecks.PlanSites(seed);
+            Seabed = new Seabed(seed, Wrecks);
+            World.Wrecks.Settle(Wrecks, Seabed);
+            Vents.Generate(seed, Seabed, Wrecks);
+        }
+
+        /// <summary>True if a point is inside (or right next to) a wreck's hull.</summary>
+        public bool InWreck(Vector3 p, float margin)
+        {
+            for (int i = 0; i < Wrecks.Count; i++)
+                if (Wrecks[i].Contains(p, margin)) return true;
+            return false;
         }
 
         /// <summary>Builds all meshes. Heavy; call once while a loading message is showing.</summary>
@@ -50,6 +61,17 @@ namespace DeepContract.Game.World
             for (int cz = 0; cz < chunksZ; cz++)
                 for (int cx = 0; cx < chunksX; cx++)
                     Chunks.Add(BuildChunk(device, b, cx, cz));
+
+            // Each wreck is its own drawable chunk spanning whatever terrain chunks it lies across.
+            for (int i = 0; i < Wrecks.Count; i++)
+            {
+                b.Clear();
+                var rng = new SeededRandom(Seed ^ (0x77 + i * 131));
+                World.Wrecks.Build(b, Colliders, Wrecks[i], ref rng);
+                var chunk = new WorldChunk(Wrecks[i].Bounds);
+                Flush(device, b, chunk);
+                Chunks.Add(chunk);
+            }
             Boat.Build(device, b, Seabed);
         }
 
@@ -140,11 +162,18 @@ namespace DeepContract.Game.World
             float centreX = x0 + size * 0.5f;
             Zone zone = WorldLayout.ZoneAt(centreX);
 
-            // Helper: random point in this chunk sitting on the seabed.
+            // Helper: random point in this chunk sitting on the seabed, outside any wreck.
             Vector3 Spot(ref SeededRandom r)
             {
-                float x = x0 + r.Range(0f, size), z = z0 + r.Range(0f, size);
-                return new Vector3(x, Seabed.HeightAt(x, z), z);
+                Vector3 p = default;
+                for (int attempt = 0; attempt < 4; attempt++)
+                {
+                    float x = x0 + r.Range(0f, size), z = z0 + r.Range(0f, size);
+                    p = new Vector3(x, Seabed.HeightAt(x, z), z);
+                    if (!InWreck(p, 1f)) return p;
+                }
+                // Somewhere harmless if the chunk is mostly wreck: far below anything visible.
+                return p + new Vector3(0f, -50f, 0f);
             }
 
             int rocks = zone switch { Zone.Reef => 5, Zone.Kelp => 5, Zone.Wreck => 7, Zone.Cliff => 9, _ => 6 };

@@ -41,7 +41,7 @@ namespace DeepContract.Game.Oxygen
         /// <summary>Vent the diver is breathing from this frame (or touching, for a lure), else null.</summary>
         public AirVent Current { get; private set; }
 
-        public void Generate(int seed, Seabed seabed)
+        public void Generate(int seed, Seabed seabed, List<Wreck> wrecks)
         {
             Vents.Clear();
             var rng = new SeededRandom(seed ^ 0x0A1B2);
@@ -58,7 +58,10 @@ namespace DeepContract.Game.Oxygen
                         x = rng.Range(starts[z] + 4f, ends[z] - 4f);
                         zz = rng.Range(-76f, 76f);
                         if (MathF.Abs(x) < 14f && MathF.Abs(zz) < 10f) continue;
-                        if (!TooClose(x, zz, 22f)) break;
+                        bool inWreck = false;
+                        for (int w = 0; w < wrecks.Count; w++)
+                            if (wrecks[w].Contains(new Vector3(x, seabed.HeightAt(x, zz), zz), 3f)) inWreck = true;
+                        if (!inWreck && !TooClose(x, zz, 22f)) break;
                     }
                     float ground = seabed.HeightAt(x, zz);
                     var v = new AirVent

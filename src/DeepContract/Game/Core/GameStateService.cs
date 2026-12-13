@@ -64,11 +64,59 @@ namespace DeepContract.Game.Core
         public float Pulse;
         public float PressureStress;
         public float DepthRating = 120f;
-        public int SpareCanisters;
         public float Battery = 1f;
         public bool BatteryLow;
 
+        // ---- Contract and money ----
+        public int Credits;
+        public int ContractNumber = 1;
+        public int Quota;
+        public int Deposited;
+        public int DaysLeft;
+        public string TargetName = "";
+        public int TargetsDeposited;
+        public int TargetsRequired;
+        public int TargetBonus;
+
+        // ---- Hands ----
+        public const int SlotCount = 4;
+        public readonly string[] SlotName = new string[SlotCount];
+        public readonly int[] SlotValue = new int[SlotCount];
+        public readonly float[] SlotKg = new float[SlotCount];
+        public readonly bool[] SlotIsTool = new bool[SlotCount];
+        /// <summary>Tool charge 0..1, or -1 if it has none.</summary>
+        public readonly float[] SlotCharge = new float[SlotCount];
+        public readonly bool[] SlotIsTarget = new bool[SlotCount];
+        public int ActiveSlot;
+        public float LoadKg;
+        /// <summary>Swim speed multiplier from carried weight.</summary>
+        public float LoadFactor = 1f;
+        /// <summary>What interact would do (empty if nothing), without the key.</summary>
+        public string Prompt = "";
+        /// <summary>Hint for using the item in hand ("" if none).</summary>
+        public string UseHint = "";
+        public bool ScooterRunning;
+
+        // ---- Winch basket ----
+        public bool BasketOwned;
+        public string BasketStatus = "";
+        public int BasketItems;
+        public int BasketValue;
+
+        // ---- Terminal ----
+        public bool TerminalOpen;
+        public int TerminalIndex;
+        /// <summary>Shop item the UI asked to buy (-1 = none). The game clears it.</summary>
+        public int PurchaseRequest = -1;
+        /// <summary>Set by the UI's close button.</summary>
+        public bool TerminalCloseRequested;
+        public string TerminalMessage = "";
+        /// <summary>Per shop item: null if it can be bought now, else why not ("Owned", "Can't afford"...).</summary>
+        public string[] ShopStatus = Array.Empty<string>();
+
         // ---- Death ----
+        /// <summary>Value of salvage dropped where you died.</summary>
+        public int SalvageLost;
         public bool Dead;
         public DeathCause DeathCause;
         public string DeathMemo = "";

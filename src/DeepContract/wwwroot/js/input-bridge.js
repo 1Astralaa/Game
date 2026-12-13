@@ -12,6 +12,7 @@
         touched: false,
         mouseActive: false,
         renderScale: 1,
+        releasedByGame: false,
     };
 
     function canvas() { return document.getElementById('theCanvas'); }
@@ -32,8 +33,26 @@
         takeMouseDY() { const v = state.dy; state.dy = 0; return v; },
         isPointerLocked() { return document.pointerLockElement === canvas() && !!canvas(); },
         setWantPointerLock(want) {
+            const was = state.wantLock;
             state.wantLock = want;
-            if (!want && document.pointerLockElement) document.exitPointerLock();
+            if (!want && document.pointerLockElement) {
+                // The game took the mouse back (a menu opened): remember to return it.
+                state.releasedByGame = true;
+                document.exitPointerLock();
+            }
+            if (want && !was && state.releasedByGame) {
+                state.releasedByGame = false;
+                // Browsers only allow locking right after a user gesture; the key press or
+                // click that closed the menu usually still counts. If not, "Click to dive" shows.
+                const c = canvas();
+                const active = !navigator.userActivation || navigator.userActivation.isActive;
+                if (c && active && !window.dcInput.isPointerLocked()) {
+                    try {
+                        const p = c.requestPointerLock();
+                        if (p && p.catch) p.catch(() => { });
+                    } catch { }
+                }
+            }
         },
         takeTouched() { const v = state.touched; state.touched = false; return v; },
         takeMouseActivity() { const v = state.mouseActive; state.mouseActive = false; return v; },

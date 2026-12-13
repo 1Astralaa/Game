@@ -80,6 +80,18 @@ namespace DeepContract.Pages
         [JSInvokable]
         public static string DebugVents() => DeepContractGame.DescribeVents();
 
+        /// <summary>Testing aid: lists the wrecks. <c>DotNet.invokeMethod('DeepContract', 'DebugWrecks')</c></summary>
+        [JSInvokable]
+        public static string DebugWrecks() => DeepContractGame.DescribeWrecks();
+
+        /// <summary>Testing aid: lists items on the seabed. <c>DotNet.invokeMethod('DeepContract', 'DebugItems')</c></summary>
+        [JSInvokable]
+        public static string DebugItems() => DeepContractGame.DescribeItems();
+
+        /// <summary>Testing aid: adds credits. <c>DotNet.invokeMethod('DeepContract', 'DebugCredits', 1000)</c></summary>
+        [JSInvokable]
+        public static void DebugCredits(int amount) => DeepContractGame.RequestCredits(amount);
+
         public void Dispose()
         {
             _selfRef?.Dispose();

@@ -30,6 +30,9 @@ namespace DeepContract.Game.Player
             On = false;
         }
 
+        /// <summary>Fits a bigger battery without recharging it.</summary>
+        public void SetBatterySeconds(float seconds) => _batterySeconds = MathF.Max(1f, seconds);
+
         /// <summary>Returns false (and stays off) if the battery is flat.</summary>
         public bool Toggle()
         {

@@ -18,6 +18,19 @@ else
 
     @if (!GameState.Dead)
     {
+        @* ---- Contract ---- *@
+        <div class="contract">
+            <div class="row head"><span>CONTRACT #@GameState.ContractNumber</span><span>@GameState.DaysLeft days left</span></div>
+            <div class="row"><span>Quota</span><span class="@(GameState.Deposited >= GameState.Quota ? "met" : "")">$@GameState.Deposited / $@GameState.Quota</span></div>
+            <div class="bar"><div class="fill @(GameState.Deposited >= GameState.Quota ? "met" : "")" style="width:@Pct(Math.Min(100f, GameState.Quota > 0 ? GameState.Deposited * 100f / GameState.Quota : 0f))"></div></div>
+            <div class="row"><span>Target</span><span class="@(GameState.TargetsDeposited >= GameState.TargetsRequired ? "met" : "")">@GameState.TargetName @GameState.TargetsDeposited/@GameState.TargetsRequired</span></div>
+            <div class="row"><span>Credits</span><span class="credits">$@GameState.Credits</span></div>
+            @if (GameState.BasketOwned)
+            {
+                <div class="row"><span>Basket</span><span>@GameState.BasketStatus@(GameState.BasketItems > 0 ? $" · {GameState.BasketItems} · ${GameState.BasketValue}" : "")</span></div>
+            }
+        </div>
+
         @* ---- Compass ---- *@
         <div class="compass">
             <div class="compass-strip">
@@ -78,7 +91,6 @@ else
             </div>
             <div class="o2-foot">
                 <span>Pulse @GameState.Pulse.ToString("0") bpm</span>
-                @if (GameState.SpareCanisters > 0) { <span>· Spare ×@GameState.SpareCanisters</span> }
             </div>
         </div>
 
@@ -93,6 +105,40 @@ else
             </div>
             <div class="small">battery @((GameState.Battery * 100f).ToString("0"))% · charges at the boat</div>
         </div>
+
+        @* ---- Hands ---- *@
+        <div class="hands">
+            <div class="slots">
+                @for (int i = 0; i < GameStateService.SlotCount; i++)
+                {
+                    <div class="slot @(i == GameState.ActiveSlot ? "active" : "") @(GameState.SlotName[i] == null ? "empty" : "") @(GameState.SlotIsTarget[i] ? "target" : "")">
+                        <span class="num">@(i + 1)</span>
+                        @if (GameState.SlotName[i] != null)
+                        {
+                            <span class="name">@GameState.SlotName[i]</span>
+                            <span class="meta">@(GameState.SlotIsTool[i] ? "tool" : "$" + GameState.SlotValue[i]) · @GameState.SlotKg[i].ToString("0.#") kg</span>
+                            @if (GameState.SlotCharge[i] >= 0f)
+                            {
+                                <div class="charge"><div class="fill" style="width:@Pct(GameState.SlotCharge[i] * 100f)"></div></div>
+                            }
+                        }
+                    </div>
+                }
+            </div>
+            <div class="load @(GameState.LoadFactor < 0.7f ? "heavy" : "")">
+                Load @GameState.LoadKg.ToString("0.#") kg@(GameState.LoadKg > 0f ? $" · swim speed {GameState.LoadFactor * 100f:0}%" : "")
+            </div>
+        </div>
+
+        <div class="crosshair"></div>
+        @if (GameState.Prompt.Length > 0)
+        {
+            <div class="prompt"><span class="key">@InteractKey</span>@GameState.Prompt</div>
+        }
+        else if (GameState.UseHint.Length > 0)
+        {
+            <div class="prompt use"><span class="key">@UseKey</span>@GameState.UseHint</div>
+        }
 
         @if (GameState.OutOfAir)
         {
@@ -110,7 +156,7 @@ else
             </div>
         }
 
-        @if (ShowClickPrompt)
+        @if (ShowClickPrompt && !GameState.TerminalOpen)
         {
             <div class="click-prompt">
                 <div class="big">Click to dive</div>
@@ -126,7 +172,10 @@ else
             </div>
         }
 
-        <div class="hints">@Hints(GameState.ActiveDevice)</div>
+        @if (!GameState.TerminalOpen)
+        {
+            <div class="hints">@Hints(GameState.ActiveDevice)</div>
+        }
     }
 }
 
@@ -188,10 +237,13 @@ else
 
     private static string Hints(InputDevice d) => d switch
     {
-        InputDevice.Gamepad => "Left stick swim · Right stick look · A up · B down · LT sprint · Y torch · Back quality",
+        InputDevice.Gamepad => "L-stick swim · R-stick look · A up · B down · LT sprint · Y torch · X interact · RB drop · RT use · D-pad slots · Back quality",
         InputDevice.Touch => "",
-        _ => "WASD swim · Mouse look · Space up · C down · Shift sprint · F torch · F2 quality",
+        _ => "WASD swim · Mouse look · Space up · C down · Shift sprint · F torch · E interact · Q drop · Click use · 1–4 slots · F2 quality",
     };
+
+    private string InteractKey => GameState.ActiveDevice == InputDevice.Gamepad ? "X" : "E";
+    private string UseKey => GameState.ActiveDevice == InputDevice.Gamepad ? "RT" : "Click";
 
     public void Dispose() => _timer?.Dispose();
 }

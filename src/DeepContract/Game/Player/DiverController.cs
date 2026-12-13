@@ -32,9 +32,16 @@ namespace DeepContract.Game.Player
         /// <summary>Metres below the surface (0 when surfaced).</summary>
         public float Depth => MathF.Max(0f, -Position.Y);
         public float Speed => Velocity.Length();
-        /// <summary>True while sprint-swimming (uses more O2 from Milestone 3).</summary>
+        /// <summary>True while sprint-swimming (uses almost twice the air).</summary>
         public bool Sprinting { get; private set; }
 
+        /// <summary>Kilograms carried: slows you down and drags you towards the seabed.</summary>
+        public float CarriedKg;
+        /// <summary>True while a scooter is pulling you along this frame.</summary>
+        public bool ScooterThrust;
+        public const float ScooterSpeed = 7f;
+        /// <summary>Swim speed multiplier from carried weight (1 = unladen).</summary>
+        public float LoadFactor => 1f / (1f + CarriedKg / 40f);
         private float _swimPhase;
         private float _roll;
 
@@ -63,7 +70,16 @@ namespace DeepContract.Game.Player
             float waterY = WaterSurface.HeightAt(Position.X, Position.Z, time);
             Surfaced = Position.Y > waterY - 0.25f;
 
-            Vector3 target = wish * (Sprinting ? SprintSpeed : SwimSpeed);
+            Vector3 target = wish * ((Sprinting ? SprintSpeed : SwimSpeed) * LoadFactor);
+            if (ScooterThrust)
+            {
+                // The scooter drags you where you look; your own kicking just steers.
+                target = forward * (ScooterSpeed * (0.6f + 0.4f * LoadFactor)) + right * (input.Move.X * 1.5f);
+                swimming = true;
+                Sprinting = false;
+            }
+            // Heavy loads pull you down unless you swim up.
+            if (!Surfaced) target.Y -= CarriedKg * 0.012f;
             // Slow ocean current and a little buoyancy when not steering vertically.
             target += new Vector3(MathF.Sin(time * 0.11f) * 0.08f, 0f, MathF.Cos(time * 0.13f) * 0.06f);
             if (MathF.Abs(input.Move.Y) < 0.1f && !Surfaced)

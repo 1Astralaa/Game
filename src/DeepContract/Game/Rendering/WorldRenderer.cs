@@ -2,6 +2,7 @@ using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using DeepContract.Game.Core;
+using DeepContract.Game.Loot;
 using DeepContract.Game.Rendering.Shaders;
 using DeepContract.Game.World;
 
@@ -28,6 +29,10 @@ namespace DeepContract.Game.Rendering
         private readonly QuadCloud _shaftCloud;
         private readonly SurfaceGrid _surfaceGrid;
         private readonly Dome _dome;
+        private readonly Mesh[] _itemMeshes;
+        private readonly Mesh _tagMesh;
+        private readonly Mesh _cableMesh;
+        private ItemManager _items;
         private readonly BoundingFrustum _frustum = new BoundingFrustum(Matrix.Identity);
 
         private static readonly RasterizerState NoCull = RasterizerState.CullNone;
@@ -47,6 +52,9 @@ namespace DeepContract.Game.Rendering
             _sky = new SkyEffect(device);
             _bubbles = new BubbleEffect(device);
             _bubbleColumns = new BubbleColumns(device, world.Vents);
+            _itemMeshes = ItemMeshes.BuildAll(device);
+            _tagMesh = ItemMeshes.BuildTag(device);
+            _cableMesh = ItemMeshes.BuildCable(device);
 
             var rng = new SeededRandom(seed ^ 0x5EED);
             _snowCloud = new QuadCloud(device, QualityProfile.MaxSnowParticles,
@@ -59,6 +67,11 @@ namespace DeepContract.Game.Rendering
             _snow.Settings = new Vector4(SnowBox, 0.035f, 1f, 0f);
             _shafts.Settings = new Vector3(ShaftBox, 55f, 1.6f);
         }
+
+        public void SetItems(ItemManager items) => _items = items;
+
+        /// <summary>The item the diver is looking at (drawn highlighted), or null.</summary>
+        public WorldItem Highlight;
 
         public void Draw(GameWorld world, FrameEnvironment env, Camera camera, in QualityProfile quality, float visibility)
         {
@@ -108,6 +121,8 @@ namespace DeepContract.Game.Rendering
             world.Boat.Mesh.Draw(_device);
             _world.World = Matrix.Identity;
 
+            if (_items != null) DrawItems(world, env, MathF.Min(maxDist, 70f));
+
             // 3. Ocean surface, visible from both sides.
             _device.RasterizerState = NoCull;
             float snap = SurfaceGrid.CellSize * 2f;
@@ -143,8 +158,74 @@ namespace DeepContract.Game.Rendering
             _device.RasterizerState = RasterizerState.CullCounterClockwise;
         }
 
+        private void DrawItems(GameWorld world, FrameEnvironment env, float maxDist)
+        {
+            float maxSq = maxDist * maxDist;
+            var items = _items.Items;
+            for (int i = 0; i < items.Count; i++)
+            {
+                WorldItem it = items[i];
+                if (it.State != ItemState.InWorld) continue;
+                if (Vector3.DistanceSquared(it.Position, env.CamPos) > maxSq) continue;
+                var sphere = new BoundingSphere(it.Center, 1f);
+                if (!_frustum.Intersects(sphere)) continue;
+                _world.SetEmissive(it == Highlight ? new Vector3(0.35f, 0.32f, 0.2f) : Vector3.Zero);
+                _world.World = it.World;
+                _world.Apply();
+                _itemMeshes[it.Def.Index].Draw(_device);
+            }
+
+            // The Company's salvage tags: small yellow diamonds that blink, even in the dark.
+            for (int i = 0; i < items.Count; i++)
+            {
+                WorldItem it = items[i];
+                if (it.State != ItemState.InWorld) continue;
+                if (Vector3.DistanceSquared(it.Position, env.CamPos) > maxSq) continue;
+                float top = it.Def.Size.Y * ItemMeshes.DisplayScale(it.Def);
+                Vector3 p = it.Position + new Vector3(0f, top + 0.3f + MathF.Sin(env.Time * 1.7f + it.Id) * 0.05f, 0f);
+                if (!_frustum.Intersects(new BoundingSphere(p, 0.2f))) continue;
+                float blink = 0.45f + 0.55f * MathF.Max(0f, MathF.Sin(env.Time * 3f + it.Id * 1.37f));
+                _world.SetEmissive(new Vector3(1.6f, 1.25f, 0.4f) * blink);
+                _world.World = Matrix.CreateRotationY(env.Time * 1.5f + it.Id) * Matrix.CreateTranslation(p);
+                _world.Apply();
+                _tagMesh.Draw(_device);
+            }
+
+            // Winch basket and its cable.
+            Basket basket = _items.Basket;
+            if (basket.InWater)
+            {
+                _world.SetEmissive(Vector3.Zero);
+                _world.World = basket.World;
+                _world.Apply();
+                _itemMeshes[basket.Item.Def.Index].Draw(_device);
+
+                Vector3 tip = Vector3.Transform(Basket.WinchTipLocal, world.Boat.World);
+                Vector3 top = basket.Position + new Vector3(0f, basket.Item.Def.Size.Y + 0.1f, 0f);
+                Vector3 d = top - tip;
+                float len = d.Length();
+                if (len > 0.05f)
+                {
+                    Vector3 dir = d / len;
+                    Vector3 axis = Vector3.Cross(Vector3.Up, dir);
+                    float axisLen = axis.Length();
+                    Matrix rot = axisLen < 1e-4f
+                        ? (dir.Y > 0f ? Matrix.Identity : Matrix.CreateRotationX(MathF.PI))
+                        : Matrix.CreateFromAxisAngle(axis / axisLen, MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Up, dir), -1f, 1f)));
+                    _world.World = Matrix.CreateScale(1f, len, 1f) * rot * Matrix.CreateTranslation(tip);
+                    _world.Apply();
+                    _cableMesh.Draw(_device);
+                }
+            }
+            _world.SetEmissive(Vector3.Zero);
+            _world.World = Matrix.Identity;
+        }
+
         public void Dispose()
         {
+            foreach (var m in _itemMeshes) m.Dispose();
+            _tagMesh.Dispose();
+            _cableMesh.Dispose();
             _snowCloud.Dispose();
             _shaftCloud.Dispose();
             _surfaceGrid.Dispose();

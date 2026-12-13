@@ -13,7 +13,7 @@
             <dl>
                 <dt>Time underwater</dt><dd>@FormatTime(GameState.DiveSeconds)</dd>
                 <dt>Deepest point</dt><dd>@GameState.MaxDepth.ToString("0") m</dd>
-                <dt>Salvage lost</dt><dd>None (nothing to lose yet)</dd>
+                <dt>Salvage dropped</dt><dd>@(GameState.SalvageLost > 0 ? "$" + GameState.SalvageLost + " (it is where you left it)" : "None")</dd>
             </dl>
             @if (GameState.CanRespawn)
             {
