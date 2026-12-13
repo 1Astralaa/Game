@@ -92,6 +92,22 @@ namespace DeepContract.Pages
         [JSInvokable]
         public static void DebugCredits(int amount) => DeepContractGame.RequestCredits(amount);
 
+        /// <summary>Testing aid: lists creatures. <c>DotNet.invokeMethod('DeepContract', 'DebugCreatures')</c></summary>
+        [JSInvokable]
+        public static string DebugCreatures() => DeepContractGame.DescribeCreatures();
+
+        /// <summary>Testing aid: puts a tool in your hands. <c>DotNet.invokeMethod('DeepContract', 'DebugTool', 'harpoon')</c></summary>
+        [JSInvokable]
+        public static void DebugTool(string id) => DeepContractGame.RequestTool(id);
+
+        /// <summary>Testing aid: presses Use once. <c>DotNet.invokeMethod('DeepContract', 'DebugUse')</c></summary>
+        [JSInvokable]
+        public static void DebugUse() => DeepContractGame.RequestUse();
+
+        /// <summary>Testing aid: presses interact once. <c>DotNet.invokeMethod('DeepContract', 'DebugInteract')</c></summary>
+        [JSInvokable]
+        public static void DebugInteract() => DeepContractGame.RequestInteract();
+
         public void Dispose()
         {
             _selfRef?.Dispose();

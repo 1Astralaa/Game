@@ -199,6 +199,30 @@ namespace DeepContract.Game.Loot
                     Shapes.Prism(b, new Vector3(0f, s.Y * 0.4f, -s.Z * 0.3f), new Vector3(0f, s.Y * 0.4f, s.Z * 0.3f), s.X * 0.12f, s.X * 0.12f, 6, c, capTop: true);
                     break;
 
+                case ItemShape.FlarePack:
+                    // A bundle of red sticks with a yellow band.
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float z = (i - 1) * s.Z * 0.32f;
+                        Shapes.Prism(b, new Vector3(-s.X * 0.5f, s.Y * 0.5f, z), new Vector3(s.X * 0.5f, s.Y * 0.5f, z), s.Z * 0.17f, s.Z * 0.17f, 6, c, capTop: true);
+                    }
+                    b.AddBox(new Vector3(0f, s.Y * 0.5f, 0f), new Vector3(s.X * 0.2f, s.Y * 1.05f, s.Z * 1.05f), a);
+                    break;
+
+                case ItemShape.Harpoon:
+                    // Stock, barrel and a barbed bolt.
+                    b.AddBox(new Vector3(-s.X * 0.32f, s.Y * 0.45f, 0f), new Vector3(s.X * 0.36f, s.Y * 0.6f, s.Z * 0.8f), a);
+                    b.AddBox(new Vector3(-s.X * 0.22f, s.Y * 0.1f, 0f), new Vector3(s.X * 0.08f, s.Y * 0.3f, s.Z * 0.5f), a);
+                    Shapes.Prism(b, new Vector3(-s.X * 0.15f, s.Y * 0.55f, 0f), new Vector3(s.X * 0.35f, s.Y * 0.55f, 0f), s.Y * 0.22f, s.Y * 0.22f, 6, c, capTop: true);
+                    Shapes.Prism(b, new Vector3(s.X * 0.35f, s.Y * 0.55f, 0f), new Vector3(s.X * 0.5f, s.Y * 0.55f, 0f), s.Y * 0.08f, 0.005f, 4, Palette.DarkMetal);
+                    break;
+
+                case ItemShape.Sonar:
+                    b.AddBox(new Vector3(0f, s.Y * 0.35f, 0f), new Vector3(s.X * 0.7f, s.Y * 0.7f, s.Z), c);
+                    Shapes.Prism(b, new Vector3(s.X * 0.35f, s.Y * 0.45f, 0f), new Vector3(s.X * 0.5f, s.Y * 0.45f, 0f), s.Y * 0.2f, s.Y * 0.45f, 8, a, capTop: true);
+                    b.AddBox(new Vector3(-s.X * 0.1f, s.Y * 0.8f, 0f), new Vector3(s.X * 0.3f, s.Y * 0.2f, s.Z * 0.3f), Palette.DarkMetal);
+                    break;
+
                 case ItemShape.Recorder:
                     b.AddBox(new Vector3(0f, s.Y * 0.5f, 0f), s, c);
                     b.AddBox(new Vector3(0f, s.Y * 0.5f, 0f), new Vector3(s.X * 1.02f, s.Y * 0.18f, s.Z * 1.02f), a);

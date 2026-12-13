@@ -6,7 +6,7 @@ You're a contract diver for a cheerful, faceless deep-sea salvage Company. Swim 
 
 Written in **C#** with **KNI** (a MonoGame/XNA-compatible framework) compiled to **WebAssembly + WebGL**. All art is generated in code. Hosted free on **GitHub Pages**.
 
-> **Status: Milestone 4 of 8.** You can swim around a procedurally generated dive site: a shallow reef, a kelp forest, wrecks you can swim inside, a cliff and the abyss. There's the Company boat, a torch with a battery, and fog and darkness that deepen with depth. Your air runs out: surface or find an air vent before you drown. Salvage is scattered everywhere. Carry it back (heavy things slow you down and cost air), hand it in to meet your quota, and spend the money at the boat terminal on better gear. Creatures, the full day-by-day loop and co-op come in later milestones.
+> **Status: Milestone 5 of 8.** You can swim around a procedurally generated dive site: a shallow reef, a kelp forest, wrecks you can swim inside, a cliff and the abyss. There's the Company boat, a torch with a battery, and fog and darkness that deepen with depth. Your air runs out: surface or find an air vent before you drown. Salvage is scattered everywhere. Carry it back (heavy things slow you down and cost air), hand it in to meet your quota, and spend the money at the boat terminal on better gear. Five kinds of creature live down there, and the shop sells flares, noise-makers, a stun harpoon and a sonar pinger to deal with them. The full day-by-day loop and co-op come in later milestones.
 
 **Play it:** `https://<username>.github.io/<repo-name>/` (for this repo: https://1astralaa.github.io/Game/)
 
@@ -66,7 +66,8 @@ On first launch the game asks which device you're playing on. After that it swit
 | Torch | F | Y |
 | Interact: pick up, hand in, terminal, basket | E | X |
 | Drop the item in your hand | Q | RB |
-| Use the item in your hand (canister, scooter, basket) | Left click | RT |
+| Use the item in your hand (canister, scooter, basket, flare, noise-maker, harpoon, sonar) | Left click | RT |
+| Break free when something grabs you | Mash E | Mash X |
 | Inventory slots | 1–4 or mouse wheel | D-pad left / right |
 | Terminal menus | W/S or arrows, Enter to buy, E or Esc to close | D-pad, A to buy, B to close |
 | Cycle graphics quality (Low / Medium / High) | F2 | Back / View |
@@ -85,6 +86,9 @@ Touch controls (phones and tablets) are planned for a later milestone. For now, 
 | List salvage on the seabed (id, name, x, y, z, value) | `DotNet.invokeMethod('DeepContract', 'DebugItems')` |
 | List wrecks (name, x, y, z) | `DotNet.invokeMethod('DeepContract', 'DebugWrecks')` |
 | Add credits for the shop | `DotNet.invokeMethod('DeepContract', 'DebugCredits', 1000)` |
+| List creatures (kind, x, y, z, state) | `DotNet.invokeMethod('DeepContract', 'DebugCreatures')` |
+| Put a tool in your hands (`flares`, `noise_maker`, `harpoon`, `sonar`, `canister`, `scooter`) | `DotNet.invokeMethod('DeepContract', 'DebugTool', 'harpoon')` |
+| Press Use once (handy if pointer lock is awkward) | `DotNet.invokeMethod('DeepContract', 'DebugUse')` |
 
 The boat is at x = 0 and the seabed falls away towards +x.
 
@@ -98,10 +102,11 @@ The boat is at x = 0 and the seabed falls away towards +x.
   - are scared (up to ×1.6). Fear builds in deep darkness without your torch, and when your air runs low.
   - carry heavy salvage (×2 at 60 kg).
 - **Refill** by putting your head above the water (fast) or by hovering in the bubble column of an **air vent** (slower). Vents hold a limited amount of air and slowly recover after you've drained them.
-- **Lures:** below about 70 m, some "vents" aren't vents. Their bubbles rise slowly and evenly and glow faintly in the dark, where real bubbles only show up in your torch beam. They give no air. In Milestone 5 something will be waiting at the bottom of them.
+- **Lures:** below about 70 m, some "vents" aren't vents. Their bubbles rise slowly and evenly and glow faintly in the dark, where real bubbles only show up in your torch beam. They give no air, and something lives at the bottom of each one (see Creatures below).
 - **Empty tank:** you get about 10 seconds of held breath (less if you sprint), then you drown.
 - **Pressure:** the standard suit is rated to 120 m. Deeper than that, suit pressure builds up. Go back up before the bar fills, or you're crushed.
 - **Torch battery** lasts 5 minutes. It flickers when low, dies when empty, and recharges while you float next to the boat.
+- **Creature attacks** knock air out of your tank (see Creatures below).
 - **Dying** shows an incident report. Everything you were carrying sinks where you died; you can go back for it. For now you respawn at the boat. Milestone 6 adds the full run loop, including the "end the run" setting for single player.
 
 The HUD shows:
@@ -132,6 +137,10 @@ All the oxygen numbers live in `Game/Oxygen/OxygenTuning.cs` and `DiveGear.cs`. 
 | Reinforced Suit | $450 | Rated to 175 m instead of 120 m |
 | Lithium Torch Cell | $150 | Torch lasts 10 minutes |
 | Winch Basket | $250 | See below |
+| Flares (3) | $35 | Throw with Use: 30 s of red light. Scares off most creatures |
+| Noise-maker | $45 | Throw it away from you; it clanks for 15 s and draws anything that hunts by sound |
+| Stun Harpoon | $300 | 3 shots, 14 m range, stuns for 6 s. Reloads at the boat |
+| Sonar Pinger | $150 | Marks salvage, vents and creatures within 60 m for 6 s. Very loud. Recharges in 8 s |
 | DPV Scooter | $400 | Hold Use to be pulled along at 7 m/s; 90 s battery, charges at the boat |
 
 **Winch basket:**
@@ -144,6 +153,25 @@ Starting money is $150. Prices, values and the quota are all in `Game/Company/Sh
 
 ---
 
+## Creatures
+
+Every creature runs the same small "brain": a state machine (idle → patrol → investigate → chase → attack → flee, plus stunned) with three senses:
+- **Sight:** a cone. A lit torch makes you visible from much further away.
+- **Hearing:** you make noise when you swim, more when you sprint, carry heavy salvage or ride the scooter. Harpoon shots and sonar pings are loud.
+- **Light:** some creatures hate your torch beam or flares.
+
+| Creature | Where | What it does | How to deal with it |
+|---|---|---|---|
+| **Lanternjaw** | Half-buried beside each lure vent (below ~70 m) | Swim into the glowing column and it lunges and bites: −35 s of air and a shove | Don't trust slow, glowing bubbles. A flare sends it back to its hole; the harpoon stuns it |
+| **Reef Shiver** swarm | The reef and the kelp | Drawn to your torch and to noise. Swirls round your head nibbling the hoses (−3 s of air every second) | Torch off, keep still, swim away. A flare or loud noise scatters it |
+| **Kelp Strangler** | Disguised as a dark kelp clump in the kelp forest | A tendril grabs your leg and reels you in, squeezing out air | Mash E / X to tear free, or harpoon it. Sneak past with the torch off and moving slowly |
+| **Hull Crawler** | Inside the three big wrecks | Hates light. With your torch off it follows you through the dark and claws (−20 s of air) | Keep the torch on and point it at the crawler: it scuttles away. Flares work too |
+| **Leviathan** | The drop-off and the abyss | Very long and nearly blind: it hunts by sound, and swallows you whole | You can't stun it or scare it off. Go quiet, or throw a noise-maker somewhere else. The screen shakes when it's close |
+
+The creature numbers (speeds, senses, damage) live in `Game/Creatures/CreatureTypes.cs`.
+
+---
+
 ## Project layout
 
 ```
@@ -151,14 +179,15 @@ src/DeepContract/
   Game/
     Core/        shared game-state service (the bridge to the Blazor UI) and saved settings
     Input/       keyboard/mouse/controller actions and device auto-detection
-    Player/      the swimming controller, the torch battery and the inventory
+    Player/      the swimming controller, the torch battery, the inventory, and how creature attacks affect you
     Oxygen/      air tank, breathing rates, fear, suit pressure, air vents and lures
     Loot/        item definitions and meshes, salvage spawning, the winch basket, pick-up/hand-in logic
     Company/     the contract and quota, the shop, money and upgrades, what the Company says to you
     World/       seeded noise, seabed, props (rock, coral, kelp), wrecks, colliders, the boat
     Rendering/   camera, meshes, atmosphere, particles, renderer
       Shaders/   GLSL shaders, packed into KNI effects at startup (no content pipeline)
-    Creatures/ Net/   (filled in by later milestones)
+    Creatures/   the shared creature brain and senses, the five creatures, their meshes and renderer, noise, flares and noise-makers
+    Net/         (filled in by Milestone 7)
   UI/            Blazor (HTML/CSS) components drawn over the game canvas
   Pages/         the page that hosts the canvas and runs the game loop
   wwwroot/       index.html, CSS, data files
@@ -173,7 +202,7 @@ src/DeepContract/
 Everything is built from code at startup: no textures or models, and no content pipeline.
 
 - **Geometry:** the seabed is a noise-based heightmap split into 32 m chunks. Every triangle has its own flat normal, which gives the faceted low-poly look. Rocks, coral, kelp, sponges and the boat are assembled from simple shapes. Everything comes from a single world seed, so every co-op player will see the same world.
-- **Shaders:** KNI normally needs effects pre-compiled by its content pipeline. Instead, `ShaderEffectFactory` packs GLSL source text into KNI's effect format at runtime. That gives us custom shaders for depth-based light and fog, a torch spotlight cone, procedural caustics, swaying kelp, and GPU-animated marine snow, light shafts and vent bubbles. The CPU does almost no per-frame work.
+- **Shaders:** KNI normally needs effects pre-compiled by its content pipeline. Instead, `ShaderEffectFactory` packs GLSL source text into KNI's effect format at runtime. That gives us custom shaders for depth-based light and fog, a torch spotlight cone, red flare light, procedural caustics, swaying kelp, and GPU-animated marine snow, light shafts and vent bubbles. The CPU does almost no per-frame work.
 - **Quality levels** change draw distance, particle counts and render resolution.
 
 ---

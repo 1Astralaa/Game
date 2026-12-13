@@ -50,7 +50,7 @@ vec4 vsMain()
 
     vec3 n = normalize(uTorchPos - p);
     vec3 lit = (ambientAt(p.y) * 1.8 + uSunColor * (sunAt(p.y) * 0.6)) * (1.0 - fogAmount(d))
-             + torchLight(p, n) * 1.4 * (1.0 - torchFogAmount(d));
+             + (torchLight(p, n) * 1.4 + flareLight(p, n)) * (1.0 - torchFogAmount(d));
     // Lures glow, faintly and steadily, which is exactly why they're tempting in the dark.
     vec3 glow = vec3(0.55, 0.85, 0.8) * (0.5 + 0.1 * sin(uTime * 1.3 + s * 6.0)) * (1.0 - torchFogAmount(d) * 0.6);
     vLight = (lit + glow * lure) * fade;

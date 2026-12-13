@@ -54,6 +54,37 @@ namespace DeepContract.Game.Company
             "Depth limit exceeded. The suit is a write-off. Deducting from your estate.",
         };
 
+        public static readonly string[] Eaten =
+        {
+            "Swallowed whole. HR is treating this as a transfer to another department.",
+            "Consumed by local wildlife. Your contract did mention 'competitive environment'.",
+            "Eaten. The creature has not signed a non-disclosure agreement. Please don't tell anyone.",
+        };
+
+        public static readonly string[] DrownedAfterAttack =
+        {
+            "Drowned after something bit a hole in your air supply. Wildlife incidents are not covered.",
+            "Local fauna let the air out of you. The Company considers this a personal matter.",
+        };
+
+        // ---- Creatures and tools ----
+        public const string Bitten = "Something bit you. Air lost.";
+        public const string Swarmed = "Shivers in your hoses! Turn the torch off and get away.";
+        public const string Grabbed = "Something has your leg. MASH interact to break free.";
+        public const string BrokeFree = "You tore free.";
+        public const string Clawed = "Hull Crawler! Light scares it off.";
+        public const string LeviathanNear = "Something very large is nearby. Stay quiet.";
+        public const string LeviathanHunting = "IT HEARD YOU. Go quiet or throw a noise-maker.";
+        public const string FlareThrown = "Flare lit. Most things hate it.";
+        public const string FlaresGone = "That was your last flare.";
+        public const string NoiseMakerDropped = "Noise-maker armed. Get away from it.";
+        public const string HarpoonHit = "Direct hit. It's stunned.";
+        public const string HarpoonMiss = "Missed.";
+        public const string HarpoonShrug = "It didn't even notice.";
+        public const string HarpoonEmpty = "Harpoon empty. Recharges at the boat.";
+        public const string SonarPing = "PING. Everything down here heard that too.";
+        public const string SonarCharging = "Sonar recharging.";
+
         public static string Pick(string[] lines, int n) => lines[(n & 0x7fffffff) % lines.Length];
     }
 }

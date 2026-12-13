@@ -10,6 +10,10 @@
 else
 {
     <div class="vignette" style="@VignetteStyle"></div>
+    @if (GameState.GameTime - GameState.HurtAt < 0.5f && !GameState.Dead)
+    {
+        <div class="hurt-flash" style="opacity:@((0.6f - (GameState.GameTime - GameState.HurtAt) * 1.2f).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))"></div>
+    }
 
     <div class="brand">
         <span class="title">DEEP CONTRACT</span>
@@ -130,6 +134,41 @@ else
             </div>
         </div>
 
+        @* ---- Sonar contacts ---- *@
+        @if (GameState.SonarCount > 0)
+        {
+            <div class="sonar" style="opacity:@GameState.SonarFade.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)">
+                @for (int i = 0; i < GameState.SonarCount; i++)
+                {
+                    <div class="contact @SonarClass(GameState.SonarKind[i])" style="left:@Pct(GameState.SonarX[i]);top:@Pct(GameState.SonarY[i])">
+                        <span>@SonarLabel(GameState.SonarKind[i]) @GameState.SonarDist[i]m</span>
+                    </div>
+                }
+            </div>
+        }
+
+        @* ---- Threats ---- *@
+        @if (GameState.Grabbed)
+        {
+            <div class="grab">
+                <div class="big">SOMETHING HAS YOUR LEG</div>
+                <div class="grip"><div class="fill" style="width:@Pct(GameState.Grip * 100f)"></div></div>
+                <div>Mash <span class="key">@InteractKey</span> to break free</div>
+            </div>
+        }
+        else if (GameState.Hunted)
+        {
+            <div class="threat hunted">IT CAN HEAR YOU · STOP MOVING</div>
+        }
+        else if (GameState.Swarmed)
+        {
+            <div class="threat">SHIVERS IN YOUR HOSES · TORCH OFF · SWIM AWAY</div>
+        }
+        else if (GameState.LeviathanNear > 0.05f)
+        {
+            <div class="threat quiet" style="opacity:@((0.4f + GameState.LeviathanNear * 0.6f).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))">something very large is nearby</div>
+        }
+
         <div class="crosshair"></div>
         @if (GameState.Prompt.Length > 0)
         {
@@ -240,6 +279,16 @@ else
         InputDevice.Gamepad => "L-stick swim · R-stick look · A up · B down · LT sprint · Y torch · X interact · RB drop · RT use · D-pad slots · Back quality",
         InputDevice.Touch => "",
         _ => "WASD swim · Mouse look · Space up · C down · Shift sprint · F torch · E interact · Q drop · Click use · 1–4 slots · F2 quality",
+    };
+
+    private static string SonarClass(int kind) => kind switch
+    {
+        0 => "salvage", 1 => "target", 2 => "vent", 3 => "creature", _ => "leviathan",
+    };
+
+    private static string SonarLabel(int kind) => kind switch
+    {
+        0 => "$", 1 => "TARGET", 2 => "AIR?", 3 => "!", _ => "!!!",
     };
 
     private string InteractKey => GameState.ActiveDevice == InputDevice.Gamepad ? "X" : "E";

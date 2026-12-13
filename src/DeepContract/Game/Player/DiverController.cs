@@ -42,8 +42,13 @@ namespace DeepContract.Game.Player
         public const float ScooterSpeed = 7f;
         /// <summary>Swim speed multiplier from carried weight (1 = unladen).</summary>
         public float LoadFactor => 1f / (1f + CarriedKg / 40f);
+        /// <summary>Set while something has hold of you: you're hauled towards this point.</summary>
+        public Vector3? GrabAnchor;
+        /// <summary>Camera shake strength (0..1), e.g. something huge swimming past.</summary>
+        public float Shake;
         private float _swimPhase;
         private float _roll;
+        private float _shakeTime;
 
         public void Spawn(Vector3 position, float yaw)
         {
@@ -51,6 +56,8 @@ namespace DeepContract.Game.Player
             Velocity = Vector3.Zero;
             Yaw = yaw;
             Pitch = 0f;
+            GrabAnchor = null;
+            Shake = 0f;
         }
 
         public void Update(float dt, float time, InputManager input, GameWorld world)
@@ -84,6 +91,16 @@ namespace DeepContract.Game.Player
             target += new Vector3(MathF.Sin(time * 0.11f) * 0.08f, 0f, MathF.Cos(time * 0.13f) * 0.06f);
             if (MathF.Abs(input.Move.Y) < 0.1f && !Surfaced)
                 target.Y += 0.12f;
+
+            if (GrabAnchor.HasValue)
+            {
+                // Held: your kicking barely matters; you're reeled in, slowly.
+                Vector3 toAnchor = GrabAnchor.Value - Position;
+                float dist = toAnchor.Length();
+                target = target * 0.15f + (dist > 0.9f ? toAnchor / dist * MathF.Min(1.6f, dist) : Vector3.Zero);
+                swimming = true;
+                Sprinting = false;
+            }
 
             float rate = swimming ? AccelRate : GlideRate;
             Velocity = Vector3.Lerp(Velocity, target, 1f - MathF.Exp(-rate * dt));
@@ -126,6 +143,7 @@ namespace DeepContract.Game.Player
             _swimPhase += dt * (1.2f + speed * 0.9f);
             float targetRoll = -input.Move.X * 0.05f + MathF.Sin(_swimPhase * 0.5f) * 0.01f * MathF.Min(speed, 3f);
             _roll += (targetRoll - _roll) * (1f - MathF.Exp(-4f * dt));
+            _shakeTime += dt;
         }
 
         /// <summary>Places the camera at the diver's eyes with a little swimming bob.</summary>
@@ -133,9 +151,11 @@ namespace DeepContract.Game.Player
         {
             float speed = MathF.Min(Velocity.Length(), 4f);
             camera.Position = Position + new Vector3(0f, MathF.Sin(_swimPhase) * 0.025f * speed, 0f);
-            camera.Yaw = Yaw;
-            camera.Pitch = Pitch;
-            camera.Roll = _roll;
+            float k = Shake * Shake;
+            camera.Yaw = Yaw + MathF.Sin(_shakeTime * 23f) * 0.012f * k;
+            camera.Pitch = Pitch + MathF.Sin(_shakeTime * 31f + 1.7f) * 0.01f * k;
+            camera.Roll = _roll + MathF.Sin(_shakeTime * 17f + 0.4f) * 0.03f * k;
+            camera.Position += new Vector3(MathF.Sin(_shakeTime * 13f), MathF.Sin(_shakeTime * 19f + 2f), 0f) * (0.06f * k);
         }
     }
 }

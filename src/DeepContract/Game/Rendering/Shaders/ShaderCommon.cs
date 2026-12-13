@@ -25,6 +25,8 @@ namespace DeepContract.Game.Rendering.Shaders
             new UniformDecl("uTorchDir", UniformKind.Vec3),
             new UniformDecl("uTorchCone", UniformKind.Vec4),
             new UniformDecl("uTorchColor", UniformKind.Vec3),
+            new UniformDecl("uFlarePos", UniformKind.Vec4),     // xyz, intensity (0 = none)
+            new UniformDecl("uFlareColor", UniformKind.Vec3),
         };
 
         public const string Functions = @"
@@ -83,6 +85,30 @@ vec3 torchLight(vec3 p, vec3 n)
     return uTorchColor * (uTorchCone.w * (cone * fall + spill * spill * 0.12) * ndl);
 }
 
+// The brightest burning flare: a red point light with a soft reach.
+vec3 flareLight(vec3 p, vec3 n)
+{
+    if (uFlarePos.w <= 0.0) return vec3(0.0);
+    vec3 toF = uFlarePos.xyz - p;
+    float d = length(toF);
+    float r = d / 16.0;
+    float fall = clamp(1.0 - r * r, 0.0, 1.0);
+    fall *= fall;
+    float ndl = max(dot(n, toF / max(d, 0.001)), 0.0) * 0.85 + 0.15;
+    return uFlareColor * (uFlarePos.w * fall * ndl);
+}
+
+// The flare's glow in the water around it, seen along a view ray.
+vec3 flareGlow(vec3 dir, float dist)
+{
+    if (uFlarePos.w <= 0.0) return vec3(0.0);
+    vec3 toF = uFlarePos.xyz - uCamPos;
+    float t = clamp(dot(toF, dir), 0.0, dist);
+    vec3 closest = uCamPos + dir * t;
+    float m = length(uFlarePos.xyz - closest);
+    return uFlareColor * (uFlarePos.w * (exp(-m * m * 0.8) * 0.35 + exp(-m * 0.35) * 0.07) * exp(-length(toF) * 0.04));
+}
+
 // Faint glow of the torch beam scattering in the water along a view ray.
 vec3 torchScatter(vec3 dir, float dist)
 {
@@ -111,7 +137,7 @@ vec3 torchScatter(vec3 dir, float dist)
     {
         public readonly Effect Effect;
         private readonly EffectParameter _viewProj, _camPos, _time, _fogUp, _fogDown, _fog,
-            _sunDir, _sunColor, _ambient, _depthLight, _torchPos, _torchDir, _torchCone, _torchColor;
+            _sunDir, _sunColor, _ambient, _depthLight, _torchPos, _torchDir, _torchCone, _torchColor, _flarePos, _flareColor;
 
         protected GeneratedEffect(Effect effect)
         {
@@ -130,6 +156,8 @@ vec3 torchScatter(vec3 dir, float dist)
             _torchDir = P("uTorchDir");
             _torchCone = P("uTorchCone");
             _torchColor = P("uTorchColor");
+            _flarePos = P("uFlarePos");
+            _flareColor = P("uFlareColor");
         }
 
         protected EffectParameter P(string name) => Effect.Parameters[name];
@@ -151,6 +179,8 @@ vec3 torchScatter(vec3 dir, float dist)
             _torchDir?.SetValue(env.TorchDir);
             _torchCone?.SetValue(env.TorchCone);
             _torchColor?.SetValue(env.TorchColor);
+            _flarePos?.SetValue(env.FlarePos);
+            _flareColor?.SetValue(env.FlareColor);
             OnSetFrame(env);
         }
 
