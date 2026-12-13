@@ -11,9 +11,10 @@ namespace DeepContract.Game.Input
     /// tuning follow them if they swap mid-game.
     ///
     /// Keyboard &amp; mouse: WASD swim, mouse look (Pointer Lock), Space up, C down,
-    /// Shift sprint, F torch, E interact, Q drop, 1-4 slots, F2 cycle graphics quality.
+    /// Shift sprint, F torch, E interact, Q drop, left click use, 1-4 slots (or the
+    /// mouse wheel), F2 cycle graphics quality.
     /// Controller: left stick swim, right stick look, A up, B down, LT or L3 sprint,
-    /// Y torch, X interact, RB drop, D-pad left/right slots, Back cycles quality.
+    /// Y torch, X interact, RB drop, RT use, D-pad left/right slots, Back cycles quality.
     /// </summary>
     public sealed class InputManager
     {
@@ -30,6 +31,9 @@ namespace DeepContract.Game.Input
 
         private KeyboardState _kb, _prevKb;
         private GamePadState _pad, _prevPad;
+        private bool _mouseDown, _prevMouseDown;
+        private int _wheel, _prevWheel;
+        private float _prevStickY;
 
         public InputDevice ActiveDevice { get; private set; } = InputDevice.Unknown;
         public bool PointerLocked { get; private set; }
@@ -45,6 +49,17 @@ namespace DeepContract.Game.Input
         public bool QualityCyclePressed;
         /// <summary>Enter / E / Space or A / Start: confirms menus (works even when gameplay is paused).</summary>
         public bool ConfirmPressed;
+        /// <summary>Use the item in your hands: left mouse button (while the pointer is locked) or RT.</summary>
+        public bool UsePressed;
+        public bool UseHeld;
+
+        // Menu navigation (read even while gameplay is paused).
+        public bool MenuUp;
+        public bool MenuDown;
+        /// <summary>Enter / Space / A.</summary>
+        public bool MenuSelect;
+        /// <summary>Esc / E / Q / Tab, or B / Back.</summary>
+        public bool MenuClose;
         /// <summary>Inventory slot chosen this frame (0-3), or -1.</summary>
         public int SlotPressed;
         /// <summary>-1/+1 when cycling slots with the D-pad, else 0.</summary>
@@ -62,6 +77,11 @@ namespace DeepContract.Game.Input
             _prevPad = _pad;
             _kb = Keyboard.GetState();
             _pad = GamePad.GetState(PlayerIndex.One);
+            _prevMouseDown = _mouseDown;
+            MouseState mouse = Mouse.GetState();
+            _mouseDown = mouse.LeftButton == ButtonState.Pressed;
+            _prevWheel = _wheel;
+            _wheel = mouse.ScrollWheelValue;
             float mdx = (float)BrowserInput.TakeMouseDX();
             float mdy = (float)BrowserInput.TakeMouseDY();
             bool mouseActive = BrowserInput.TakeMouseActivity();
@@ -80,7 +100,21 @@ namespace DeepContract.Game.Input
             SlotCycle = 0;
             ConfirmPressed = Pressed(Keys.Enter) || Pressed(Keys.E) || Pressed(Keys.Space)
                 || (_pad.IsConnected && (PadPressed(Buttons.A) || PadPressed(Buttons.Start)));
+            ReadMenu();
+            UsePressed = UseHeld = false;
             if (!gameplayActive) return;
+
+            // Mouse use only counts while the pointer is locked, so the click that locks it doesn't fire.
+            if (PointerLocked)
+            {
+                UseHeld |= _mouseDown;
+                UsePressed |= _mouseDown && !_prevMouseDown;
+            }
+            if (_pad.IsConnected)
+            {
+                UseHeld |= _pad.Triggers.Right > 0.4f;
+                UsePressed |= _pad.Triggers.Right > 0.4f && _prevPad.Triggers.Right <= 0.4f;
+            }
 
             float invert = settings.InvertY ? -1f : 1f;
 
@@ -100,6 +134,7 @@ namespace DeepContract.Game.Input
             if (Pressed(Keys.D2)) SlotPressed = 1;
             if (Pressed(Keys.D3)) SlotPressed = 2;
             if (Pressed(Keys.D4)) SlotPressed = 3;
+            if (PointerLocked && _wheel != _prevWheel) SlotCycle = _wheel > _prevWheel ? -1 : 1;
             if (PointerLocked)
             {
                 float k = MouseRadiansPerPixel * settings.MouseSensitivity;
@@ -133,6 +168,17 @@ namespace DeepContract.Game.Input
             Move.X = MathHelper.Clamp(Move.X, -1f, 1f);
             Move.Y = MathHelper.Clamp(Move.Y, -1f, 1f);
             Move.Z = MathHelper.Clamp(Move.Z, -1f, 1f);
+        }
+
+        private void ReadMenu()
+        {
+            float stickY = _pad.IsConnected ? _pad.ThumbSticks.Left.Y : 0f;
+            MenuUp = Pressed(Keys.Up) || Pressed(Keys.W) || PadPressed(Buttons.DPadUp) || (stickY > 0.6f && _prevStickY <= 0.6f);
+            MenuDown = Pressed(Keys.Down) || Pressed(Keys.S) || PadPressed(Buttons.DPadDown) || (stickY < -0.6f && _prevStickY >= -0.6f);
+            MenuSelect = Pressed(Keys.Enter) || Pressed(Keys.Space) || PadPressed(Buttons.A);
+            MenuClose = Pressed(Keys.Escape) || Pressed(Keys.E) || Pressed(Keys.Q) || Pressed(Keys.Tab)
+                || PadPressed(Buttons.B) || PadPressed(Buttons.Back) || PadPressed(Buttons.X);
+            _prevStickY = stickY;
         }
 
         private void DetectDevice(bool mouseUsed, bool touched)

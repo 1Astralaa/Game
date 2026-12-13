@@ -8,8 +8,6 @@ namespace DeepContract.Game.Oxygen
     {
         /// <summary>Seconds of air in a full tank at a resting, shallow breathing rate.</summary>
         public float TankSeconds = 120f;
-        /// <summary>Spare O2 canisters carried (used from the inventory from Milestone 4).</summary>
-        public int SpareCanisters;
         /// <summary>Air one spare canister adds.</summary>
         public float CanisterSeconds = 45f;
         /// <summary>Multiplies all air use. 1 = open-circuit tank; a rebreather lowers it.</summary>

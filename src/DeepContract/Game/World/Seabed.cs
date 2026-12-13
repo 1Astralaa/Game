@@ -14,7 +14,8 @@ namespace DeepContract.Game.World
         private readonly int _stride;
         private readonly int _seed;
 
-        public Seabed(int seed)
+        /// <param name="wrecks">Wreck sites whose ground gets levelled (may be null).</param>
+        public Seabed(int seed, System.Collections.Generic.List<Wreck> wrecks = null)
         {
             _seed = seed;
             _stride = WorldLayout.CellsX + 1;
@@ -26,6 +27,28 @@ namespace DeepContract.Game.World
                 {
                     float x = WorldLayout.MinX + i * WorldLayout.CellSize;
                     _heights[j * _stride + i] = Generate(x, z);
+                }
+            }
+            if (wrecks != null)
+                foreach (var w in wrecks) Flatten(w);
+        }
+
+        /// <summary>Levels the ground under a wreck to the height at its centre.</summary>
+        private void Flatten(Wreck w)
+        {
+            float target = Generate(w.Position.X, w.Position.Z);
+            for (int j = 0; j <= WorldLayout.CellsZ; j++)
+            {
+                float z = WorldLayout.MinZ + j * WorldLayout.CellSize;
+                if (MathF.Abs(z - w.Position.Z) > w.Length + 20f) continue;
+                for (int i = 0; i <= WorldLayout.CellsX; i++)
+                {
+                    float x = WorldLayout.MinX + i * WorldLayout.CellSize;
+                    if (MathF.Abs(x - w.Position.X) > w.Length + 20f) continue;
+                    float k = Wrecks.FlattenWeight(w, x, z);
+                    if (k <= 0f) continue;
+                    ref float h = ref _heights[j * _stride + i];
+                    h += (target - h) * k;
                 }
             }
         }

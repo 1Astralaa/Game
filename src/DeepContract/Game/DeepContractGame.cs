@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework.Graphics;
 using DeepContract.Game.Company;
 using DeepContract.Game.Core;
 using DeepContract.Game.Input;
+using DeepContract.Game.Loot;
 using DeepContract.Game.Oxygen;
 using DeepContract.Game.Player;
 using DeepContract.Game.Rendering;
@@ -36,7 +37,7 @@ namespace DeepContract.Game
         private readonly FrameEnvironment _env = new FrameEnvironment();
         private readonly OxygenSystem _oxygen = new OxygenSystem();
         private readonly Torch _torch = new Torch();
-        private DiveGear _gear = DiveGear.Standard();
+        private readonly SalvageSystem _salvage = new SalvageSystem();
 
         private GameWorld _world;
         private WorldRenderer _renderer;
@@ -49,6 +50,7 @@ namespace DeepContract.Game
         private static float _pendingYaw, _pendingPitch;
         private static bool? _pendingTorch;
         private static float? _pendingOxygen;
+        private static int? _pendingCredits;
 
         // Warning latches, so each message shows once per dip below its threshold.
         private bool _warnedLow, _warnedCritical, _warnedEmpty, _warnedPressure, _warnedBattery;
@@ -81,6 +83,32 @@ namespace DeepContract.Game
             return sb.ToString();
         }
 
+        /// <summary>Wreck positions for testing ("name, x, y, z" per line).</summary>
+        public static string DescribeWrecks()
+        {
+            if (_current == null) return "";
+            var sb = new System.Text.StringBuilder();
+            foreach (var w in _current.Wrecks)
+                sb.AppendLine(FormattableString.Invariant($"{w.Name},{w.Position.X:0},{w.Position.Y:0.0},{w.Position.Z:0}"));
+            return sb.ToString();
+        }
+
+        private static SalvageSystem _currentSalvage;
+
+        /// <summary>Items lying in the world, for testing ("id, name, x, y, z, value" per line).</summary>
+        public static string DescribeItems()
+        {
+            if (_currentSalvage == null) return "";
+            var sb = new System.Text.StringBuilder();
+            foreach (var it in _currentSalvage.Items.Items)
+                if (it.State == ItemState.InWorld)
+                    sb.AppendLine(FormattableString.Invariant($"{it.Id},{it.Def.Name},{it.Position.X:0.0},{it.Position.Y:0.0},{it.Position.Z:0.0},{it.Value}"));
+            return sb.ToString();
+        }
+
+        /// <summary>Adds credits (testing aid).</summary>
+        public static void RequestCredits(int amount) => _pendingCredits = amount;
+
         /// <summary>Sets the tank to this many seconds (testing aid).</summary>
         public static void RequestOxygen(float seconds) => _pendingOxygen = seconds;
 
@@ -111,9 +139,13 @@ namespace DeepContract.Game
             _renderer = new WorldRenderer(GraphicsDevice, _world);
             _current = _world;
 
+            _salvage.Init(_state, _oxygen, _torch);
+            _currentSalvage = _salvage;
+            _salvage.Generate(DefaultSeed, _world);
+            _renderer.SetItems(_salvage.Items);
             Respawn();
             _input.SetInitialDevice(_state.Settings.PreferredDevice);
-            Console.WriteLine($"World built: {_world.Chunks.Count} chunks, {_world.Colliders.Count} colliders, {_world.Vents.Vents.Count} air vents.");
+            Console.WriteLine($"World built: {_world.Chunks.Count} chunks, {_world.Colliders.Count} colliders, {_world.Vents.Vents.Count} air vents, {_world.Wrecks.Count} wrecks, {_salvage.Items.Items.Count} items.");
         }
 
         protected override void UnloadContent()
@@ -131,7 +163,8 @@ namespace DeepContract.Game
             Settings settings = _state.Settings;
 
             bool alive = !_oxygen.Dead;
-            bool gameplay = !_state.NeedsDeviceChoice && alive;
+            bool terminal = _state.TerminalOpen;
+            bool gameplay = !_state.NeedsDeviceChoice && alive && !terminal;
             if (_input.ActiveDevice == InputDevice.Unknown && settings.PreferredDevice != InputDevice.Unknown)
                 _input.SetInitialDevice(settings.PreferredDevice);
             _input.Update(dt, settings, gameplay);
@@ -143,6 +176,7 @@ namespace DeepContract.Game
                     Respawn();
             }
             _state.RespawnRequested = false;
+            if (terminal) UpdateTerminal();
 
             if (_input.TorchPressed && !_torch.Toggle())
                 _state.ShowToast(Memos.BatteryDead);
@@ -167,6 +201,9 @@ namespace DeepContract.Game
             // The torch lags the view slightly, like a real head-mounted lamp.
             _torchDir = Vector3.Normalize(Vector3.Lerp(_torchDir, _camera.Forward, 1f - MathF.Exp(-14f * dt)));
 
+            _salvage.Update(dt, gameplay, _input, _diver, _camera, _world);
+            _renderer.Highlight = _salvage.TargetItem;
+
             ApplyRenderScale(QualityProfile.For(settings.Quality).RenderScale);
             Publish(gameTime);
             base.Update(gameTime);
@@ -187,9 +224,9 @@ namespace DeepContract.Game
         private void Respawn()
         {
             _diver.Spawn(SpawnPoint, SpawnYaw);
-            _gear = DiveGear.Standard();
-            _oxygen.Reset(_gear);
-            _torch.Reset(_gear.TorchBatterySeconds);
+            DiveGear gear = _salvage.Run.BuildGear();
+            _oxygen.Reset(gear);
+            _torch.Reset(gear.TorchBatterySeconds);
             _warnedLow = _warnedCritical = _warnedEmpty = _warnedPressure = _warnedBattery = false;
             _wasSurfaced = true;
             _lastVent = null;
@@ -198,6 +235,26 @@ namespace DeepContract.Game
             _maxDepth = 0f;
             _state.Dead = false;
             _state.DeathCause = DeathCause.None;
+            _state.SalvageLost = 0;
+        }
+
+        /// <summary>The boat terminal is open: menu navigation and purchases.</summary>
+        private void UpdateTerminal()
+        {
+            int count = ShopCatalog.All.Length;
+            if (_input.MenuUp) _state.TerminalIndex = (_state.TerminalIndex + count - 1) % count;
+            if (_input.MenuDown) _state.TerminalIndex = (_state.TerminalIndex + 1) % count;
+            int buy = _state.PurchaseRequest;
+            _state.PurchaseRequest = -1;
+            if (_input.MenuSelect) buy = _state.TerminalIndex;
+            if (buy >= 0)
+            {
+                _state.TerminalIndex = buy;
+                _state.TerminalMessage = _salvage.Buy(buy);
+            }
+            if (_input.MenuClose || _state.TerminalCloseRequested)
+                _state.TerminalOpen = false;
+            _state.TerminalCloseRequested = false;
         }
 
         private void ApplyDebugRequests()
@@ -208,6 +265,11 @@ namespace DeepContract.Game
                 _diver.Pitch = _pendingPitch;
                 if (_pendingTorch.HasValue) _torch.SetOn(_pendingTorch.Value);
                 _pendingTeleport = null;
+            }
+            if (_pendingCredits.HasValue)
+            {
+                _salvage.Run.Credits += _pendingCredits.Value;
+                _pendingCredits = null;
             }
             if (_pendingOxygen.HasValue)
             {
@@ -243,9 +305,9 @@ namespace DeepContract.Game
             {
                 Surfaced = surfaced,
                 Depth = depth,
-                Swimming = _input.Move.LengthSquared() > 0.01f,
+                Swimming = _input.Move.LengthSquared() > 0.01f && !_diver.ScooterThrust,
                 Sprinting = _diver.Sprinting,
-                CarriedKg = 0f,
+                CarriedKg = _diver.CarriedKg,
                 Darkness = darkness,
                 VentRate = ventRate,
             };
@@ -265,8 +327,8 @@ namespace DeepContract.Game
             if (f > OxygenTuning.LowFraction + 0.05f) _warnedLow = false;
             if (f > OxygenTuning.CriticalFraction + 0.05f) _warnedCritical = false;
             if (!_oxygen.OutOfAir) _warnedEmpty = false;
-            if (depth > _gear.DepthRating && !_warnedPressure) { _warnedPressure = true; _state.ShowToast(Memos.PressureWarning, urgent: true); }
-            if (depth < _gear.DepthRating - 5f) _warnedPressure = false;
+            if (depth > _oxygen.Gear.DepthRating && !_warnedPressure) { _warnedPressure = true; _state.ShowToast(Memos.PressureWarning, urgent: true); }
+            if (depth < _oxygen.Gear.DepthRating - 5f) _warnedPressure = false;
 
             if (surfaced && !_wasSurfaced) _surfacedAtFraction = f;
             if (surfaced && _surfacedAtFraction < 0.6f && f >= 0.999f) { _surfacedAtFraction = 1f; _state.ShowToast(Memos.Refilled); }
@@ -276,6 +338,8 @@ namespace DeepContract.Game
             {
                 _deadFor = 0f;
                 _torch.SetOn(false);
+                _state.SalvageLost = _salvage.DropAll(_diver.Position);
+                _state.TerminalOpen = false;
                 _state.DeathMemo = Memos.Pick(_oxygen.Death == DeathCause.Crushed ? Memos.Crushed : Memos.Drowned, _memoCounter++);
                 _state.Toast = "";
             }
@@ -329,15 +393,77 @@ namespace DeepContract.Game
             _state.Fear = _oxygen.Fear;
             _state.Pulse = _oxygen.Pulse(_diver.Sprinting);
             _state.PressureStress = _oxygen.PressureStress;
-            _state.DepthRating = _gear.DepthRating;
-            _state.SpareCanisters = _oxygen.SpareCanisters;
+            _state.DepthRating = _oxygen.Gear.DepthRating;
             _state.Dead = _oxygen.Dead;
             _state.DeathCause = _oxygen.Death;
             _state.DiveSeconds = _diveSeconds;
             _state.CanRespawn = _oxygen.Dead && _deadFor > RespawnDelay;
+            PublishSalvage();
             _state.ActiveDevice = _input.ActiveDevice;
             _state.PointerLocked = _input.PointerLocked;
             _state.ChunksDrawn = _renderer.ChunksDrawn;
+        }
+
+        private void PublishSalvage()
+        {
+            var run = _salvage.Run;
+            var c = run.Contract;
+            _state.Credits = run.Credits;
+            _state.ContractNumber = c.Number;
+            _state.Quota = c.Quota;
+            _state.Deposited = c.Deposited;
+            _state.DaysLeft = c.DaysLeft;
+            _state.TargetName = c.Target?.Name ?? "";
+            _state.TargetsDeposited = c.TargetsDeposited;
+            _state.TargetsRequired = c.TargetsRequired;
+            _state.TargetBonus = c.TargetBonus;
+
+            var inv = _salvage.Inventory;
+            for (int i = 0; i < Inventory.SlotCount; i++)
+            {
+                WorldItem it = inv[i];
+                _state.SlotName[i] = it?.Def.Name;
+                _state.SlotValue[i] = it?.Value ?? 0;
+                _state.SlotKg[i] = it?.Def.WeightKg ?? 0f;
+                _state.SlotIsTool[i] = it != null && !it.Def.IsSalvage;
+                _state.SlotCharge[i] = it != null && it.Def.Tool == ToolKind.Scooter ? it.Charge : -1f;
+                _state.SlotIsTarget[i] = it != null && it.Def == c.Target;
+            }
+            _state.ActiveSlot = inv.Active;
+            _state.LoadKg = inv.TotalKg;
+            _state.LoadFactor = _diver.LoadFactor;
+            _state.Prompt = _salvage.Prompt;
+            _state.ScooterRunning = _diver.ScooterThrust;
+            _state.UseHint = inv.ActiveItem?.Def.Tool switch
+            {
+                ToolKind.Canister => "+45 s air",
+                ToolKind.Scooter => "hold to ride",
+                ToolKind.Basket => "set it down here",
+                _ => "",
+            };
+
+            Basket basket = _salvage.Items.Basket;
+            _state.BasketOwned = basket.Unlocked;
+            _state.BasketItems = basket.Contents.Count;
+            _state.BasketValue = basket.ContentsValue;
+            _state.BasketStatus = basket.Phase switch
+            {
+                BasketPhase.Home => "at the boat",
+                BasketPhase.Carried => "in your hands",
+                BasketPhase.Sinking => "sinking",
+                BasketPhase.Placed => "on the seabed",
+                BasketPhase.Rising => "rising",
+                BasketPhase.Returning => "being winched in",
+                _ => "",
+            };
+
+            if (_state.TerminalOpen)
+            {
+                if (_state.ShopStatus.Length != ShopCatalog.All.Length)
+                    _state.ShopStatus = new string[ShopCatalog.All.Length];
+                for (int i = 0; i < ShopCatalog.All.Length; i++)
+                    _state.ShopStatus[i] = run.CannotBuy(i, inv.HasFreeSlot);
+            }
         }
 
         private static float WrapDegrees(float a)

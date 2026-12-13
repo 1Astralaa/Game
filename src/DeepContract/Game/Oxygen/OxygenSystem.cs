@@ -44,13 +44,11 @@ namespace DeepContract.Game.Oxygen
         public float PressureStress { get; private set; }
         public DeathCause Death { get; private set; }
         public bool Dead => Death != DeathCause.None;
-        public int SpareCanisters { get; private set; }
 
         public void Reset(DiveGear gear)
         {
             Gear = gear;
             Oxygen = gear.TankSeconds;
-            SpareCanisters = gear.SpareCanisters;
             BreathHold = OxygenTuning.BreathHoldSeconds;
             Fear = 0f;
             PressureStress = 0f;
@@ -62,13 +60,18 @@ namespace DeepContract.Game.Oxygen
         /// <summary>A sudden fright (a lure, a creature). Adds to fear.</summary>
         public void Scare(float amount) => Fear = MathF.Min(1f, Fear + amount);
 
-        /// <summary>Cracks a spare canister. Returns false if there are none.</summary>
-        public bool UseCanister()
+        /// <summary>Swaps in upgraded gear mid-run without refilling the tank.</summary>
+        public void SetGear(DiveGear gear)
         {
-            if (SpareCanisters <= 0 || Dead) return false;
-            SpareCanisters--;
-            Oxygen = MathF.Min(Capacity, Oxygen + Gear.CanisterSeconds);
-            return true;
+            Gear = gear;
+            Oxygen = MathF.Min(Oxygen, Capacity);
+        }
+
+        /// <summary>Cracks a spare canister into the tank.</summary>
+        public void AddAir(float seconds)
+        {
+            if (Dead) return;
+            Oxygen = MathF.Min(Capacity, Oxygen + seconds);
         }
 
         public void Update(float dt, in BreathingContext ctx)

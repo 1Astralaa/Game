@@ -27,6 +27,19 @@ namespace DeepContract.Game.Company
         public const string BatteryDead = "Torch battery dead.";
         public const string Refilled = "Tank refilled at the surface.";
 
+        // ---- Salvage ----
+        public const string HandsFull = "Hands full. Drop something (Q) or hand it in.";
+        public const string TargetPickedUp = "That's the contract target. Don't drop it. Don't die holding it.";
+        public const string HandedIn = "Handed in";
+        public const string BasketDelivered = "Basket delivered:";
+        public const string BasketEmpty = "The basket came back empty. Bold strategy.";
+        public const string BasketSent = "Basket on its way up. Try to be there when it isn't.";
+        public const string BasketPlaced = "Basket set down. Load it, then send it up.";
+        public const string QuotaMet = "QUOTA MET. The Company is... adequately satisfied.";
+        public const string CanisterUsed = "Canister cracked: +45 s of air.";
+        public const string ScooterFlat = "Scooter battery flat. Kick.";
+        public const string SalvageNotUsable = "Salvage isn't for using. It's for the Company.";
+
         public static readonly string[] Drowned =
         {
             "Cause of death: forgot to breathe. Noted on your permanent record.",

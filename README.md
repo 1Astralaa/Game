@@ -6,7 +6,7 @@ You're a contract diver for a cheerful, faceless deep-sea salvage Company. Swim 
 
 Written in **C#** with **KNI** (a MonoGame/XNA-compatible framework) compiled to **WebAssembly + WebGL**. All art is generated in code. Hosted free on **GitHub Pages**.
 
-> **Status: Milestone 3 of 8.** You can swim around a procedurally generated dive site: a shallow reef, a kelp forest, a wreck plain, a cliff and the abyss. There's the Company boat, a torch with a battery, fog and darkness that deepen with depth, light shafts, caustics and marine snow. Your air runs out: surface or find an air vent before you drown, and don't go deeper than your suit is rated for. Loot and creatures come in later milestones.
+> **Status: Milestone 4 of 8.** You can swim around a procedurally generated dive site: a shallow reef, a kelp forest, wrecks you can swim inside, a cliff and the abyss. There's the Company boat, a torch with a battery, and fog and darkness that deepen with depth. Your air runs out: surface or find an air vent before you drown. Salvage is scattered everywhere. Carry it back (heavy things slow you down and cost air), hand it in to meet your quota, and spend the money at the boat terminal on better gear. Creatures, the full day-by-day loop and co-op come in later milestones.
 
 **Play it:** `https://<username>.github.io/<repo-name>/` (for this repo: https://1astralaa.github.io/Game/)
 
@@ -64,9 +64,11 @@ On first launch the game asks which device you're playing on. After that it swit
 | Ascend / descend | Space / C | A / B |
 | Sprint-swim (uses almost twice the air) | Shift | LT or click the left stick |
 | Torch | F | Y |
-| Interact / pick up *(Milestone 4)* | E | X |
-| Drop *(Milestone 4)* | Q | RB |
-| Inventory slots *(Milestone 4)* | 1–4 | D-pad left / right |
+| Interact: pick up, hand in, terminal, basket | E | X |
+| Drop the item in your hand | Q | RB |
+| Use the item in your hand (canister, scooter, basket) | Left click | RT |
+| Inventory slots | 1–4 or mouse wheel | D-pad left / right |
+| Terminal menus | W/S or arrows, Enter to buy, E or Esc to close | D-pad, A to buy, B to close |
 | Cycle graphics quality (Low / Medium / High) | F2 | Back / View |
 | Respawn after dying | E or Enter | A |
 
@@ -80,6 +82,9 @@ Touch controls (phones and tablets) are planned for a later milestone. For now, 
 | Example: the abyss, torch on | `DotNet.invokeMethod('DeepContract', 'DebugTeleport', 345, -140, 0, 90, -30, true)` |
 | Set your air to N seconds | `DotNet.invokeMethod('DeepContract', 'DebugOxygen', 5)` |
 | List air vents (x, y, z, air/lure, reserve) | `DotNet.invokeMethod('DeepContract', 'DebugVents')` |
+| List salvage on the seabed (id, name, x, y, z, value) | `DotNet.invokeMethod('DeepContract', 'DebugItems')` |
+| List wrecks (name, x, y, z) | `DotNet.invokeMethod('DeepContract', 'DebugWrecks')` |
+| Add credits for the shop | `DotNet.invokeMethod('DeepContract', 'DebugCredits', 1000)` |
 
 The boat is at x = 0 and the seabed falls away towards +x.
 
@@ -91,13 +96,13 @@ The boat is at x = 0 and the seabed falls away towards +x.
   - sprint (about ×1.9)
   - go deeper (×1.5 at 75 m, ×2 at 150 m)
   - are scared (up to ×1.6). Fear builds in deep darkness without your torch, and when your air runs low.
-  - carry heavy salvage (from Milestone 4).
+  - carry heavy salvage (×2 at 60 kg).
 - **Refill** by putting your head above the water (fast) or by hovering in the bubble column of an **air vent** (slower). Vents hold a limited amount of air and slowly recover after you've drained them.
 - **Lures:** below about 70 m, some "vents" aren't vents. Their bubbles rise slowly and evenly and glow faintly in the dark, where real bubbles only show up in your torch beam. They give no air. In Milestone 5 something will be waiting at the bottom of them.
 - **Empty tank:** you get about 10 seconds of held breath (less if you sprint), then you drown.
 - **Pressure:** the standard suit is rated to 120 m. Deeper than that, suit pressure builds up. Go back up before the bar fills, or you're crushed.
 - **Torch battery** lasts 5 minutes. It flickers when low, dies when empty, and recharges while you float next to the boat.
-- **Dying** shows an incident report. For now you respawn at the boat. Milestone 6 adds the full run loop, including the "end the run" setting for single player.
+- **Dying** shows an incident report. Everything you were carrying sinks where you died; you can go back for it. For now you respawn at the boat. Milestone 6 adds the full run loop, including the "end the run" setting for single player.
 
 The HUD shows:
 - a compass along the top, with a boat marker;
@@ -106,7 +111,36 @@ The HUD shows:
 - torch battery (bottom right);
 - messages from the Company.
 
-All the oxygen numbers live in `Game/Oxygen/OxygenTuning.cs` and `DiveGear.cs`. The shop upgrades in Milestone 4 change the `DiveGear` values: a bigger tank, spare canisters, a rebreather, a reinforced suit.
+All the oxygen numbers live in `Game/Oxygen/OxygenTuning.cs` and `DiveGear.cs`. Shop upgrades change the `DiveGear` values.
+
+---
+
+## Salvage, the quota and the shop
+
+- **Salvage** lies all over the seabed: about 65 items across 20 kinds, worth more the deeper you go. The best pieces are inside the four **wrecks**. Each wreck has a hole torn in its side and gaps in the deck to get in through. Every item carries a small blinking yellow Company tag so you can spot it in the dark.
+- **Your hands** hold 4 items. Each has a value and a weight. Weight slows your swimming (to 68% with an 18 kg ship's bell), drags you downwards and makes you breathe faster.
+- **Handing in:** swim to the hatch by the boat's stern ladder and press E. You're paid immediately, and the value counts towards your **quota**.
+- **The contract:** reach $600 of salvage. There's also a **target item** (contract #1: a Ship's Bell, inside one of the wrecks) worth a $150 bonus. Days, the quota review and getting "let go" arrive with the full loop in Milestone 6.
+- **The terminal** is the yellow box with a green screen behind the wheelhouse. Float up to it on the left (port) side and press E.
+
+| Shop item | Price | What it does |
+|---|---|---|
+| Spare O2 Canister | $60 | Use it from your hands for +45 s of air |
+| Large Tank | $300 | 180 s of air instead of 120 |
+| Deep-Sea Tank | $700 | 240 s of air (needs the Large Tank) |
+| Rebreather | $550 | All air use −35% |
+| Reinforced Suit | $450 | Rated to 175 m instead of 120 m |
+| Lithium Torch Cell | $150 | Torch lasts 10 minutes |
+| Winch Basket | $250 | See below |
+| DPV Scooter | $400 | Hold Use to be pulled along at 7 m/s; 90 s battery, charges at the boat |
+
+**Winch basket:**
+1. It hangs off the stern winch. Swim up to it and press E to take it.
+2. Carry it down and use it (or drop it) to set it on the seabed.
+3. Press E at the basket to load the salvage in your hands.
+4. Press E again (with empty hands) to send it up. The winch reels it home and you're paid when it arrives.
+
+Starting money is $150. Prices, values and the quota are all in `Game/Company/ShopCatalog.cs`, `Game/Loot/ItemDefs.cs` and `Game/Company/Contract.cs`.
 
 ---
 
@@ -117,13 +151,14 @@ src/DeepContract/
   Game/
     Core/        shared game-state service (the bridge to the Blazor UI) and saved settings
     Input/       keyboard/mouse/controller actions and device auto-detection
-    Player/      the swimming controller and the torch battery
+    Player/      the swimming controller, the torch battery and the inventory
     Oxygen/      air tank, breathing rates, fear, suit pressure, air vents and lures
-    Company/     what the Company says to you
-    World/       seeded noise, seabed, props (rock, coral, kelp), colliders, the boat
+    Loot/        item definitions and meshes, salvage spawning, the winch basket, pick-up/hand-in logic
+    Company/     the contract and quota, the shop, money and upgrades, what the Company says to you
+    World/       seeded noise, seabed, props (rock, coral, kelp), wrecks, colliders, the boat
     Rendering/   camera, meshes, atmosphere, particles, renderer
       Shaders/   GLSL shaders, packed into KNI effects at startup (no content pipeline)
-    Creatures/ Loot/ Net/   (filled in by later milestones)
+    Creatures/ Net/   (filled in by later milestones)
   UI/            Blazor (HTML/CSS) components drawn over the game canvas
   Pages/         the page that hosts the canvas and runs the game loop
   wwwroot/       index.html, CSS, data files
