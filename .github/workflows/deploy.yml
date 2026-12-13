@@ -1,0 +1,61 @@
+# Builds the game and publishes it to GitHub Pages on every push to main.
+# One-time setup in the repo: Settings -> Pages -> Source: "GitHub Actions".
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # allows a manual run from the Actions tab
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Only one deployment at a time; a newer push cancels an older queued one.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x' # latest .NET 10 patch (LTS)
+
+      - name: Publish (Release, trimmed, pre-compressed)
+        run: >
+          dotnet publish src/DeepContract/DeepContract.csproj
+          -c Release -o publish
+          -p:SourceRevisionId=${GITHUB_SHA::7}
+
+      - name: Prepare files for GitHub Pages
+        working-directory: publish/wwwroot
+        run: |
+          REPO="${{ github.event.repository.name }}"
+          # A "<user>.github.io" repo is served from the site root; any other repo from "/<repo>/".
+          if [[ "$REPO" == *.github.io ]]; then BASE="/"; else BASE="/$REPO/"; fi
+          sed -i "s|<base href=\"/\" />|<base href=\"$BASE\" />|" index.html
+          grep -q "<base href=\"$BASE\" />" index.html || { echo "base href rewrite failed"; exit 1; }
+          # Without this, GitHub's Jekyll step would hide the "_framework" folder.
+          touch .nojekyll
+          # Unknown URLs fall back to the game instead of GitHub's 404 page.
+          cp index.html 404.html
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: publish/wwwroot
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
