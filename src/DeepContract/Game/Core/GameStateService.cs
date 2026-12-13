@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using DeepContract.Game.Oxygen;
 
@@ -10,6 +11,21 @@ namespace DeepContract.Game.Core
     /// a second, so the game never touches the DOM and allocates nothing per frame.
     /// The UI writes back only through <see cref="Settings"/> and <see cref="SaveSettings"/>.
     /// </summary>
+    /// <summary>Where the player is in the run.</summary>
+    public enum GamePhase
+    {
+        /// <summary>Title screen (the boat bobs in the background).</summary>
+        Menu,
+        /// <summary>Building a dive site.</summary>
+        Loading,
+        /// <summary>A shift in progress (possibly paused or dead).</summary>
+        Diving,
+        /// <summary>The end-of-day summary.</summary>
+        DayEnd,
+        /// <summary>The end-of-contract review: promoted to a harder contract, or let go.</summary>
+        Review,
+    }
+
     public sealed class GameStateService
     {
         /// <summary>Short build identifier (git commit in CI, "dev" locally).</summary>
@@ -19,6 +35,52 @@ namespace DeepContract.Game.Core
         public Settings Settings = new Settings();
         /// <summary>Persists <see cref="Settings"/>; set up by the page at startup.</summary>
         public Action SaveSettings = () => { };
+        /// <summary>localStorage access (null in tests).</summary>
+        public LocalStore Store;
+
+        // ---- Run flow ----
+        public GamePhase Phase = GamePhase.Menu;
+        /// <summary>Diving, but the game is paused (pause menu showing).</summary>
+        public bool Paused;
+        /// <summary>The shift hasn't started yet (first pause of the day says "clock in").</summary>
+        public bool ShiftNotStarted;
+        /// <summary>
+        /// A request from the UI, carried out by the game on its next frame: "new-run",
+        /// "continue", "resume", "quit-to-menu", "day-continue", "review-continue".
+        /// </summary>
+        public string Command = "";
+        public bool HasSave;
+        public string SaveSummary = "";
+        public List<RunRecord> BestRuns = new List<RunRecord>();
+        /// <summary>Index of the run just finished in <see cref="BestRuns"/>, or -1.</summary>
+        public int NewRecordIndex = -1;
+
+        // ---- Menu navigation (keyboard / controller), counted by the game, consumed by the UI ----
+        public int NavUp, NavDown, NavLeft, NavRight, NavSelect, NavBack;
+
+        // ---- The working day ----
+        public int Day = 1;
+        public int DaysTotal = 3;
+        public float Hour = 6f;
+        public float ShiftSecondsLeft;
+
+        // ---- End of day ----
+        public string DayEndTitle = "";
+        public string DayEndReason = "";
+        public string DayEndMemo = "";
+        public int EarnedToday;
+        public int DayEndDaysLeft;
+
+        // ---- Review ----
+        public bool ReviewPassed;
+        public bool ReviewDeceased;
+        public string ReviewRating = "";
+        public string ReviewMemo = "";
+        public int ReviewOvertime;
+        public int NextQuota;
+        public int NextContractNumber;
+        public string NextTargetName = "";
+        public int RunEarned, RunContracts, RunDays, RunDeaths, RunDeepest;
 
         // ---- Lifecycle ----
         /// <summary>True once the world is generated and frames are being drawn.</summary>
@@ -169,6 +231,9 @@ namespace DeepContract.Game.Core
 
         /// <summary>True while the first-launch device picker is waiting for an answer.</summary>
         public bool NeedsDeviceChoice => Settings.PreferredDevice == InputDevice.Unknown;
+
+        /// <summary>The HUD and gameplay overlays show only during a shift.</summary>
+        public bool InShift => IsRunning && Phase == GamePhase.Diving;
 
         /// <summary>Shows a short Company message on the HUD.</summary>
         public void ShowToast(string text, bool urgent = false)

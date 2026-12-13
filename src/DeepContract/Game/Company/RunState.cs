@@ -14,6 +14,31 @@ namespace DeepContract.Game.Company
         /// <summary>Lifetime earnings this run (for the review later).</summary>
         public int TotalEarned;
 
+        // ---- Run statistics (shown on reviews and saved with best runs) ----
+        /// <summary>Seed of the current contract's dive site.</summary>
+        public int SiteSeed;
+        public int ContractsCompleted;
+        public int DaysDived;
+        public int Deaths;
+        public float Deepest;
+        /// <summary><see cref="TotalEarned"/> when today's shift started.</summary>
+        public int EarnedAtDayStart;
+        public string StartedOn = "";
+
+        /// <summary>A fresh run: contract #1, starting money, no upgrades.</summary>
+        public void Reset(int siteSeed)
+        {
+            Credits = StartingCredits;
+            Contract = Contract.For(1);
+            System.Array.Clear(Owned);
+            TotalEarned = 0;
+            SiteSeed = siteSeed;
+            ContractsCompleted = DaysDived = Deaths = 0;
+            Deepest = 0f;
+            EarnedAtDayStart = 0;
+            StartedOn = System.DateTime.Now.ToString("yyyy-MM-dd");
+        }
+
         public bool Owns(string id)
         {
             int i = ShopCatalog.IndexOf(id);

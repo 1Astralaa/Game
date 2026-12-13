@@ -25,7 +25,7 @@ namespace DeepContract.Game.Rendering
         private readonly SurfaceEffect _surface;
         private readonly SkyEffect _sky;
         private readonly BubbleEffect _bubbles;
-        private readonly BubbleColumns _bubbleColumns;
+        private BubbleColumns _bubbleColumns;
         private readonly QuadCloud _snowCloud;
         private readonly QuadCloud _shaftCloud;
         private readonly SurfaceGrid _surfaceGrid;
@@ -73,6 +73,13 @@ namespace DeepContract.Game.Rendering
         }
 
         public void SetItems(ItemManager items) => _items = items;
+
+        /// <summary>A new dive site was built: swap the per-site GPU buffers.</summary>
+        public void SetWorld(GameWorld world)
+        {
+            _bubbleColumns.Dispose();
+            _bubbleColumns = new BubbleColumns(_device, world.Vents);
+        }
         public void SetCreatures(CreatureDirector creatures) => _creatures = creatures;
         public int CreaturesDrawn => _creatureRenderer.CreaturesDrawn;
 

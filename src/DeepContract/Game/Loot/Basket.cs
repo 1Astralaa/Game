@@ -54,6 +54,17 @@ namespace DeepContract.Game.Loot
             Phase = BasketPhase.Home;
         }
 
+        /// <summary>Not bought (yet): a new run.</summary>
+        public void Lock()
+        {
+            Phase = BasketPhase.Locked;
+            Item = null;
+            Contents.Clear();
+        }
+
+        /// <summary>Winched straight home (end of day). The caller pays for the contents.</summary>
+        public void Recall() => Phase = BasketPhase.Home;
+
         public void Place(Vector3 position, float yaw)
         {
             Position = position;

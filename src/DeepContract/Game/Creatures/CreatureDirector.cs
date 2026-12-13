@@ -43,7 +43,7 @@ namespace DeepContract.Game.Creatures
         public float PingTime = -100f;
         public Vector3 PingOrigin;
 
-        public void Spawn(int seed, GameWorld world, Prey[] prey)
+        public void Spawn(int seed, GameWorld world, Prey[] prey, int contract = 1)
         {
             All.Clear();
             Noise.Clear();
@@ -65,15 +65,18 @@ namespace DeepContract.Game.Creatures
             }
 
             // Shiver swarms: two on the reef (away from the boat), one in the kelp.
-            float[] swarmX = { rng.Range(16f, 36f), rng.Range(-60f, -30f), rng.Range(60f, 100f) };
-            foreach (float x in swarmX)
+            // Later contracts are busier: an extra swarm and strangler per contract (capped).
+            int extra = Math.Min(contract - 1, 3);
+            float[] swarmX = { rng.Range(16f, 36f), rng.Range(-60f, -30f), rng.Range(60f, 100f), rng.Range(40f, 120f), rng.Range(-40f, 30f), rng.Range(70f, 140f) };
+            for (int s = 0; s < 3 + extra; s++)
             {
+                float x = swarmX[s];
                 float z = rng.Range(-70f, 70f);
                 All.Add(new ReefShiver(Ground(world, x, z, 4f), seed + n++));
             }
 
             // Kelp Stranglers in the kelp forest, not inside the wreck.
-            for (int i = 0, tries = 0; i < 7 && tries < 200; tries++)
+            for (int i = 0, tries = 0; i < 7 + extra && tries < 200; tries++)
             {
                 float x = rng.Range(WorldLayout.KelpStartX + 12f, WorldLayout.WreckStartX - 6f), z = rng.Range(-90f, 90f);
                 Vector3 root = Ground(world, x, z, 0f);

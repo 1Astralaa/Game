@@ -136,3 +136,184 @@ html, body {
     right: 0.75rem;
     top: 0.5rem;
 }
+
+/* ---------- Menus (title, pause, settings, shift report, review) ---------- */
+
+.dc-menu {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    pointer-events: auto;
+    font-family: "Consolas", "Courier New", monospace;
+    color: var(--dc-ink);
+    overflow-y: auto;
+    padding: 24px 12px;
+    box-sizing: border-box;
+}
+
+.dc-menu.title-screen {
+    background: linear-gradient(180deg, rgba(4, 18, 26, 0.15) 0%, rgba(4, 18, 26, 0.55) 55%, rgba(4, 18, 26, 0.9) 100%);
+    justify-content: flex-end;
+    align-items: flex-start;
+    padding: 6vh 7vw;
+}
+
+.dc-menu.title-screen.sub { justify-content: center; align-items: center; background: rgba(4, 18, 26, 0.7); }
+
+.dc-menu.pause {
+    background: rgba(2, 10, 16, 0.72);
+    backdrop-filter: blur(3px);
+}
+
+.title-block .logo {
+    font-size: clamp(2.2rem, 7vw, 4.6rem);
+    font-weight: bold;
+    letter-spacing: 0.18em;
+    color: var(--dc-yellow);
+    text-shadow: 0 0 24px rgba(244, 196, 48, 0.35), 0 3px 0 #000;
+}
+
+.title-block .tag {
+    margin-top: 6px;
+    opacity: 0.75;
+    font-size: 0.95rem;
+}
+
+.dc-panel {
+    min-width: min(420px, 90vw);
+    max-width: min(720px, 94vw);
+    background: rgba(3, 16, 22, 0.82);
+    border: 1px solid rgba(127, 230, 162, 0.35);
+    box-shadow: 0 0 30px rgba(0, 0, 0, 0.55);
+    padding: 14px 18px;
+    box-sizing: border-box;
+}
+
+.dc-panel.main {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    min-width: 0;
+}
+
+.dc-head {
+    color: var(--dc-yellow);
+    letter-spacing: 0.2em;
+    font-weight: bold;
+    margin-bottom: 10px;
+}
+
+.dc-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 6px;
+    cursor: pointer;
+    user-select: none;
+    color: rgba(216, 238, 242, 0.78);
+}
+
+.dc-row.big { font-size: 1.45rem; padding: 4px 0; }
+.dc-row.sel { color: #fff; background: rgba(127, 230, 162, 0.12); }
+.dc-row.big.sel { background: transparent; color: var(--dc-yellow); text-shadow: 0 0 12px rgba(244, 196, 48, 0.45); }
+
+.dc-row .cursor { width: 1ch; color: var(--dc-yellow); }
+.dc-row .label { flex: 1; }
+.dc-row.setting .value { min-width: 9ch; text-align: center; color: #7fe6a2; }
+.dc-row.setting .arrow { opacity: 0.3; }
+.dc-row.setting.sel .arrow { opacity: 1; color: var(--dc-yellow); }
+
+.dc-sub {
+    margin: -4px 0 6px 2ch;
+    font-size: 0.8rem;
+    opacity: 0.6;
+}
+
+.dc-note { opacity: 0.75; font-size: 0.9rem; line-height: 1.45; }
+
+.dc-footer {
+    font-size: 0.75rem;
+    opacity: 0.5;
+}
+
+.dc-menu.title-screen .dc-footer { position: absolute; right: 16px; bottom: 12px; }
+
+/* How to play */
+.help-cols { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; margin: 6px 0 10px; }
+.help-cols p { margin: 0 0 8px; font-size: 0.85rem; line-height: 1.45; }
+.help-cols table { font-size: 0.8rem; border-collapse: collapse; align-self: start; }
+.help-cols th { color: var(--dc-yellow); font-weight: normal; text-align: left; padding: 2px 6px; }
+.help-cols td { padding: 2px 6px; border-top: 1px solid rgba(127, 230, 162, 0.12); }
+.help-cols td:first-child { opacity: 0.65; }
+@media (max-width: 640px) { .help-cols { grid-template-columns: 1fr; } }
+
+/* Best runs */
+.dc-panel.runs table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-bottom: 8px; }
+.dc-panel.runs th { text-align: left; color: var(--dc-yellow); font-weight: normal; border-bottom: 1px solid rgba(127, 230, 162, 0.3); padding: 3px 6px; }
+.dc-panel.runs td { padding: 3px 6px; }
+.dc-panel.runs tr.new td { color: #000; background: var(--dc-yellow); }
+.dc-panel.runs td.ending { opacity: 0.75; }
+.dc-panel.runs tr.new td.ending { opacity: 1; }
+
+/* Paper memos: shift report, performance review, termination letter */
+.paper-backdrop { background: rgba(2, 10, 16, 0.78); }
+
+.paper {
+    width: min(560px, 92vw);
+    background: #ece6d6;
+    color: #222;
+    font-family: "Courier New", Courier, monospace;
+    padding: 22px 26px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.7);
+    transform: rotate(-0.6deg);
+    box-sizing: border-box;
+}
+
+.paper.fired { border-top: 10px solid #a3201a; }
+
+.paper .kicker { font-size: 0.75rem; letter-spacing: 0.15em; opacity: 0.65; }
+.paper h1 { margin: 6px 0 8px; font-size: 1.6rem; letter-spacing: 0.06em; }
+.paper.fired h1 { color: #a3201a; }
+.paper p { margin: 6px 0; line-height: 1.4; }
+
+.paper dl { display: grid; grid-template-columns: max-content 1fr; gap: 3px 16px; margin: 12px 0; font-size: 0.92rem; }
+.paper dt { opacity: 0.65; }
+.paper dd { margin: 0; font-weight: bold; }
+.paper .ok { color: #1f7a3a; }
+
+.paper .bar { height: 8px; background: rgba(0, 0, 0, 0.15); margin: 6px 0 12px; }
+.paper .bar .fill { height: 100%; background: #a3201a; }
+.paper .bar .fill.ok { background: #1f7a3a; }
+
+.paper .memo { font-style: italic; border-left: 3px solid rgba(0, 0, 0, 0.25); padding-left: 10px; opacity: 0.85; }
+.paper .next { margin-top: 10px; padding: 8px 10px; background: rgba(0, 0, 0, 0.06); }
+.paper .record { margin: 8px 0; font-weight: bold; color: #a3201a; }
+
+.paper .dc-panel.runs { background: transparent; border: none; box-shadow: none; padding: 0; min-width: 0; color: #222; }
+.paper .dc-panel.runs th { color: #222; border-color: rgba(0, 0, 0, 0.3); }
+.paper .dc-panel.runs tr.new td { background: #222; color: #ece6d6; }
+
+.paper .buttons { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+
+.dc-button {
+    display: inline-block;
+    margin-top: 12px;
+    padding: 8px 16px;
+    background: #222;
+    color: #ece6d6;
+    cursor: pointer;
+    user-select: none;
+    letter-spacing: 0.05em;
+    border: 2px solid transparent;
+}
+.paper .buttons .dc-button { margin-top: 0; }
+.dc-button.alt { background: transparent; color: #222; border-color: #222; }
+.dc-button.sel { border-color: #a3201a; box-shadow: 0 0 0 2px rgba(163, 32, 26, 0.25); }
+.dc-button:hover { filter: brightness(1.2); }
+
+.paper .hint { font-size: 0.75rem; opacity: 0.55; margin-top: 6px; }

@@ -87,6 +87,17 @@ namespace DeepContract.Game.Oxygen
             return false;
         }
 
+        /// <summary>A new day: every vent full again.</summary>
+        public void RefillAll()
+        {
+            foreach (var v in Vents)
+            {
+                if (v.IsLure) continue;
+                v.Reserve = v.MaxReserve;
+                v.Flow = 1f;
+            }
+        }
+
         /// <summary>Refills reserves and returns the vent the diver is inside, if any.</summary>
         public AirVent Update(float dt, Vector3 diver)
         {

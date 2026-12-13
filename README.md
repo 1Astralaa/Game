@@ -6,7 +6,7 @@ You're a contract diver for a cheerful, faceless deep-sea salvage Company. Swim 
 
 Written in **C#** with **KNI** (a MonoGame/XNA-compatible framework) compiled to **WebAssembly + WebGL**. All art is generated in code. Hosted free on **GitHub Pages**.
 
-> **Status: Milestone 5 of 8.** You can swim around a procedurally generated dive site: a shallow reef, a kelp forest, wrecks you can swim inside, a cliff and the abyss. There's the Company boat, a torch with a battery, and fog and darkness that deepen with depth. Your air runs out: surface or find an air vent before you drown. Salvage is scattered everywhere. Carry it back (heavy things slow you down and cost air), hand it in to meet your quota, and spend the money at the boat terminal on better gear. Five kinds of creature live down there, and the shop sells flares, noise-makers, a stun harpoon and a sonar pinger to deal with them. The full day-by-day loop and co-op come in later milestones.
+> **Status: Milestone 6 of 8.** You can swim around a procedurally generated dive site: a shallow reef, a kelp forest, wrecks you can swim inside, a cliff and the abyss. There's the Company boat, a torch with a battery, and fog and darkness that deepen with depth. Your air runs out: surface or find an air vent before you drown. Salvage is scattered everywhere. Carry it back (heavy things slow you down and cost air), hand it in to meet your quota, and spend the money at the boat terminal on better gear. Five kinds of creature live down there, and the shop sells flares, noise-makers, a stun harpoon and a sonar pinger to deal with them. The whole run loop is in: a title screen, 12-hour shifts, three days per contract, a performance review, harder contracts at new dive sites, getting let go, saved runs and a best-runs table. Co-op comes next.
 
 **Play it:** `https://<username>.github.io/<repo-name>/` (for this repo: https://1astralaa.github.io/Game/)
 
@@ -60,7 +60,7 @@ On first launch the game asks which device you're playing on. After that it swit
 | Action | Keyboard & mouse | Controller |
 |---|---|---|
 | Swim | W A S D | Left stick |
-| Look | Mouse (click the game to lock the pointer, Esc to release) | Right stick |
+| Look | Mouse (the game takes the pointer when you clock in or resume) | Right stick |
 | Ascend / descend | Space / C | A / B |
 | Sprint-swim (uses almost twice the air) | Shift | LT or click the left stick |
 | Torch | F | Y |
@@ -69,9 +69,11 @@ On first launch the game asks which device you're playing on. After that it swit
 | Use the item in your hand (canister, scooter, basket, flare, noise-maker, harpoon, sonar) | Left click | RT |
 | Break free when something grabs you | Mash E | Mash X |
 | Inventory slots | 1–4 or mouse wheel | D-pad left / right |
-| Terminal menus | W/S or arrows, Enter to buy, E or Esc to close | D-pad, A to buy, B to close |
+| Pause (settings, help, quit) | Esc | Start / Menu |
+| Menus | Arrow keys or W/S, A/D or ←/→ to change a setting, Enter to choose, Esc to go back, or the mouse | D-pad or left stick, A to choose, B to go back |
+| Terminal | W/S or arrows, Enter to buy, E to close | D-pad, A to buy, B to close |
 | Cycle graphics quality (Low / Medium / High) | F2 | Back / View |
-| Respawn after dying | E or Enter | A |
+| Carry on after dying | E or Enter | A |
 
 Touch controls (phones and tablets) are planned for a later milestone. For now, touch players see a note asking them to use a keyboard or controller.
 
@@ -89,6 +91,10 @@ Touch controls (phones and tablets) are planned for a later milestone. For now, 
 | List creatures (kind, x, y, z, state) | `DotNet.invokeMethod('DeepContract', 'DebugCreatures')` |
 | Put a tool in your hands (`flares`, `noise_maker`, `harpoon`, `sonar`, `canister`, `scooter`) | `DotNet.invokeMethod('DeepContract', 'DebugTool', 'harpoon')` |
 | Press Use once (handy if pointer lock is awkward) | `DotNet.invokeMethod('DeepContract', 'DebugUse')` |
+| Set the shift clock (e.g. 17.9 = 17:54) | `DotNet.invokeMethod('DeepContract', 'DebugTime', 17.9)` |
+| Count money towards the quota | `DotNet.invokeMethod('DeepContract', 'DebugQuota', 900)` |
+| Show the run state (phase, day, hour, quota...) | `DotNet.invokeMethod('DeepContract', 'DebugRun')` |
+| Don't pause when the pointer isn't locked | `DotNet.invokeMethod('DeepContract', 'DebugNoPause', true)` |
 
 The boat is at x = 0 and the seabed falls away towards +x.
 
@@ -107,7 +113,7 @@ The boat is at x = 0 and the seabed falls away towards +x.
 - **Pressure:** the standard suit is rated to 120 m. Deeper than that, suit pressure builds up. Go back up before the bar fills, or you're crushed.
 - **Torch battery** lasts 5 minutes. It flickers when low, dies when empty, and recharges while you float next to the boat.
 - **Creature attacks** knock air out of your tank (see Creatures below).
-- **Dying** shows an incident report. Everything you were carrying sinks where you died; you can go back for it. For now you respawn at the boat. Milestone 6 adds the full run loop, including the "end the run" setting for single player.
+- **Dying** shows an incident report. By default, in single player, that ends the run: you get a termination letter. Switch **Settings → Single-player death** to "Respawn, lose loot" to carry on instead; then everything you were carrying sinks where you died and you can go back for it.
 
 The HUD shows:
 - a compass along the top, with a boat marker;
@@ -125,7 +131,7 @@ All the oxygen numbers live in `Game/Oxygen/OxygenTuning.cs` and `DiveGear.cs`. 
 - **Salvage** lies all over the seabed: about 65 items across 20 kinds, worth more the deeper you go. The best pieces are inside the four **wrecks**. Each wreck has a hole torn in its side and gaps in the deck to get in through. Every item carries a small blinking yellow Company tag so you can spot it in the dark.
 - **Your hands** hold 4 items. Each has a value and a weight. Weight slows your swimming (to 68% with an 18 kg ship's bell), drags you downwards and makes you breathe faster.
 - **Handing in:** swim to the hatch by the boat's stern ladder and press E. You're paid immediately, and the value counts towards your **quota**.
-- **The contract:** reach $600 of salvage. There's also a **target item** (contract #1: a Ship's Bell, inside one of the wrecks) worth a $150 bonus. Days, the quota review and getting "let go" arrive with the full loop in Milestone 6.
+- **The contract:** reach the quota ($600 for contract #1) within 3 days. There's also a **target item** (contract #1: a Ship's Bell, inside one of the wrecks) worth a bonus. See "The run" below for days and reviews.
 - **The terminal** is the yellow box with a green screen behind the wheelhouse. Float up to it on the left (port) side and press E.
 
 | Shop item | Price | What it does |
@@ -153,6 +159,23 @@ Starting money is $150. Prices, values and the quota are all in `Game/Company/Sh
 
 ---
 
+## The run
+
+- **Title screen:** Continue (if you have a saved run), New run, Settings, How to play, Best runs.
+- **A day** is a 12-hour shift, 06:00 to 18:00, which takes 10 real minutes. The clock is in the contract panel (top left). The Company warns you at 16:00 and 17:30, and from 17:00 a red banner counts down to departure.
+- **The boat leaves at 18:00.** If you're floating at the surface within 15 m of it, the day ends normally. If not, you're left behind, which counts as a death.
+- **Clocking out early:** the last row of the terminal ends the day straight away (select it twice to confirm).
+- **End of day:** anything in your hands is handed in automatically, the winch basket is winched up and paid for, air vents refill, and you get a shift report.
+- **After day 3: the performance review.**
+  - Quota met: you get a rating, a sarcastic comment and an overtime bonus (a fifth of anything above quota). Then you get a harder contract at a **new dive site**: a higher quota (+45% each time), a new target item and more creatures. From contract #3 you need two of the target item.
+  - Quota missed: you're let go and the run ends.
+- **Saving:** the run is saved in your browser at the start of each day (money, upgrades, tools, which salvage you've already taken). Quitting mid-day loses that day's progress.
+- **Best runs:** finished runs go into a top-10 table by money earned. The termination letter tells you if you placed.
+- **Pause:** Esc (or Start on a controller). On a keyboard and mouse the game also pauses whenever it loses the pointer. The world stops while paused.
+- **Settings** (saved automatically): graphics quality, mouse and controller sensitivity, invert look, field of view, what death does in single player, a performance read-out, and the control device.
+
+---
+
 ## Creatures
 
 Every creature runs the same small "brain": a state machine (idle → patrol → investigate → chase → attack → flee, plus stunned) with three senses:
@@ -177,12 +200,12 @@ The creature numbers (speeds, senses, damage) live in `Game/Creatures/CreatureTy
 ```
 src/DeepContract/
   Game/
-    Core/        shared game-state service (the bridge to the Blazor UI) and saved settings
+    Core/        shared game-state service (the bridge to the Blazor UI), settings, run saves and best runs (localStorage)
     Input/       keyboard/mouse/controller actions and device auto-detection
     Player/      the swimming controller, the torch battery, the inventory, and how creature attacks affect you
     Oxygen/      air tank, breathing rates, fear, suit pressure, air vents and lures
     Loot/        item definitions and meshes, salvage spawning, the winch basket, pick-up/hand-in logic
-    Company/     the contract and quota, the shop, money and upgrades, what the Company says to you
+    Company/     the contract and quota, the shift clock, the shop, money and upgrades, what the Company says to you
     World/       seeded noise, seabed, props (rock, coral, kelp), wrecks, colliders, the boat
     Rendering/   camera, meshes, atmosphere, particles, renderer
       Shaders/   GLSL shaders, packed into KNI effects at startup (no content pipeline)

@@ -2,7 +2,7 @@ using System;
 
 namespace DeepContract.Game.Oxygen
 {
-    public enum DeathCause { None, Drowned, Crushed, Eaten }
+    public enum DeathCause { None, Drowned, Crushed, Eaten, LeftBehind }
 
     /// <summary>What's happening to the diver this frame, as far as their lungs care.</summary>
     public struct BreathingContext

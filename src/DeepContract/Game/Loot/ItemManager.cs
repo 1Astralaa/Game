@@ -21,10 +21,16 @@ namespace DeepContract.Game.Loot
         public readonly Basket Basket = new Basket();
         private int _nextId = 1;
 
-        /// <summary>Scatters salvage over the site. Contract targets are guaranteed to appear in wrecks.</summary>
+        /// <summary>
+        /// Scatters salvage over the site. Contract targets are guaranteed: wreck targets
+        /// go inside the wrecks, the rest lie loose in the deepest zone they belong to.
+        /// Ids are handed out in a fixed order, so the same seed gives the same ids (saves
+        /// rely on this).
+        /// </summary>
         public void Generate(int seed, GameWorld world, ItemDef contractTarget, int targetCount)
         {
             Items.Clear();
+            _nextId = 1;
             var rng = new SeededRandom(seed ^ 0x1007);
             float[] starts = { -40f, WorldLayout.KelpStartX, WorldLayout.WreckStartX, WorldLayout.CliffStartX, WorldLayout.AbyssStartX };
             float[] ends = { WorldLayout.KelpStartX, WorldLayout.WreckStartX, WorldLayout.CliffStartX, WorldLayout.AbyssStartX, WorldLayout.MaxX - 10f };
@@ -49,7 +55,8 @@ namespace DeepContract.Game.Loot
             }
 
             // Inside the wrecks. The contract target goes in first so it's guaranteed.
-            int targetsLeft = contractTarget != null ? targetCount : 0;
+            bool wreckTarget = contractTarget != null && (contractTarget.Zones & ZoneMask.InWrecks) != 0;
+            int targetsLeft = wreckTarget ? targetCount : 0;
             for (int w = 0; w < world.Wrecks.Count; w++)
             {
                 Wreck wreck = world.Wrecks[w];
@@ -66,6 +73,35 @@ namespace DeepContract.Game.Loot
                     Spawn(def, ref rng, wreck.ToWorld(local));
                 }
             }
+
+            if (contractTarget != null && !wreckTarget)
+                PlaceLooseTargets(ref rng, world, contractTarget, targetCount, starts, ends);
+        }
+
+        /// <summary>Loose contract targets, spread out in their deepest zone.</summary>
+        private void PlaceLooseTargets(ref SeededRandom rng, GameWorld world, ItemDef target, int count, float[] starts, float[] ends)
+        {
+            int zone = 0;
+            for (int z = 0; z < 5; z++)
+                if ((target.Zones & (ZoneMask)(1 << z)) != 0) zone = z;
+            for (int n = 0; n < count; n++)
+            {
+                float x = 0f, zz = 0f;
+                for (int attempt = 0; attempt < 10; attempt++)
+                {
+                    x = rng.Range(starts[zone] + 5f, ends[zone] - 5f);
+                    zz = rng.Range(-70f, 70f);
+                    if (!InAnyWreck(world, new Vector3(x, world.Seabed.HeightAt(x, zz), zz))) break;
+                }
+                Spawn(target, ref rng, new Vector3(x, world.Seabed.HeightAt(x, zz), zz));
+            }
+        }
+
+        /// <summary>Brings a carried tool along to a new dive site (new id, same item).</summary>
+        public void Adopt(WorldItem tool)
+        {
+            tool.Id = _nextId++;
+            Items.Add(tool);
         }
 
         private static bool InAnyWreck(GameWorld world, Vector3 p)

@@ -54,6 +54,18 @@
                 }
             }
         },
+        // Lock the pointer now, if the browser still counts this as part of a user gesture
+        // (a click on "Resume", or a key press moments ago).
+        requestLock() {
+            const c = canvas();
+            if (!c || window.dcInput.isPointerLocked()) return;
+            const active = !navigator.userActivation || navigator.userActivation.isActive;
+            if (!active) return;
+            try {
+                const p = c.requestPointerLock();
+                if (p && p.catch) p.catch(() => { });
+            } catch { }
+        },
         takeTouched() { const v = state.touched; state.touched = false; return v; },
         takeMouseActivity() { const v = state.mouseActive; state.mouseActive = false; return v; },
         setRenderScale(scale) {

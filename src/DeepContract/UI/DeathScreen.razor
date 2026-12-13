@@ -1,9 +1,9 @@
 @implements IDisposable
 @inject GameStateService GameState
 
-@* Shown when the diver dies. For now you respawn at the boat; the full run loop (and "end the run") arrives in Milestone 6. *@
+@* Shown when the diver dies. Then either the run ends (the default for single player) or you respawn at the boat, depending on the setting. *@
 
-@if (GameState.IsRunning && GameState.Dead)
+@if (GameState.InShift && GameState.Dead)
 {
     <div class="death">
         <div class="card">
@@ -17,7 +17,7 @@
             </dl>
             @if (GameState.CanRespawn)
             {
-                <button @onclick="Respawn">Report back to the boat</button>
+                <button @onclick="Respawn">@(GameState.Settings.DeathEndsRun ? "Read your termination letter" : "Report back to the boat")</button>
                 <div class="hint">@(GameState.ActiveDevice == InputDevice.Gamepad ? "or press A" : "or press E / Enter")</div>
             }
             else
@@ -35,6 +35,7 @@
     {
         DeepContract.Game.Oxygen.DeathCause.Crushed => "CRUSHED",
         DeepContract.Game.Oxygen.DeathCause.Eaten => "EATEN",
+        DeepContract.Game.Oxygen.DeathCause.LeftBehind => "LEFT BEHIND",
         _ => "DROWNED",
     };
 

@@ -413,6 +413,103 @@ namespace DeepContract.Game.Loot
             return lost;
         }
 
+        // ---------- Days and dive sites ----------
+
+        /// <summary>End of day at the boat: salvage in your hands is paid for. Returns the value.</summary>
+        public int CollectHands()
+        {
+            int value = 0;
+            for (int i = 0; i < Inventory.SlotCount; i++)
+            {
+                WorldItem it = Inventory[i];
+                if (it == null || !it.Def.IsSalvage) continue;
+                Inventory.Take(i);
+                it.State = ItemState.Deposited;
+                value += it.Value + Run.Deposit(it);
+            }
+            _promptKey = -1;
+            return value;
+        }
+
+        /// <summary>
+        /// End of day: a basket left in the water is winched in and its contents paid for.
+        /// Returns the value, or -1 if there was nothing to recover.
+        /// </summary>
+        public int RecoverBasket()
+        {
+            Basket b = Items.Basket;
+            if (!b.Unlocked || b.Phase == BasketPhase.Home) return -1;
+            if (b.Phase == BasketPhase.Carried)
+            {
+                // Still in your hands: it goes back on its hook.
+                for (int i = 0; i < Inventory.SlotCount; i++)
+                    if (Inventory[i] == b.Item) Inventory.Take(i);
+            }
+            int value = 0;
+            foreach (var it in b.Contents)
+            {
+                it.State = ItemState.Deposited;
+                value += it.Value + Run.Deposit(it);
+            }
+            b.Contents.Clear();
+            b.Recall();
+            return value;
+        }
+
+        /// <summary>A new run: empty hands, no basket.</summary>
+        public void ResetRun()
+        {
+            Inventory.Clear();
+            Items.Basket.Lock();
+            TargetItem = null;
+            _promptKey = -1;
+        }
+
+        /// <summary>
+        /// Moves to a freshly built dive site: new salvage from the seed; tools in your
+        /// hands come along, and the basket (if owned) waits on the new winch.
+        /// </summary>
+        public void NewSite(int seed, GameWorld world)
+        {
+            var carried = new WorldItem[Inventory.SlotCount];
+            for (int i = 0; i < Inventory.SlotCount; i++)
+            {
+                WorldItem it = Inventory[i];
+                if (it != null && !it.Def.IsSalvage && it.Def.Tool != ToolKind.Basket) carried[i] = it;
+            }
+            Inventory.Clear();
+            bool basketOwned = Items.Basket.Unlocked;
+            Items.Basket.Lock();
+
+            Items.Generate(seed, world, Run.Contract.Target, Run.Contract.TargetsRequired);
+            for (int i = 0; i < carried.Length; i++)
+            {
+                if (carried[i] == null) continue;
+                Items.Adopt(carried[i]);
+                carried[i].State = ItemState.Carried;
+                Inventory.TryAdd(carried[i]);
+            }
+            if (basketOwned) Items.Basket.Unlock(ItemCatalog.Get("basket"), Items.NextId());
+            TargetItem = null;
+            _promptKey = -1;
+        }
+
+        /// <summary>Ids of the site's salvage already handed in (for the save).</summary>
+        public System.Collections.Generic.List<int> CollectedIds()
+        {
+            var ids = new System.Collections.Generic.List<int>();
+            foreach (var it in Items.Items)
+                if (it.Def.IsSalvage && (it.State == ItemState.Deposited || it.State == ItemState.InBasket)) ids.Add(it.Id);
+            return ids;
+        }
+
+        /// <summary>Restoring a save: these items were already handed in.</summary>
+        public void MarkCollected(System.Collections.Generic.List<int> ids)
+        {
+            foreach (var it in Items.Items)
+                if (ids.Contains(it.Id)) it.State = ItemState.Deposited;
+        }
+
         // ---------- Shop ----------
 
         /// <summary>Buys a shop item. Returns a message for the terminal.</summary>
