@@ -1,0 +1,117 @@
+@inherits MenuBase
+@using DeepContract.Game.Input
+
+@* Paused (Esc frees the mouse; Start on a controller). Also the "clock in" screen at the start of each day for mouse players, whose first click locks the pointer. *@
+
+@if (Visible)
+{
+    <div class="dc-menu pause">
+        @switch (_screen)
+        {
+            case Screen.Main:
+                <div class="dc-panel">
+                    <div class="dc-head">@(GameState.ShiftNotStarted ? $"DAY {GameState.Day} OF {GameState.DaysTotal} · 06:00" : "PAUSED")</div>
+                    @if (GameState.ShiftNotStarted)
+                    {
+                        <p class="dc-note">Quota $@GameState.Deposited / $@GameState.Quota · target: @GameState.TargetName · the boat leaves at 18:00.</p>
+                    }
+                    @for (int i = 0; i < Rows.Length; i++)
+                    {
+                        int row = i;
+                        <div class="dc-row big @(row == _focus ? "sel" : "")" @onmouseover="() => _focus = row" @onclick="() => Activate(row)">
+                            <span class="cursor">@(row == _focus ? ">" : "")</span>
+                            <span class="label">@(row == 0 && GameState.ShiftNotStarted ? "Clock in and dive" : Rows[row])</span>
+                        </div>
+                    }
+                </div>
+                break;
+
+            case Screen.ConfirmQuit:
+                <div class="dc-panel">
+                    <div class="dc-head">QUIT TO THE TITLE SCREEN?</div>
+                    <p class="dc-note">Your run is saved at the start of each day. Anything since this morning is lost.</p>
+                    @for (int i = 0; i < 2; i++)
+                    {
+                        int row = i;
+                        <div class="dc-row @(row == _focus ? "sel" : "")" @onmouseover="() => _focus = row" @onclick="() => ConfirmQuit(row == 0)">
+                            <span class="cursor">@(row == _focus ? ">" : "")</span>
+                            <span class="label">@(row == 0 ? "Quit" : "Keep diving")</span>
+                        </div>
+                    }
+                </div>
+                break;
+
+            case Screen.Settings:
+                <SettingsPanel @ref="_settings" OnBack="ToMain" />
+                break;
+
+            case Screen.Help:
+                <HelpPanel OnBack="ToMain" />
+                break;
+        }
+        <div class="dc-footer">@Keys</div>
+    </div>
+}
+
+@code {
+    private enum Screen { Main, ConfirmQuit, Settings, Help }
+    private static readonly string[] Rows = { "Resume", "Settings", "How to play", "Quit to title screen" };
+    private Screen _screen;
+    private int _focus;
+    private SettingsPanel _settings;
+
+    protected override bool Visible => GameState.InShift && GameState.Paused && !GameState.NeedsDeviceChoice && !GameState.Dead;
+
+    private string Keys => GameState.ActiveDevice == InputDevice.Gamepad ? "A choose · B back · Start resumes" : "Click Resume (or press Enter) to take the mouse back";
+
+    protected override void OnNav(NavKey key)
+    {
+        switch (_screen)
+        {
+            case Screen.Main:
+                if (key == NavKey.Up) _focus = Wrap(_focus - 1, Rows.Length);
+                else if (key == NavKey.Down) _focus = Wrap(_focus + 1, Rows.Length);
+                else if (key == NavKey.Select) Activate(_focus);
+                break;
+            case Screen.ConfirmQuit:
+                if (key == NavKey.Up || key == NavKey.Down) _focus = 1 - _focus;
+                else if (key == NavKey.Select) ConfirmQuit(_focus == 0);
+                else if (key == NavKey.Back) ToMain();
+                break;
+            case Screen.Settings:
+                if (_settings != null && _settings.Nav(key)) ToMain();
+                break;
+            default:
+                if (key == NavKey.Back || key == NavKey.Select) ToMain();
+                break;
+        }
+    }
+
+    private void Activate(int row)
+    {
+        _focus = row;
+        switch (row)
+        {
+            case 0:
+                // A click is a user gesture, so the browser will let us lock the mouse right now.
+                BrowserInput.RequestLock();
+                GameState.Command = "resume";
+                break;
+            case 1: _screen = Screen.Settings; break;
+            case 2: _screen = Screen.Help; break;
+            case 3: _screen = Screen.ConfirmQuit; _focus = 1; break;
+        }
+    }
+
+    private void ConfirmQuit(bool yes)
+    {
+        if (yes) GameState.Command = "quit-to-menu";
+        ToMain();
+    }
+
+    private void ToMain()
+    {
+        _screen = Screen.Main;
+        _focus = 0;
+    }
+}

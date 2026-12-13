@@ -116,3 +116,5 @@ button {
     border: none;
     cursor: pointer;
 }
+
+.row.clockout { margin-top: 6px; border-top: 1px dashed rgba(127, 230, 162, 0.35); padding-top: 4px; color: #f4c430; }

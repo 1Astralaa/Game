@@ -1,0 +1,70 @@
+@inherits MenuBase
+
+@* End of a contract: a performance review (and a harder contract), or a termination letter. *@
+
+@if (Visible)
+{
+    <div class="dc-menu paper-backdrop">
+        <div class="paper @(GameState.ReviewPassed ? "" : "fired")">
+            @if (GameState.ReviewPassed)
+            {
+                <div class="kicker">PERFORMANCE REVIEW · CONTRACT #@GameState.ContractNumber</div>
+                <h1 class="ok">@GameState.ReviewRating</h1>
+                <p class="memo">“@GameState.ReviewMemo”</p>
+                <dl>
+                    <dt>Quota</dt><dd>$@GameState.Quota</dd>
+                    <dt>Delivered</dt><dd>$@GameState.Deposited</dd>
+                    <dt>Overtime bonus</dt><dd>$@GameState.ReviewOvertime</dd>
+                    <dt>Credits</dt><dd>$@GameState.Credits</dd>
+                </dl>
+                <div class="next">
+                    <div class="kicker">YOUR NEXT CONTRACT</div>
+                    <div>Contract #@GameState.NextContractNumber at a new dive site · quota <b>$@GameState.NextQuota</b> in 3 days · target: <b>@GameState.NextTargetName</b></div>
+                </div>
+                <div class="dc-button @(_focus == 0 ? "sel" : "")" @onclick="Accept">Accept the new contract</div>
+            }
+            else
+            {
+                <div class="kicker">@(GameState.ReviewDeceased ? "NOTICE OF TERMINATION (POSTHUMOUS)" : "NOTICE OF TERMINATION")</div>
+                <h1>@(GameState.ReviewDeceased ? "DECEASED" : "LET GO")</h1>
+                <p class="memo">“@GameState.ReviewMemo”</p>
+                <dl>
+                    <dt>Total earned</dt><dd>$@GameState.RunEarned</dd>
+                    <dt>Contracts completed</dt><dd>@GameState.RunContracts</dd>
+                    <dt>Days dived</dt><dd>@GameState.RunDays</dd>
+                    <dt>Deaths</dt><dd>@GameState.RunDeaths</dd>
+                    <dt>Deepest dive</dt><dd>@GameState.RunDeepest m</dd>
+                </dl>
+                @if (GameState.NewRecordIndex >= 0)
+                {
+                    <div class="record">Your run placed #@(GameState.NewRecordIndex + 1) on this browser's best runs.</div>
+                }
+                <BestRunsPanel ShowBack="false" ShowHeader="false" />
+                <div class="buttons">
+                    <div class="dc-button @(_focus == 0 ? "sel" : "")" @onmouseover="() => _focus = 0" @onclick="NewRun">Start a new run</div>
+                    <div class="dc-button alt @(_focus == 1 ? "sel" : "")" @onmouseover="() => _focus = 1" @onclick="Accept">Title screen</div>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private int _focus;
+
+    protected override bool Visible => GameState.IsRunning && GameState.Phase == GamePhase.Review;
+
+    protected override void OnNav(NavKey key)
+    {
+        if (!GameState.ReviewPassed && (key == NavKey.Left || key == NavKey.Right || key == NavKey.Up || key == NavKey.Down))
+            _focus = 1 - _focus;
+        else if (key == NavKey.Select)
+        {
+            if (!GameState.ReviewPassed && _focus == 0) NewRun();
+            else Accept();
+        }
+    }
+
+    private void Accept() { _focus = 0; GameState.Command = "review-continue"; }
+    private void NewRun() { _focus = 0; GameState.Command = "new-run"; }
+}

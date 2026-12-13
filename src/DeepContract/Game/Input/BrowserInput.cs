@@ -20,6 +20,9 @@ namespace DeepContract.Game.Input
         [JSImport("globalThis.dcInput.setWantPointerLock")]
         internal static partial void SetWantPointerLock(bool want);
 
+        [JSImport("globalThis.dcInput.requestLock")]
+        internal static partial void RequestLock();
+
         [JSImport("globalThis.dcInput.takeTouched")]
         internal static partial bool TakeTouched();
 

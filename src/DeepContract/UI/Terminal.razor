@@ -4,7 +4,7 @@
 
 @* The Company terminal on the boat: contract status and the shop. Navigation is driven by the game (keyboard / controller); mouse clicks work too. *@
 
-@if (GameState.IsRunning && GameState.TerminalOpen && !GameState.Dead)
+@if (GameState.InShift && GameState.TerminalOpen && !GameState.Dead)
 {
     <div class="terminal">
         <div class="screen">
@@ -17,7 +17,7 @@
                 <div class="contract">
                     <div class="h">CONTRACT #@GameState.ContractNumber</div>
                     <div>Quota ........ $@GameState.Deposited / $@GameState.Quota</div>
-                    <div>Days left .... @GameState.DaysLeft</div>
+                    <div>Day .......... @GameState.Day of @GameState.DaysTotal</div>
                     <div>Target ....... @GameState.TargetName (@GameState.TargetsDeposited/@GameState.TargetsRequired)</div>
                     <div>Bonus ........ $@GameState.TargetBonus</div>
                     <div class="note">
@@ -25,7 +25,7 @@
                             ? "Quota met. Further salvage is noted and appreciated in a non-binding way."
                             : "Hand in salvage at the stern hatch, or send it up in the winch basket. Payment on receipt.")
                     </div>
-                    <div class="note dim">Days, quota reviews and being let go arrive in a later update.</div>
+                    <div class="note dim">The boat leaves at 18:00. At the end of the last day your output is reviewed. Missing the quota ends your employment.</div>
                 </div>
 
                 <div class="shop">
@@ -42,12 +42,26 @@
                             <span class="price">@(status == "Owned" ? "OWNED" : "$" + item.Price)</span>
                         </div>
                     }
-                    @{ var sel = ShopCatalog.All[Math.Clamp(GameState.TerminalIndex, 0, ShopCatalog.All.Length - 1)]; }
-                    <div class="blurb">@sel.Blurb</div>
-                    @{ string selStatus = GameState.TerminalIndex < GameState.ShopStatus.Length ? GameState.ShopStatus[GameState.TerminalIndex] : null; }
-                    @if (selStatus != null && selStatus != "Owned")
+                    @{ int clockOut = ShopCatalog.All.Length; }
+                    <div class="row clockout @(GameState.TerminalIndex == clockOut ? "sel" : "")"
+                         @onclick="() => Buy(clockOut)" @onmouseover="() => GameState.TerminalIndex = clockOut">
+                        <span class="cursor">@(GameState.TerminalIndex == clockOut ? ">" : " ")</span>
+                        <span class="name">CLOCK OUT · end today's shift</span>
+                        <span class="price"></span>
+                    </div>
+                    @if (GameState.TerminalIndex >= clockOut)
                     {
-                        <div class="blurb dim">@selStatus</div>
+                        <div class="blurb">Ends the day now. Salvage in your hands is handed in and the basket is winched up.</div>
+                    }
+                    else
+                    {
+                        var sel = ShopCatalog.All[Math.Clamp(GameState.TerminalIndex, 0, ShopCatalog.All.Length - 1)];
+                        <div class="blurb">@sel.Blurb</div>
+                        string selStatus = GameState.TerminalIndex < GameState.ShopStatus.Length ? GameState.ShopStatus[GameState.TerminalIndex] : null;
+                        @if (selStatus != null && selStatus != "Owned")
+                        {
+                            <div class="blurb dim">@selStatus</div>
+                        }
                     }
                 </div>
             </div>
@@ -67,7 +81,7 @@
 
     private string Keys => GameState.ActiveDevice == InputDevice.Gamepad
         ? "D-pad select · A buy · B close"
-        : "↑↓ / W S select · Enter buy · E / Esc close";
+        : "↑↓ / W S select · Enter buy · E close";
 
     private void Buy(int index) => GameState.PurchaseRequest = index;
     private void Close() => GameState.TerminalCloseRequested = true;

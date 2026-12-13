@@ -33,7 +33,7 @@ namespace DeepContract.Game.Input
         private GamePadState _pad, _prevPad;
         private bool _mouseDown, _prevMouseDown;
         private int _wheel, _prevWheel;
-        private float _prevStickY;
+        private float _prevStickY, _prevStickX;
 
         public InputDevice ActiveDevice { get; private set; } = InputDevice.Unknown;
         public bool PointerLocked { get; private set; }
@@ -56,6 +56,10 @@ namespace DeepContract.Game.Input
         // Menu navigation (read even while gameplay is paused).
         public bool MenuUp;
         public bool MenuDown;
+        public bool MenuLeft;
+        public bool MenuRight;
+        /// <summary>Start on a controller: pause / unpause. (Keyboard players pause by pressing Esc, which frees the mouse.)</summary>
+        public bool PausePressed;
         /// <summary>Enter / Space / A.</summary>
         public bool MenuSelect;
         /// <summary>Esc / E / Q / Tab, or B / Back.</summary>
@@ -173,6 +177,11 @@ namespace DeepContract.Game.Input
         private void ReadMenu()
         {
             float stickY = _pad.IsConnected ? _pad.ThumbSticks.Left.Y : 0f;
+            float stickX = _pad.IsConnected ? _pad.ThumbSticks.Left.X : 0f;
+            MenuLeft = Pressed(Keys.Left) || Pressed(Keys.A) || PadPressed(Buttons.DPadLeft) || (stickX < -0.6f && _prevStickX >= -0.6f);
+            MenuRight = Pressed(Keys.Right) || Pressed(Keys.D) || PadPressed(Buttons.DPadRight) || (stickX > 0.6f && _prevStickX <= 0.6f);
+            PausePressed = PadPressed(Buttons.Start);
+            _prevStickX = stickX;
             MenuUp = Pressed(Keys.Up) || Pressed(Keys.W) || PadPressed(Buttons.DPadUp) || (stickY > 0.6f && _prevStickY <= 0.6f);
             MenuDown = Pressed(Keys.Down) || Pressed(Keys.S) || PadPressed(Buttons.DPadDown) || (stickY < -0.6f && _prevStickY >= -0.6f);
             MenuSelect = Pressed(Keys.Enter) || Pressed(Keys.Space) || PadPressed(Buttons.A);

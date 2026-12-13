@@ -1,0 +1,34 @@
+@inject GameStateService GameState
+
+@* How to play: the job, the rules and the controls. *@
+
+<div class="dc-panel help">
+    <div class="dc-head">HOW TO PLAY</div>
+    <div class="help-cols">
+        <div>
+            <p><b>The job.</b> Dive from the Company boat, find salvage (look for the blinking yellow tags) and hand it in at the stern hatch, or send it up in the winch basket. Meet the <b>quota</b> before the contract's 3 days run out. Bring the <b>target item</b> for a bonus.</p>
+            <p><b>The day.</b> Each shift runs 06:00 to 18:00 (about 10 minutes). The boat leaves at 18:00: be floating next to it. You can clock out early at the terminal.</p>
+            <p><b>Air.</b> Your tank drains faster when you sprint, go deep, carry weight or panic. Surface or hover in an air vent's bubbles to refill. Bubbles that glow in the dark are not air.</p>
+            <p><b>Creatures.</b> Your torch makes you visible; noise makes you audible. Flares scare most things, the harpoon stuns, and the thing in the abyss only listens.</p>
+            <p><b>The review.</b> Meet the quota and you get a harder contract at a new site. Miss it and you're let go. Die, and that's usually the end of the run too.</p>
+        </div>
+        <table>
+            <tr><th></th><th>Keyboard &amp; mouse</th><th>Controller</th></tr>
+            <tr><td>Swim</td><td>WASD</td><td>Left stick</td></tr>
+            <tr><td>Look</td><td>Mouse</td><td>Right stick</td></tr>
+            <tr><td>Up / down</td><td>Space / C</td><td>A / B</td></tr>
+            <tr><td>Sprint</td><td>Shift</td><td>LT</td></tr>
+            <tr><td>Torch</td><td>F</td><td>Y</td></tr>
+            <tr><td>Interact</td><td>E</td><td>X</td></tr>
+            <tr><td>Use item</td><td>Left click</td><td>RT</td></tr>
+            <tr><td>Drop item</td><td>Q</td><td>RB</td></tr>
+            <tr><td>Slots</td><td>1–4, wheel</td><td>D-pad</td></tr>
+            <tr><td>Pause</td><td>Esc</td><td>Start</td></tr>
+        </table>
+    </div>
+    <div class="dc-row sel" @onclick="() => OnBack.InvokeAsync()"><span class="cursor">&gt;</span><span class="label">Back</span></div>
+</div>
+
+@code {
+    [Parameter] public EventCallback OnBack { get; set; }
+}

@@ -1,0 +1,38 @@
+@inherits MenuBase
+
+@* End-of-day summary. *@
+
+@if (Visible)
+{
+    <div class="dc-menu paper-backdrop">
+        <div class="paper">
+            <div class="kicker">SHIFT REPORT · CONTRACT #@GameState.ContractNumber · DAY @(GameState.DaysTotal - GameState.DayEndDaysLeft) OF @GameState.DaysTotal</div>
+            <h1>@GameState.DayEndTitle.ToUpperInvariant()</h1>
+            <p>@GameState.DayEndReason</p>
+            <dl>
+                <dt>Earned today</dt><dd>$@GameState.EarnedToday</dd>
+                <dt>Quota</dt><dd class="@(Met ? "ok" : "")">$@GameState.Deposited / $@GameState.Quota@(Met ? " · MET" : "")</dd>
+                <dt>Target</dt><dd>@GameState.TargetName @GameState.TargetsDeposited/@GameState.TargetsRequired</dd>
+                <dt>Credits</dt><dd>$@GameState.Credits</dd>
+                <dt>Days left</dt><dd>@GameState.DayEndDaysLeft</dd>
+            </dl>
+            <div class="bar"><div class="fill @(Met ? "ok" : "")" style="width:@Pct"></div></div>
+            <p class="memo">“@GameState.DayEndMemo”</p>
+            <div class="dc-button" @onclick="Continue">@(GameState.DayEndDaysLeft > 0 ? $"Start day {GameState.DaysTotal - GameState.DayEndDaysLeft + 1}" : "Attend your performance review")</div>
+            <div class="hint">@(GameState.ActiveDevice == InputDevice.Gamepad ? "or press A" : "or press Enter")</div>
+        </div>
+    </div>
+}
+
+@code {
+    protected override bool Visible => GameState.IsRunning && GameState.Phase == GamePhase.DayEnd;
+    private bool Met => GameState.Deposited >= GameState.Quota;
+    private string Pct => FormattableString.Invariant($"{Math.Min(100f, GameState.Quota > 0 ? GameState.Deposited * 100f / GameState.Quota : 0f):0.#}%");
+
+    protected override void OnNav(NavKey key)
+    {
+        if (key == NavKey.Select) Continue();
+    }
+
+    private void Continue() => GameState.Command = "day-continue";
+}

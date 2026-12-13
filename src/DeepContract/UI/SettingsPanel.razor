@@ -1,0 +1,110 @@
+@inject GameStateService GameState
+
+@* Settings rows, shared by the title screen and the pause menu. Left/right (or the ◀ ▶ arrows) change a value; everything is saved straight away. *@
+
+<div class="dc-panel">
+    <div class="dc-head">SETTINGS</div>
+    @for (int i = 0; i < Rows.Length; i++)
+    {
+        int row = i;
+        <div class="dc-row setting @(row == Focus ? "sel" : "")" @onmouseover="() => Focus = row" @onclick="() => Activate(row)">
+            <span class="cursor">@(row == Focus ? ">" : "")</span>
+            <span class="label">@Rows[row]</span>
+            @if (row < BackRow)
+            {
+                <span class="value">
+                    <span class="arrow" @onclick="() => Adjust(row, -1)" @onclick:stopPropagation="true">◀</span>
+                    <span class="text">@ValueText(row)</span>
+                    <span class="arrow" @onclick="() => Adjust(row, 1)" @onclick:stopPropagation="true">▶</span>
+                </span>
+            }
+        </div>
+    }
+    <div class="dc-note">@Note</div>
+</div>
+
+@code {
+    [Parameter] public EventCallback OnBack { get; set; }
+
+    private static readonly string[] Rows =
+    {
+        "Graphics quality", "Mouse sensitivity", "Controller sensitivity", "Invert look up/down",
+        "Field of view", "Single-player death", "Show performance stats", "Control device", "Back",
+    };
+    private const int BackRow = 8;
+
+    public int Focus;
+
+    private Settings S => GameState.Settings;
+
+    private string ValueText(int row) => row switch
+    {
+        0 => S.Quality.ToString(),
+        1 => S.MouseSensitivity.ToString("0.0") + "×",
+        2 => S.GamepadSensitivity.ToString("0.0") + "×",
+        3 => S.InvertY ? "On" : "Off",
+        4 => S.FieldOfView.ToString("0") + "°",
+        5 => S.DeathEndsRun ? "Ends the run" : "Respawn, lose loot",
+        6 => S.ShowPerformance ? "On" : "Off",
+        7 => S.PreferredDevice switch { InputDevice.Gamepad => "Controller", InputDevice.Touch => "Touch", _ => "Keyboard & mouse" },
+        _ => "",
+    };
+
+    private string Note => Focus switch
+    {
+        5 => "What happens when you die playing alone. \"Ends the run\" is the intended way to play: one life per run.",
+        7 => "The game switches automatically to whatever you use. Press select to be asked again.",
+        0 => "Low is easiest on older machines and phones. F2 / Back also cycles this in game.",
+        _ => "Saved automatically in this browser.",
+    };
+
+    /// <summary>Keyboard / controller navigation from the parent menu. Returns true when the player backs out.</summary>
+    public bool Nav(NavKey key)
+    {
+        switch (key)
+        {
+            case NavKey.Up: Focus = (Focus + Rows.Length - 1) % Rows.Length; break;
+            case NavKey.Down: Focus = (Focus + 1) % Rows.Length; break;
+            case NavKey.Left: Adjust(Focus, -1); break;
+            case NavKey.Right: Adjust(Focus, 1); break;
+            case NavKey.Select:
+                if (Focus == BackRow) return true;
+                Activate(Focus);
+                break;
+            case NavKey.Back: return true;
+        }
+        return false;
+    }
+
+    private void Activate(int row)
+    {
+        Focus = row;
+        if (row == BackRow) { OnBack.InvokeAsync(); return; }
+        if (row == 7)
+        {
+            S.PreferredDevice = InputDevice.Unknown; // the device picker asks again
+            GameState.SaveSettings();
+            return;
+        }
+        Adjust(row, 1);
+    }
+
+    private void Adjust(int row, int dir)
+    {
+        Focus = row;
+        switch (row)
+        {
+            case 0: S.Quality = (QualityLevel)(((int)S.Quality + dir + 3) % 3); break;
+            case 1: S.MouseSensitivity = Step(S.MouseSensitivity, dir * 0.1f, 0.2f, 3f); break;
+            case 2: S.GamepadSensitivity = Step(S.GamepadSensitivity, dir * 0.1f, 0.2f, 3f); break;
+            case 3: S.InvertY = !S.InvertY; break;
+            case 4: S.FieldOfView = Step(S.FieldOfView, dir * 5f, 55f, 100f); break;
+            case 5: S.DeathEndsRun = !S.DeathEndsRun; break;
+            case 6: S.ShowPerformance = !S.ShowPerformance; break;
+            default: return;
+        }
+        GameState.SaveSettings();
+    }
+
+    private static float Step(float v, float d, float min, float max) => MathF.Round(Math.Clamp(v + d, min, max) * 10f) / 10f;
+}

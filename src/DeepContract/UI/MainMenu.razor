@@ -1,0 +1,142 @@
+@inherits MenuBase
+
+@* The title screen: continue / new run / settings / how to play / best runs. *@
+
+@if (Visible)
+{
+    <div class="dc-menu title-screen @(_screen is Screen.Main or Screen.ConfirmNew ? "" : "sub")">
+        @if (_screen is Screen.Main or Screen.ConfirmNew)
+        {
+            <div class="title-block">
+                <div class="logo">DEEP CONTRACT</div>
+                <div class="tag">Salvage diving for a grateful Company. Terms and drowning apply.</div>
+            </div>
+        }
+
+        @switch (_screen)
+        {
+            case Screen.Main:
+                <div class="dc-panel main">
+                    @for (int i = 0; i < Items.Count; i++)
+                    {
+                        int row = i;
+                        <div class="dc-row big @(row == _focus ? "sel" : "")" @onmouseover="() => _focus = row" @onclick="() => Activate(row)">
+                            <span class="cursor">@(row == _focus ? ">" : "")</span>
+                            <span class="label">@Items[row]</span>
+                        </div>
+                        @if (Items[row] == "Continue")
+                        {
+                            <div class="dc-sub">@GameState.SaveSummary</div>
+                        }
+                    }
+                </div>
+                break;
+
+            case Screen.ConfirmNew:
+                <div class="dc-panel">
+                    <div class="dc-head">ABANDON YOUR SAVED RUN?</div>
+                    <p class="dc-note">@GameState.SaveSummary. Starting a new run deletes it.</p>
+                    @for (int i = 0; i < 2; i++)
+                    {
+                        int row = i;
+                        <div class="dc-row @(row == _focus ? "sel" : "")" @onmouseover="() => _focus = row" @onclick="() => Confirm(row == 0)">
+                            <span class="cursor">@(row == _focus ? ">" : "")</span>
+                            <span class="label">@(row == 0 ? "Yes, start over" : "No, go back")</span>
+                        </div>
+                    }
+                </div>
+                break;
+
+            case Screen.Settings:
+                <SettingsPanel @ref="_settings" OnBack="ToMain" />
+                break;
+
+            case Screen.Help:
+                <HelpPanel OnBack="ToMain" />
+                break;
+
+            case Screen.Runs:
+                <BestRunsPanel OnBack="ToMain" />
+                break;
+        }
+
+        <div class="dc-footer">@Keys · build @GameState.BuildId</div>
+    </div>
+}
+
+@code {
+    private enum Screen { Main, ConfirmNew, Settings, Help, Runs }
+    private Screen _screen;
+    private int _focus;
+    private SettingsPanel _settings;
+    private readonly System.Collections.Generic.List<string> _items = new();
+
+    protected override bool Visible => GameState.IsRunning && GameState.Phase == GamePhase.Menu && !GameState.NeedsDeviceChoice;
+
+    private System.Collections.Generic.List<string> Items
+    {
+        get
+        {
+            _items.Clear();
+            if (GameState.HasSave) _items.Add("Continue");
+            _items.Add("New run");
+            _items.Add("Settings");
+            _items.Add("How to play");
+            _items.Add("Best runs");
+            return _items;
+        }
+    }
+
+    private string Keys => GameState.ActiveDevice == InputDevice.Gamepad ? "D-pad / stick select · A choose · B back" : "↑↓ select · Enter choose · Esc back · or use the mouse";
+
+    protected override void OnNav(NavKey key)
+    {
+        switch (_screen)
+        {
+            case Screen.Main:
+                if (key == NavKey.Up) _focus = Wrap(_focus - 1, Items.Count);
+                else if (key == NavKey.Down) _focus = Wrap(_focus + 1, Items.Count);
+                else if (key == NavKey.Select) Activate(_focus);
+                break;
+            case Screen.ConfirmNew:
+                if (key == NavKey.Up || key == NavKey.Down) _focus = 1 - _focus;
+                else if (key == NavKey.Select) Confirm(_focus == 0);
+                else if (key == NavKey.Back) ToMain();
+                break;
+            case Screen.Settings:
+                if (_settings != null && _settings.Nav(key)) ToMain();
+                break;
+            default:
+                if (key == NavKey.Back || key == NavKey.Select) ToMain();
+                break;
+        }
+    }
+
+    private void Activate(int row)
+    {
+        _focus = row;
+        switch (Items[row])
+        {
+            case "Continue": GameState.Command = "continue"; break;
+            case "New run":
+                if (GameState.HasSave) { _screen = Screen.ConfirmNew; _focus = 1; }
+                else GameState.Command = "new-run";
+                break;
+            case "Settings": _screen = Screen.Settings; break;
+            case "How to play": _screen = Screen.Help; break;
+            case "Best runs": _screen = Screen.Runs; break;
+        }
+    }
+
+    private void Confirm(bool yes)
+    {
+        if (yes) GameState.Command = "new-run";
+        ToMain();
+    }
+
+    private void ToMain()
+    {
+        _screen = Screen.Main;
+        _focus = 0;
+    }
+}

@@ -3,11 +3,11 @@
 
 @* The diving HUD: compass, air, depth, torch battery and Company memos. Polls the shared game state. *@
 
-@if (!GameState.IsRunning)
+@if (!GameState.IsRunning || GameState.Phase == GamePhase.Loading)
 {
     <div class="center-message">@GameState.LoadingMessage</div>
 }
-else
+else if (GameState.InShift)
 {
     <div class="vignette" style="@VignetteStyle"></div>
     @if (GameState.GameTime - GameState.HurtAt < 0.5f && !GameState.Dead)
@@ -17,14 +17,18 @@ else
 
     <div class="brand">
         <span class="title">DEEP CONTRACT</span>
-        <span class="sub">build @GameState.BuildId · @GameState.Fps.ToString("0") fps · cpu @GameState.CpuFrameMs.ToString("0.0") ms · @GameState.Settings.Quality</span>
+        @if (GameState.Settings.ShowPerformance)
+        {
+            <span class="sub">build @GameState.BuildId · @GameState.Fps.ToString("0") fps · cpu @GameState.CpuFrameMs.ToString("0.0") ms · @GameState.Settings.Quality</span>
+        }
     </div>
 
     @if (!GameState.Dead)
     {
         @* ---- Contract ---- *@
         <div class="contract">
-            <div class="row head"><span>CONTRACT #@GameState.ContractNumber</span><span>@GameState.DaysLeft days left</span></div>
+            <div class="row head"><span>CONTRACT #@GameState.ContractNumber</span><span>DAY @GameState.Day/@GameState.DaysTotal</span></div>
+            <div class="row clock @(GameState.Hour >= 17f ? "late" : GameState.Hour >= 16f ? "soon" : "")"><span>Shift</span><span>@Clock · boat leaves 18:00</span></div>
             <div class="row"><span>Quota</span><span class="@(GameState.Deposited >= GameState.Quota ? "met" : "")">$@GameState.Deposited / $@GameState.Quota</span></div>
             <div class="bar"><div class="fill @(GameState.Deposited >= GameState.Quota ? "met" : "")" style="width:@Pct(Math.Min(100f, GameState.Quota > 0 ? GameState.Deposited * 100f / GameState.Quota : 0f))"></div></div>
             <div class="row"><span>Target</span><span class="@(GameState.TargetsDeposited >= GameState.TargetsRequired ? "met" : "")">@GameState.TargetName @GameState.TargetsDeposited/@GameState.TargetsRequired</span></div>
@@ -179,6 +183,11 @@ else
             <div class="prompt use"><span class="key">@UseKey</span>@GameState.UseHint</div>
         }
 
+        @if (GameState.Hour >= 17f && !GameState.Dead)
+        {
+            <div class="leaving">BOAT LEAVES IN @FormatSeconds(GameState.ShiftSecondsLeft)</div>
+        }
+
         @if (GameState.OutOfAir)
         {
             <div class="breath-hold">
@@ -195,14 +204,6 @@ else
             </div>
         }
 
-        @if (ShowClickPrompt && !GameState.TerminalOpen)
-        {
-            <div class="click-prompt">
-                <div class="big">Click to dive</div>
-                <div>Esc gives you your mouse back</div>
-            </div>
-        }
-
         @if (GameState.ActiveDevice == InputDevice.Touch)
         {
             <div class="touch-note">
@@ -211,7 +212,7 @@ else
             </div>
         }
 
-        @if (!GameState.TerminalOpen)
+        @if (!GameState.TerminalOpen && !GameState.Paused)
         {
             <div class="hints">@Hints(GameState.ActiveDevice)</div>
         }
@@ -227,8 +228,16 @@ else
     private const float ToastSeconds = 4.5f;
     private System.Threading.Timer _timer;
 
-    private bool ShowClickPrompt =>
-        GameState.ActiveDevice == InputDevice.KeyboardMouse && !GameState.PointerLocked && !GameState.NeedsDeviceChoice;
+    private string Clock
+    {
+        get
+        {
+            int minutes = (int)(GameState.Hour * 60f);
+            return $"{minutes / 60:00}:{minutes % 60:00}";
+        }
+    }
+
+    private static string FormatSeconds(float s) => $"{(int)s / 60}:{(int)s % 60:00}";
 
     private bool ToastVisible => GameState.Toast.Length > 0 && GameState.GameTime - GameState.ToastAt < ToastSeconds;
 
@@ -276,9 +285,9 @@ else
 
     private static string Hints(InputDevice d) => d switch
     {
-        InputDevice.Gamepad => "L-stick swim · R-stick look · A up · B down · LT sprint · Y torch · X interact · RB drop · RT use · D-pad slots · Back quality",
+        InputDevice.Gamepad => "L-stick swim · R-stick look · A up · B down · LT sprint · Y torch · X interact · RB drop · RT use · D-pad slots · Start pause",
         InputDevice.Touch => "",
-        _ => "WASD swim · Mouse look · Space up · C down · Shift sprint · F torch · E interact · Q drop · Click use · 1–4 slots · F2 quality",
+        _ => "WASD swim · Mouse look · Space up · C down · Shift sprint · F torch · E interact · Q drop · Click use · 1–4 slots · F2 quality · Esc pause",
     };
 
     private static string SonarClass(int kind) => kind switch

@@ -21,6 +21,10 @@ namespace DeepContract.Game.Core
         public bool InvertY { get; set; }
         /// <summary>Single player: dying ends the run (true) or only loses carried loot (false).</summary>
         public bool DeathEndsRun { get; set; } = true;
+        /// <summary>Vertical field of view in degrees.</summary>
+        public float FieldOfView { get; set; } = 72f;
+        /// <summary>Show fps / CPU time in the corner.</summary>
+        public bool ShowPerformance { get; set; }
     }
 
     /// <summary>Numbers behind each quality level.</summary>
@@ -47,9 +51,4 @@ namespace DeepContract.Game.Core
         };
     }
 
-    [JsonSourceGenerationOptions(UseStringEnumConverter = true)]
-    [JsonSerializable(typeof(Settings))]
-    internal sealed partial class SettingsJsonContext : JsonSerializerContext
-    {
-    }
 }

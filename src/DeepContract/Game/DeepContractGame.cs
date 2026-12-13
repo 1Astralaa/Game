@@ -19,7 +19,7 @@ namespace DeepContract.Game
     /// rendering, and publishes state for the Blazor UI each frame.
     /// </summary>
     // "Game" alone would resolve to our DeepContract.Game namespace, so qualify the base type.
-    public sealed class DeepContractGame : Microsoft.Xna.Framework.Game
+    public sealed partial class DeepContractGame : Microsoft.Xna.Framework.Game
     {
         /// <summary>Fixed seed for now; contracts will pick a new one each dive (Milestone 4).</summary>
         private const int DefaultSeed = 20261213;
@@ -53,7 +53,16 @@ namespace DeepContract.Game
         private static float _pendingYaw, _pendingPitch;
         private static bool? _pendingTorch;
         private static float? _pendingOxygen;
+        private static float? _pendingHour;
+        /// <summary>Testing aid: don't pause when the mouse pointer isn't locked (automated browsers can't lock it).</summary>
+        public static bool NoAutoPause;
+
+        public static void RequestCommand(string command) { if (_currentState != null) _currentState.Command = command; }
+
+        /// <summary>Sets the shift clock (testing aid).</summary>
+        public static void RequestHour(float hour) => _pendingHour = hour;
         private static int? _pendingCredits;
+        private static int? _pendingQuota;
         private static string _pendingTool;
         private static bool _pendingUse, _pendingInteract;
         private static CreatureDirector _currentCreatures;
@@ -119,6 +128,15 @@ namespace DeepContract.Game
         /// <summary>Creatures for testing ("kind, x, y, z, state" per line).</summary>
         public static string DescribeCreatures() => _currentCreatures?.Describe() ?? "";
 
+        private static GameStateService _currentState;
+        /// <summary>Phase, day, clock and money, for testing.</summary>
+        public static string DescribeRun()
+        {
+            var s = _currentState;
+            if (s == null) return "";
+            return FormattableString.Invariant($"phase={s.Phase} paused={s.Paused} day={s.Day}/{s.DaysTotal} hour={s.Hour:0.00} contract={s.ContractNumber} quota={s.Deposited}/{s.Quota} credits={s.Credits} dead={s.Dead} save={s.HasSave}");
+        }
+
         /// <summary>Puts a tool in the diver's hands (testing aid).</summary>
         public static void RequestTool(string id) => _pendingTool = id;
 
@@ -128,6 +146,7 @@ namespace DeepContract.Game
 
         /// <summary>Adds credits (testing aid).</summary>
         public static void RequestCredits(int amount) => _pendingCredits = amount;
+        public static void RequestQuota(int amount) => _pendingQuota = amount;
 
         /// <summary>Sets the tank to this many seconds (testing aid).</summary>
         public static void RequestOxygen(float seconds) => _pendingOxygen = seconds;
@@ -142,6 +161,7 @@ namespace DeepContract.Game
         public DeepContractGame(GameStateService state)
         {
             _state = state;
+            _currentState = state;
             _graphics = new GraphicsDeviceManager(this)
             {
                 GraphicsProfile = GraphicsProfile.HiDef,
@@ -153,25 +173,14 @@ namespace DeepContract.Game
 
         protected override void LoadContent()
         {
-            _state.WorldSeed = DefaultSeed;
-            _world = new GameWorld(DefaultSeed);
-            _world.Build(GraphicsDevice);
-            _renderer = new WorldRenderer(GraphicsDevice, _world);
-            _current = _world;
-
             _salvage.Init(_state, _oxygen, _torch);
             _currentSalvage = _salvage;
-            _salvage.Generate(DefaultSeed, _world);
-            _renderer.SetItems(_salvage.Items);
-
             _prey = new DiverPrey(_diver, _oxygen, _state);
-            _creatures.Spawn(DefaultSeed, _world, new[] { _prey.Prey });
             _currentCreatures = _creatures;
             _salvage.Creatures = _creatures;
-            _renderer.SetCreatures(_creatures);
+            BootWorld();
             Respawn();
             _input.SetInitialDevice(_state.Settings.PreferredDevice);
-            Console.WriteLine($"World built: {_world.Chunks.Count} chunks, {_world.Colliders.Count} colliders, {_world.Vents.Vents.Count} air vents, {_world.Wrecks.Count} wrecks, {_salvage.Items.Items.Count} items, {_creatures.All.Count} creatures.");
         }
 
         protected override void UnloadContent()
@@ -187,22 +196,72 @@ namespace DeepContract.Game
             float dt = MathF.Min((float)gameTime.ElapsedGameTime.TotalSeconds, 0.1f);
             _time += dt;
             Settings settings = _state.Settings;
+            _camera.FieldOfView = MathHelper.ToRadians(Math.Clamp(settings.FieldOfView, 50f, 110f));
+
+            ProcessCommand();
+            if (_input.ActiveDevice == InputDevice.Unknown && settings.PreferredDevice != InputDevice.Unknown)
+                _input.SetInitialDevice(settings.PreferredDevice);
+
+            if (_state.Phase == GamePhase.Loading)
+            {
+                _input.Update(dt, settings, false);
+                _loadDelay -= dt;
+                if (_loadDelay <= 0f && _afterLoad != null)
+                {
+                    Action work = _afterLoad;
+                    _afterLoad = null;
+                    work();
+                }
+                Publish(gameTime);
+                base.Update(gameTime);
+                return;
+            }
+
+            if (_state.Phase != GamePhase.Diving)
+            {
+                // Title screen, end-of-day summary, review: the boat bobs, the UI has the controls.
+                _input.Update(dt, settings, false);
+                PublishNav();
+                _world.Boat.Update(_time);
+                UpdateMenuCamera();
+                _camera.Update(GraphicsDevice.Viewport.AspectRatio);
+                _torch.SetOn(false);
+                ApplyRenderScale(QualityProfile.For(settings.Quality).RenderScale);
+                Publish(gameTime);
+                base.Update(gameTime);
+                return;
+            }
 
             bool alive = !_oxygen.Dead;
             bool terminal = _state.TerminalOpen;
-            bool gameplay = !_state.NeedsDeviceChoice && alive && !terminal;
-            if (_input.ActiveDevice == InputDevice.Unknown && settings.PreferredDevice != InputDevice.Unknown)
-                _input.SetInitialDevice(settings.PreferredDevice);
+            bool gameplay = !_state.NeedsDeviceChoice && alive && !terminal && !_padPaused;
             _input.Update(dt, settings, gameplay);
+            if (_input.PausePressed && alive && !terminal) _padPaused = !_padPaused;
+            ApplyDebugRequests();
+            bool paused = IsPaused;
+            _state.Paused = paused;
+            if (paused)
+            {
+                // Frozen. The pause menu (Blazor) takes keyboard / controller navigation.
+                PublishNav();
+                _diver.ApplyToCamera(_camera);
+                _camera.Update(GraphicsDevice.Viewport.AspectRatio);
+                ApplyRenderScale(QualityProfile.For(settings.Quality).RenderScale);
+                Publish(gameTime);
+                base.Update(gameTime);
+                return;
+            }
+            _state.ShiftNotStarted = false;
 
             if (!alive)
             {
                 _deadFor += dt;
                 if (_deadFor > RespawnDelay && (_input.ConfirmPressed || _state.RespawnRequested))
-                    Respawn();
+                    AfterDeath();
             }
             _state.RespawnRequested = false;
             if (terminal) UpdateTerminal();
+            if (_state.Phase != GamePhase.Diving) { Publish(gameTime); base.Update(gameTime); return; }
 
             if (_input.TorchPressed && !_torch.Toggle())
                 _state.ShowToast(Memos.BatteryDead);
@@ -211,8 +270,6 @@ namespace DeepContract.Game
                 settings.Quality = (QualityLevel)(((int)settings.Quality + 1) % 3);
                 _state.SaveSettings();
             }
-
-            ApplyDebugRequests();
 
             _diver.Update(dt, _time, _input, _world);
             _world.Boat.Update(_time);
@@ -228,13 +285,30 @@ namespace DeepContract.Game
             _torchDir = Vector3.Normalize(Vector3.Lerp(_torchDir, _camera.Forward, 1f - MathF.Exp(-14f * dt)));
 
             UpdateCreatures(dt, gameplay);
+            UpdateShift(dt);
             HandleDeath();
-            _salvage.Update(dt, gameplay, _input, _diver, _camera, _world);
-            _renderer.Highlight = _salvage.TargetItem;
+            if (_state.Phase == GamePhase.Diving)
+            {
+                _salvage.Update(dt, gameplay, _input, _diver, _camera, _world);
+                _renderer.Highlight = _salvage.TargetItem;
+            }
 
             ApplyRenderScale(QualityProfile.For(settings.Quality).RenderScale);
             Publish(gameTime);
             base.Update(gameTime);
+        }
+
+        /// <summary>The death screen was dismissed: end the run, or (respawn mode) back to the boat.</summary>
+        private void AfterDeath()
+        {
+            if (_state.Settings.DeathEndsRun)
+            {
+                EndRunDeceased();
+                return;
+            }
+            bool leftBehind = _oxygen.Death == DeathCause.LeftBehind || _shift.Over;
+            Respawn();
+            if (leftBehind) EndDay("Left behind", Memos.Pick(Memos.LeftBehind, _memoCounter++) + " You were collected the next morning. Invoice to follow.");
         }
 
         /// <summary>
@@ -318,14 +392,31 @@ namespace DeepContract.Game
         /// <summary>The boat terminal is open: menu navigation and purchases.</summary>
         private void UpdateTerminal()
         {
-            int count = ShopCatalog.All.Length;
+            // The shop's items, then one more row: clock out (end the day).
+            int count = ShopCatalog.All.Length + 1;
+            int clockOut = ShopCatalog.All.Length;
+            int before = _state.TerminalIndex;
             if (_input.MenuUp) _state.TerminalIndex = (_state.TerminalIndex + count - 1) % count;
             if (_input.MenuDown) _state.TerminalIndex = (_state.TerminalIndex + 1) % count;
+            if (_state.TerminalIndex != before) _clockOutArmed = false;
             int buy = _state.PurchaseRequest;
             _state.PurchaseRequest = -1;
             if (_input.MenuSelect) buy = _state.TerminalIndex;
-            if (buy >= 0)
+            if (buy == clockOut)
             {
+                _state.TerminalIndex = buy;
+                if (_clockOutArmed)
+                {
+                    _clockOutArmed = false;
+                    EndDay("Clocked out", $"You clocked out at {FormatHour(_shift.Hour)}. Early departures are noted, neutrally, in your file.");
+                    return;
+                }
+                _clockOutArmed = true;
+                _state.TerminalMessage = "Clock out and end today's shift? Select again to confirm.";
+            }
+            else if (buy >= 0)
+            {
+                _clockOutArmed = false;
                 _state.TerminalIndex = buy;
                 _state.TerminalMessage = _salvage.Buy(buy);
             }
@@ -334,8 +425,21 @@ namespace DeepContract.Game
             _state.TerminalCloseRequested = false;
         }
 
+        private bool _clockOutArmed;
+
+        private static string FormatHour(float hour)
+        {
+            int minutes = (int)(hour * 60f);
+            return $"{minutes / 60:00}:{minutes % 60:00}";
+        }
+
         private void ApplyDebugRequests()
         {
+            if (_pendingHour.HasValue)
+            {
+                _shift.SetHour(_pendingHour.Value);
+                _pendingHour = null;
+            }
             if (_pendingTeleport.HasValue)
             {
                 _diver.Spawn(_pendingTeleport.Value, _pendingYaw);
@@ -347,6 +451,14 @@ namespace DeepContract.Game
             {
                 _salvage.Run.Credits += _pendingCredits.Value;
                 _pendingCredits = null;
+            }
+            if (_pendingQuota.HasValue)
+            {
+                var run = _salvage.Run;
+                run.Credits += _pendingQuota.Value;
+                run.TotalEarned += _pendingQuota.Value;
+                run.Contract.Deposited += _pendingQuota.Value;
+                _pendingQuota = null;
             }
             if (_pendingTool != null)
             {
@@ -406,6 +518,7 @@ namespace DeepContract.Game
             {
                 if (!surfaced) _diveSeconds += dt;
                 _maxDepth = MathF.Max(_maxDepth, depth);
+                _salvage.Run.Deepest = MathF.Max(_salvage.Run.Deepest, depth);
             }
 
             // --- Warnings ---
@@ -437,10 +550,12 @@ namespace DeepContract.Game
             _torch.SetOn(false);
             _state.SalvageLost = _salvage.DropAll(_diver.Position);
             _state.TerminalOpen = false;
+            _salvage.Run.Deaths++;
             string[] memos = _oxygen.Death switch
             {
                 DeathCause.Crushed => Memos.Crushed,
                 DeathCause.Eaten => Memos.Eaten,
+                DeathCause.LeftBehind => Memos.LeftBehind,
                 _ => _prey.RecentlyAttacked(25f) ? Memos.DrownedAfterAttack : Memos.Drowned,
             };
             _state.DeathMemo = Memos.Pick(memos, _memoCounter++);
@@ -505,6 +620,10 @@ namespace DeepContract.Game
             _state.ActiveDevice = _input.ActiveDevice;
             _state.PointerLocked = _input.PointerLocked;
             _state.ChunksDrawn = _renderer.ChunksDrawn;
+            _state.Day = _salvage.Run.Contract.Day;
+            _state.DaysTotal = _salvage.Run.Contract.DaysTotal;
+            _state.Hour = _shift.Hour;
+            _state.ShiftSecondsLeft = _shift.SecondsLeft;
             _state.CreaturesDrawn = _renderer.CreaturesDrawn;
             PublishCreatures();
         }

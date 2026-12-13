@@ -20,9 +20,10 @@ namespace DeepContract.Pages
 
         protected override void OnInitialized()
         {
-            var store = new SettingsStore(JsRuntime);
-            GameState.Settings = store.Load();
-            GameState.SaveSettings = () => store.Save(GameState.Settings);
+            var store = new LocalStore(JsRuntime);
+            GameState.Store = store;
+            GameState.Settings = store.LoadSettings();
+            GameState.SaveSettings = () => store.SaveSettings(GameState.Settings);
         }
 
         protected override void OnAfterRender(bool firstRender)
@@ -107,6 +108,26 @@ namespace DeepContract.Pages
         /// <summary>Testing aid: presses interact once. <c>DotNet.invokeMethod('DeepContract', 'DebugInteract')</c></summary>
         [JSInvokable]
         public static void DebugInteract() => DeepContractGame.RequestInteract();
+
+        /// <summary>Testing aid: sets the shift clock. <c>DotNet.invokeMethod('DeepContract', 'DebugTime', 17.9)</c></summary>
+        [JSInvokable]
+        public static void DebugTime(float hour) => DeepContractGame.RequestHour(hour);
+
+        /// <summary>Testing aid: phase, day, clock and money. <c>DotNet.invokeMethod('DeepContract', 'DebugRun')</c></summary>
+        [JSInvokable]
+        public static string DebugRun() => DeepContractGame.DescribeRun();
+
+        /// <summary>Testing aid for automated browsers: don't pause when the mouse isn't locked.</summary>
+        [JSInvokable]
+        public static void DebugNoPause(bool on) => DeepContractGame.NoAutoPause = on;
+
+        /// <summary>Testing aid: sends a UI command ("new-run", "continue", "day-continue", ...).</summary>
+        [JSInvokable]
+        public static void DebugCommand(string command) => DeepContractGame.RequestCommand(command);
+
+        /// <summary>Testing aid: counts this much money towards the quota (as if salvage were handed in).</summary>
+        [JSInvokable]
+        public static void DebugQuota(int amount) => DeepContractGame.RequestQuota(amount);
 
         public void Dispose()
         {
