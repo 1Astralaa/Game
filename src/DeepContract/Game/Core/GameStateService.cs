@@ -1,5 +1,6 @@
 using System;
 using System.Reflection;
+using DeepContract.Game.Oxygen;
 
 namespace DeepContract.Game.Core
 {
@@ -39,6 +40,52 @@ namespace DeepContract.Game.Core
         public bool Sprinting;
         public bool TorchOn;
         public float DistanceToBoat;
+        /// <summary>Depth of the seabed directly below the diver.</summary>
+        public float SeabedDepth;
+        /// <summary>Deepest point reached since the last respawn.</summary>
+        public float MaxDepth;
+        /// <summary>Compass heading in degrees (0 = north, 90 = east, towards the deep).</summary>
+        public float Heading;
+        /// <summary>Boat direction relative to where you're looking, -180..180 degrees.</summary>
+        public float BoatBearing;
+
+        // ---- Oxygen and suit ----
+        public float Oxygen;
+        public float OxygenCapacity = 120f;
+        /// <summary>Tank seconds used per real second right now.</summary>
+        public float OxygenDrain;
+        /// <summary>Net tank seconds gained per second while refilling (0 when not).</summary>
+        public float OxygenRefill;
+        public bool OutOfAir;
+        public float BreathHold;
+        public float BreathHoldMax = OxygenTuning.BreathHoldSeconds;
+        public bool InVent;
+        public float Fear;
+        public float Pulse;
+        public float PressureStress;
+        public float DepthRating = 120f;
+        public int SpareCanisters;
+        public float Battery = 1f;
+        public bool BatteryLow;
+
+        // ---- Death ----
+        public bool Dead;
+        public DeathCause DeathCause;
+        public string DeathMemo = "";
+        /// <summary>Seconds spent underwater before dying.</summary>
+        public float DiveSeconds;
+        /// <summary>True once the death screen will accept a respawn.</summary>
+        public bool CanRespawn;
+        /// <summary>Set by the UI's respawn button; the game clears it.</summary>
+        public bool RespawnRequested;
+
+        // ---- Messages ----
+        /// <summary>Game clock (seconds), used by the UI to time messages.</summary>
+        public float GameTime;
+        public string Toast = "";
+        public float ToastAt = -100f;
+        public bool ToastUrgent;
+        public int ToastId;
 
         // ---- Input ----
         public InputDevice ActiveDevice = InputDevice.Unknown;
@@ -49,6 +96,15 @@ namespace DeepContract.Game.Core
 
         /// <summary>True while the first-launch device picker is waiting for an answer.</summary>
         public bool NeedsDeviceChoice => Settings.PreferredDevice == InputDevice.Unknown;
+
+        /// <summary>Shows a short Company message on the HUD.</summary>
+        public void ShowToast(string text, bool urgent = false)
+        {
+            Toast = text;
+            ToastAt = GameTime;
+            ToastUrgent = urgent;
+            ToastId++;
+        }
 
         public GameStateService()
         {

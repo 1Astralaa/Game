@@ -9,7 +9,7 @@ namespace DeepContract.Game.Rendering
 {
     /// <summary>
     /// Draws a frame: sky/fog dome, seabed chunks (frustum- and distance-culled), the
-    /// boat, the ocean surface, then additive light shafts and marine snow.
+    /// boat, the ocean surface, then additive light shafts, vent bubbles and marine snow.
     /// </summary>
     public sealed class WorldRenderer : IDisposable
     {
@@ -22,6 +22,8 @@ namespace DeepContract.Game.Rendering
         private readonly ShaftEffect _shafts;
         private readonly SurfaceEffect _surface;
         private readonly SkyEffect _sky;
+        private readonly BubbleEffect _bubbles;
+        private readonly BubbleColumns _bubbleColumns;
         private readonly QuadCloud _snowCloud;
         private readonly QuadCloud _shaftCloud;
         private readonly SurfaceGrid _surfaceGrid;
@@ -34,14 +36,17 @@ namespace DeepContract.Game.Rendering
         /// <summary>Chunks drawn last frame (for the debug readout).</summary>
         public int ChunksDrawn { get; private set; }
 
-        public WorldRenderer(GraphicsDevice device, int seed)
+        public WorldRenderer(GraphicsDevice device, GameWorld world)
         {
+            int seed = world.Seed;
             _device = device;
             _world = new WorldEffect(device);
             _snow = new SnowEffect(device);
             _shafts = new ShaftEffect(device);
             _surface = new SurfaceEffect(device);
             _sky = new SkyEffect(device);
+            _bubbles = new BubbleEffect(device);
+            _bubbleColumns = new BubbleColumns(device, world.Vents);
 
             var rng = new SeededRandom(seed ^ 0x5EED);
             _snowCloud = new QuadCloud(device, QualityProfile.MaxSnowParticles,
@@ -122,6 +127,11 @@ namespace DeepContract.Game.Rendering
             }
             if (env.Underwater)
             {
+                _bubbleColumns.Sync();
+                _bubbles.SetFrame(env);
+                _bubbles.Apply();
+                _bubbleColumns.Draw(_device);
+
                 _snow.Settings = new Vector4(SnowBox, 0.035f, env.SnowBrightness, 0f);
                 _snow.SetFrame(env);
                 _snow.Apply();
@@ -139,6 +149,8 @@ namespace DeepContract.Game.Rendering
             _shaftCloud.Dispose();
             _surfaceGrid.Dispose();
             _dome.Dispose();
+            _bubbleColumns.Dispose();
+            _bubbles.Effect.Dispose();
             _world.Effect.Dispose();
             _snow.Effect.Dispose();
             _shafts.Effect.Dispose();

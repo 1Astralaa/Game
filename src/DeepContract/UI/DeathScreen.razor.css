@@ -1,0 +1,85 @@
+.death {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(ellipse at center, rgba(10, 0, 0, 0.55), rgba(0, 0, 0, 0.92));
+    pointer-events: auto;
+    animation: fade-in 1.2s ease-out;
+    font-family: "Consolas", "Courier New", monospace;
+}
+
+.card {
+    width: min(460px, 88vw);
+    padding: 22px 26px 20px;
+    background: #f1ead8;
+    color: #1d1d1d;
+    border-top: 8px solid var(--dc-yellow);
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+    transform: rotate(-1deg);
+}
+
+.kicker {
+    font-size: 0.7rem;
+    letter-spacing: 0.3em;
+    opacity: 0.6;
+}
+
+h1 {
+    margin: 4px 0 10px;
+    font-size: 2.4rem;
+    letter-spacing: 0.12em;
+    color: #9c1f14;
+}
+
+.memo {
+    margin: 0 0 14px;
+    font-style: italic;
+    line-height: 1.4;
+}
+
+dl {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 3px 16px;
+    margin: 0 0 16px;
+    font-size: 0.85rem;
+}
+
+dt {
+    opacity: 0.6;
+}
+
+dd {
+    margin: 0;
+    text-align: right;
+}
+
+button {
+    width: 100%;
+    padding: 10px;
+    font: inherit;
+    font-weight: bold;
+    letter-spacing: 0.08em;
+    background: #1d1d1d;
+    color: var(--dc-yellow);
+    border: none;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #333;
+}
+
+.hint {
+    margin-top: 6px;
+    text-align: center;
+    font-size: 0.75rem;
+    opacity: 0.6;
+}
+
+@keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}

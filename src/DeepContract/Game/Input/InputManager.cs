@@ -43,6 +43,8 @@ namespace DeepContract.Game.Input
         public bool InteractPressed;
         public bool DropPressed;
         public bool QualityCyclePressed;
+        /// <summary>Enter / E / Space or A / Start: confirms menus (works even when gameplay is paused).</summary>
+        public bool ConfirmPressed;
         /// <summary>Inventory slot chosen this frame (0-3), or -1.</summary>
         public int SlotPressed;
         /// <summary>-1/+1 when cycling slots with the D-pad, else 0.</summary>
@@ -76,6 +78,8 @@ namespace DeepContract.Game.Input
             Sprint = TorchPressed = InteractPressed = DropPressed = QualityCyclePressed = false;
             SlotPressed = -1;
             SlotCycle = 0;
+            ConfirmPressed = Pressed(Keys.Enter) || Pressed(Keys.E) || Pressed(Keys.Space)
+                || (_pad.IsConnected && (PadPressed(Buttons.A) || PadPressed(Buttons.Start)));
             if (!gameplayActive) return;
 
             float invert = settings.InvertY ? -1f : 1f;
