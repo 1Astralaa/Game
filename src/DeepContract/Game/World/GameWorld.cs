@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using DeepContract.Game.Oxygen;
 using DeepContract.Game.Rendering;
 
 namespace DeepContract.Game.World
@@ -31,11 +32,13 @@ namespace DeepContract.Game.World
         public readonly ColliderGrid Colliders = new ColliderGrid();
         public readonly List<WorldChunk> Chunks = new List<WorldChunk>();
         public readonly Boat Boat = new Boat();
+        public readonly AirVents Vents = new AirVents();
 
         public GameWorld(int seed)
         {
             Seed = seed;
             Seabed = new Seabed(seed);
+            Vents.Generate(seed, Seabed);
         }
 
         /// <summary>Builds all meshes. Heavy; call once while a loading message is showing.</summary>
@@ -86,6 +89,7 @@ namespace DeepContract.Game.World
                 new Vector3(x0, minY - 1f, z0),
                 new Vector3(x0 + size, maxY + 1f, z0 + size)));
             PlaceProps(device, b, chunk, ref rng, x0, z0, size, ref maxY);
+            PlaceVents(b, ref rng, x0, z0, size);
 
             // Props can stand tall (kelp nearly reaches the surface), so widen the bounds.
             chunk = Rebound(chunk, maxY);
@@ -192,6 +196,30 @@ namespace DeepContract.Game.World
                     break;
             }
             FlushIfFull(device, b, chunk);
+        }
+
+        /// <summary>Rocky chimneys for the air vents (and lures) that fall in this chunk.</summary>
+        private void PlaceVents(MeshBuilder b, ref SeededRandom rng, float x0, float z0, float size)
+        {
+            for (int i = 0; i < Vents.Vents.Count; i++)
+            {
+                AirVent v = Vents.Vents[i];
+                if (v.Position.X < x0 || v.Position.X >= x0 + size || v.Position.Z < z0 || v.Position.Z >= z0 + size) continue;
+                Color rock = Palette.Rock(WorldLayout.ZoneAt(v.Position.X));
+                Vector3 baseP = new Vector3(v.Position.X, Seabed.HeightAt(v.Position.X, v.Position.Z) - 0.4f, v.Position.Z);
+                Shapes.Prism(b, baseP, v.Position - new Vector3(0f, 0.05f, 0f), 0.75f, 0.3f, 6,
+                    MeshBuilder.Shade(rock, 0.75f), capTop: true, twist: rng.Angle());
+                // Dark mouth so the vent reads from above.
+                Shapes.Prism(b, v.Position - new Vector3(0f, 0.08f, 0f), v.Position, 0.22f, 0.2f, 6, Palette.VentMouth, capTop: true);
+                for (int r = 0; r < 4; r++)
+                {
+                    float a = rng.Angle(), d = rng.Range(0.7f, 1.4f);
+                    Vector3 p = new Vector3(v.Position.X + MathF.Cos(a) * d, 0f, v.Position.Z + MathF.Sin(a) * d);
+                    p.Y = Seabed.HeightAt(p.X, p.Z);
+                    Props.Rock(b, Colliders, ref rng, p, rng.Range(0.25f, 0.5f), MeshBuilder.Shade(rock, rng.Range(0.7f, 0.95f)));
+                }
+                Colliders.Add(new SphereCollider(new Vector3(v.Position.X, baseP.Y + 0.5f, v.Position.Z), 0.6f));
+            }
         }
 
         private static void Kelp(MeshBuilder b, ref SeededRandom rng, Vector3 p, ref float maxY)

@@ -1,0 +1,46 @@
+@implements IDisposable
+@inject GameStateService GameState
+
+@* Shown when the diver dies. For now you respawn at the boat; the full run loop (and "end the run") arrives in Milestone 6. *@
+
+@if (GameState.IsRunning && GameState.Dead)
+{
+    <div class="death">
+        <div class="card">
+            <div class="kicker">INCIDENT REPORT</div>
+            <h1>@Title</h1>
+            <p class="memo">“@GameState.DeathMemo”</p>
+            <dl>
+                <dt>Time underwater</dt><dd>@FormatTime(GameState.DiveSeconds)</dd>
+                <dt>Deepest point</dt><dd>@GameState.MaxDepth.ToString("0") m</dd>
+                <dt>Salvage lost</dt><dd>None (nothing to lose yet)</dd>
+            </dl>
+            @if (GameState.CanRespawn)
+            {
+                <button @onclick="Respawn">Report back to the boat</button>
+                <div class="hint">@(GameState.ActiveDevice == InputDevice.Gamepad ? "or press A" : "or press E / Enter")</div>
+            }
+            else
+            {
+                <div class="hint">Filing paperwork…</div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private System.Threading.Timer _timer;
+
+    private string Title => GameState.DeathCause == DeepContract.Game.Oxygen.DeathCause.Crushed ? "CRUSHED" : "DROWNED";
+
+    private static string FormatTime(float s) => $"{(int)s / 60}:{(int)s % 60:00}";
+
+    private void Respawn() => GameState.RespawnRequested = true;
+
+    protected override void OnInitialized()
+    {
+        _timer = new System.Threading.Timer(_ => InvokeAsync(StateHasChanged), null, 200, 200);
+    }
+
+    public void Dispose() => _timer?.Dispose();
+}

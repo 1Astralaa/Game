@@ -29,7 +29,7 @@ namespace DeepContract.Game.Rendering
         /// <summary>Distance at which unlit geometry is fully fogged this frame.</summary>
         public float Visibility { get; private set; }
 
-        public void Compute(FrameEnvironment env, Camera camera, float time, bool torchOn, Vector3 torchDir)
+        public void Compute(FrameEnvironment env, Camera camera, float time, float torchPower, Vector3 torchDir)
         {
             env.CamPos = camera.Position;
             env.CamForward = camera.Forward;
@@ -86,7 +86,7 @@ namespace DeepContract.Game.Rendering
             env.TorchPos = camera.Position + camera.Right * 0.18f - camera.Up * 0.12f;
             env.TorchDir = torchDir;
             env.TorchColor = new Vector3(1f, 0.93f, 0.78f);
-            env.TorchCone = new Vector4(MathF.Cos(MathHelper.ToRadians(25f)), MathF.Cos(MathHelper.ToRadians(11f)), 32f, torchOn ? 1.7f : 0f);
+            env.TorchCone = new Vector4(MathF.Cos(MathHelper.ToRadians(25f)), MathF.Cos(MathHelper.ToRadians(11f)), 32f, 1.7f * torchPower);
         }
 
         private static Vector3 Sample(Vector3[] keys, float depth)

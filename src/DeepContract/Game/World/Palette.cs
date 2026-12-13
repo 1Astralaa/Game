@@ -51,6 +51,7 @@ namespace DeepContract.Game.World
         public static readonly Color Rust = new Color(126, 72, 44);
         public static readonly Color RustDark = new Color(86, 60, 46);
         public static readonly Color OldPaint = new Color(96, 110, 104);
+        public static readonly Color VentMouth = new Color(20, 18, 16);
         public static readonly Color TubeWorm = new Color(222, 218, 204);
         public static readonly Color TubeWormTip = new Color(214, 44, 52);
 

@@ -66,6 +66,20 @@ namespace DeepContract.Pages
             DeepContractGame.RequestTeleport(new Microsoft.Xna.Framework.Vector3(x, y, z), yawDegrees, pitchDegrees, torch);
         }
 
+        /// <summary>
+        /// Testing aid: sets the air tank to this many seconds.
+        /// <c>DotNet.invokeMethod('DeepContract', 'DebugOxygen', 5)</c>
+        /// </summary>
+        [JSInvokable]
+        public static void DebugOxygen(float seconds) => DeepContractGame.RequestOxygen(seconds);
+
+        /// <summary>
+        /// Testing aid: lists the air vents as "x,y,z,lure" lines.
+        /// <c>DotNet.invokeMethod('DeepContract', 'DebugVents')</c>
+        /// </summary>
+        [JSInvokable]
+        public static string DebugVents() => DeepContractGame.DescribeVents();
+
         public void Dispose()
         {
             _selfRef?.Dispose();

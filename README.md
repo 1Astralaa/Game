@@ -6,9 +6,9 @@ You're a contract diver for a cheerful, faceless deep-sea salvage Company. Swim 
 
 Written in **C#** with **KNI** (a MonoGame/XNA-compatible framework) compiled to **WebAssembly + WebGL**. All art is generated in code. Hosted free on **GitHub Pages**.
 
-> **Status: Milestone 2 of 8.** You can swim around a procedurally generated dive site: a shallow reef, a kelp forest, a wreck plain, a cliff and the abyss. There's the Company boat, a torch, fog and darkness that deepen with depth, light shafts, caustics and marine snow. Oxygen, loot and creatures come in later milestones.
+> **Status: Milestone 3 of 8.** You can swim around a procedurally generated dive site: a shallow reef, a kelp forest, a wreck plain, a cliff and the abyss. There's the Company boat, a torch with a battery, fog and darkness that deepen with depth, light shafts, caustics and marine snow. Your air runs out: surface or find an air vent before you drown, and don't go deeper than your suit is rated for. Loot and creatures come in later milestones.
 
-**Play it:** `https://<username>.github.io/<repo-name>/` (for this repo: https://1astralaa.github.io/game/)
+**Play it:** `https://<username>.github.io/<repo-name>/` (for this repo: https://1astralaa.github.io/Game/)
 
 ---
 
@@ -62,18 +62,51 @@ On first launch the game asks which device you're playing on. After that it swit
 | Swim | W A S D | Left stick |
 | Look | Mouse (click the game to lock the pointer, Esc to release) | Right stick |
 | Ascend / descend | Space / C | A / B |
-| Sprint-swim (will use more O2) | Shift | LT or click the left stick |
+| Sprint-swim (uses almost twice the air) | Shift | LT or click the left stick |
 | Torch | F | Y |
 | Interact / pick up *(Milestone 4)* | E | X |
 | Drop *(Milestone 4)* | Q | RB |
 | Inventory slots *(Milestone 4)* | 1–4 | D-pad left / right |
 | Cycle graphics quality (Low / Medium / High) | F2 | Back / View |
+| Respawn after dying | E or Enter | A |
 
 Touch controls (phones and tablets) are planned for a later milestone. For now, touch players see a note asking them to use a keyboard or controller.
 
-**Testing tip:** you can jump anywhere from the browser's developer console:
-`DotNet.invokeMethod('DeepContract', 'DebugTeleport', x, y, z, yawDegrees, pitchDegrees, torchOn)`.
-For example, `DotNet.invokeMethod('DeepContract', 'DebugTeleport', 345, -140, 0, 90, -30, true)` drops you into the abyss with the torch on. The boat is at x = 0 and the seabed falls away towards +x.
+**Testing tips** (paste these into the browser's developer console, F12):
+
+| What | Command |
+|---|---|
+| Jump anywhere | `DotNet.invokeMethod('DeepContract', 'DebugTeleport', x, y, z, yawDegrees, pitchDegrees, torchOn)` |
+| Example: the abyss, torch on | `DotNet.invokeMethod('DeepContract', 'DebugTeleport', 345, -140, 0, 90, -30, true)` |
+| Set your air to N seconds | `DotNet.invokeMethod('DeepContract', 'DebugOxygen', 5)` |
+| List air vents (x, y, z, air/lure, reserve) | `DotNet.invokeMethod('DeepContract', 'DebugVents')` |
+
+The boat is at x = 0 and the seabed falls away towards +x.
+
+---
+
+## Oxygen, pressure and the torch
+
+- **Your tank holds 120 seconds of air** at a calm, shallow breathing rate. It drains faster when you:
+  - sprint (about ×1.9)
+  - go deeper (×1.5 at 75 m, ×2 at 150 m)
+  - are scared (up to ×1.6). Fear builds in deep darkness without your torch, and when your air runs low.
+  - carry heavy salvage (from Milestone 4).
+- **Refill** by putting your head above the water (fast) or by hovering in the bubble column of an **air vent** (slower). Vents hold a limited amount of air and slowly recover after you've drained them.
+- **Lures:** below about 70 m, some "vents" aren't vents. Their bubbles rise slowly and evenly and glow faintly in the dark, where real bubbles only show up in your torch beam. They give no air. In Milestone 5 something will be waiting at the bottom of them.
+- **Empty tank:** you get about 10 seconds of held breath (less if you sprint), then you drown.
+- **Pressure:** the standard suit is rated to 120 m. Deeper than that, suit pressure builds up. Go back up before the bar fills, or you're crushed.
+- **Torch battery** lasts 5 minutes. It flickers when low, dies when empty, and recharges while you float next to the boat.
+- **Dying** shows an incident report. For now you respawn at the boat. Milestone 6 adds the full run loop, including the "end the run" setting for single player.
+
+The HUD shows:
+- a compass along the top, with a boat marker;
+- air left, the drain or refill rate, and your pulse (bottom left);
+- depth, zone, seabed depth, the suit's rated depth and suit pressure (right);
+- torch battery (bottom right);
+- messages from the Company.
+
+All the oxygen numbers live in `Game/Oxygen/OxygenTuning.cs` and `DiveGear.cs`. The shop upgrades in Milestone 4 change the `DiveGear` values: a bigger tank, spare canisters, a rebreather, a reinforced suit.
 
 ---
 
@@ -84,11 +117,13 @@ src/DeepContract/
   Game/
     Core/        shared game-state service (the bridge to the Blazor UI) and saved settings
     Input/       keyboard/mouse/controller actions and device auto-detection
-    Player/      the swimming controller
+    Player/      the swimming controller and the torch battery
+    Oxygen/      air tank, breathing rates, fear, suit pressure, air vents and lures
+    Company/     what the Company says to you
     World/       seeded noise, seabed, props (rock, coral, kelp), colliders, the boat
     Rendering/   camera, meshes, atmosphere, particles, renderer
       Shaders/   GLSL shaders, packed into KNI effects at startup (no content pipeline)
-    Oxygen/ Creatures/ Loot/ Company/ Net/   (filled in by later milestones)
+    Creatures/ Loot/ Net/   (filled in by later milestones)
   UI/            Blazor (HTML/CSS) components drawn over the game canvas
   Pages/         the page that hosts the canvas and runs the game loop
   wwwroot/       index.html, CSS, data files
@@ -103,7 +138,7 @@ src/DeepContract/
 Everything is built from code at startup: no textures or models, and no content pipeline.
 
 - **Geometry:** the seabed is a noise-based heightmap split into 32 m chunks. Every triangle has its own flat normal, which gives the faceted low-poly look. Rocks, coral, kelp, sponges and the boat are assembled from simple shapes. Everything comes from a single world seed, so every co-op player will see the same world.
-- **Shaders:** KNI normally needs effects pre-compiled by its content pipeline. Instead, `ShaderEffectFactory` packs GLSL source text into KNI's effect format at runtime. That gives us custom shaders for depth-based light and fog, a torch spotlight cone, procedural caustics, swaying kelp, and GPU-animated marine snow and light shafts. The CPU does almost no per-frame work.
+- **Shaders:** KNI normally needs effects pre-compiled by its content pipeline. Instead, `ShaderEffectFactory` packs GLSL source text into KNI's effect format at runtime. That gives us custom shaders for depth-based light and fog, a torch spotlight cone, procedural caustics, swaying kelp, and GPU-animated marine snow, light shafts and vent bubbles. The CPU does almost no per-frame work.
 - **Quality levels** change draw distance, particle counts and render resolution.
 
 ---

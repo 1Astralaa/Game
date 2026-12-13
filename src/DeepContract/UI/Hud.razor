@@ -1,7 +1,7 @@
 @implements IDisposable
 @inject GameStateService GameState
 
-@* Milestone 2 HUD: depth/zone readout and control hints. The proper diving HUD (O2, compass) arrives in Milestone 3. *@
+@* The diving HUD: compass, air, depth, torch battery and Company memos. Polls the shared game state. *@
 
 @if (!GameState.IsRunning)
 {
@@ -9,61 +9,182 @@
 }
 else
 {
+    <div class="vignette" style="@VignetteStyle"></div>
+
     <div class="brand">
         <span class="title">DEEP CONTRACT</span>
-        <span class="sub">build @GameState.BuildId · @GameState.Fps.ToString("0") fps · cpu @GameState.CpuFrameMs.ToString("0.0") ms · @GameState.ChunksDrawn chunks</span>
+        <span class="sub">build @GameState.BuildId · @GameState.Fps.ToString("0") fps · cpu @GameState.CpuFrameMs.ToString("0.0") ms · @GameState.Settings.Quality</span>
     </div>
 
-    <div class="readout">
-        <div class="depth"><span class="value">@GameState.Depth.ToString("0.0")</span><span class="unit">m</span></div>
-        <div class="zone">@GameState.ZoneName</div>
-        <dl>
-            <dt>Speed</dt><dd>@GameState.Speed.ToString("0.0") m/s@(GameState.Sprinting ? " ▲" : "")</dd>
-            <dt>Torch</dt><dd class="@(GameState.TorchOn ? "on" : "")">@(GameState.TorchOn ? "ON" : "off")</dd>
-            <dt>Boat</dt><dd>@GameState.DistanceToBoat.ToString("0") m</dd>
-            <dt>Quality</dt><dd>@GameState.Settings.Quality</dd>
-            <dt>Input</dt><dd>@DeviceLabel(GameState.ActiveDevice)</dd>
-        </dl>
-    </div>
-
-    @if (ShowClickPrompt)
+    @if (!GameState.Dead)
     {
-        <div class="click-prompt">
-            <div class="big">Click to dive</div>
-            <div>Esc gives you your mouse back</div>
+        @* ---- Compass ---- *@
+        <div class="compass">
+            <div class="compass-strip">
+                @for (int a = (int)MathF.Floor((GameState.Heading - CompassHalf) / 15f) * 15; a <= GameState.Heading + CompassHalf; a += 15)
+                {
+                    int norm = ((a % 360) + 360) % 360;
+                    string label = CompassLabel(norm);
+                    <div class="tick @(norm % 90 == 0 ? "cardinal" : label != null ? "major" : "")" style="left:@Pct(50f + (a - GameState.Heading) / (CompassHalf * 2f) * 100f)">
+                        @if (label != null) { <span>@label</span> }
+                    </div>
+                }
+                <div class="boat-marker @(MathF.Abs(GameState.BoatBearing) > CompassHalf ? "edge" : "")"
+                     style="left:@Pct(50f + Math.Clamp(GameState.BoatBearing, -BoatEdge, BoatEdge) / (CompassHalf * 2f) * 100f)">
+                    @(GameState.BoatBearing < -CompassHalf ? "◀ " : "")BOAT @GameState.DistanceToBoat.ToString("0")m@(GameState.BoatBearing > CompassHalf ? " ▶" : "")
+                </div>
+                <div class="lubber"></div>
+            </div>
+            <div class="heading">@(((int)MathF.Round(GameState.Heading)) % 360)°</div>
         </div>
-    }
 
-    @if (GameState.ActiveDevice == InputDevice.Touch)
-    {
-        <div class="touch-note">
-            Touch controls are coming in a later update.<br />
-            For now, please dive with a keyboard &amp; mouse or a controller.
+        @* ---- Depth gauge ---- *@
+        <div class="depth-panel @(GameState.Depth > GameState.DepthRating ? "danger" : "")">
+            <div class="depth"><span class="value">@GameState.Depth.ToString("0.0")</span><span class="unit">m</span></div>
+            <div class="zone">@GameState.ZoneName</div>
+            <div class="depth-gauge">
+                <div class="band reef" style="top:0;height:@Pct(17 / GaugeMax * 100)"></div>
+                <div class="band kelp" style="top:@Pct(17 / GaugeMax * 100);height:@Pct(20 / GaugeMax * 100)"></div>
+                <div class="band wreck" style="top:@Pct(37 / GaugeMax * 100);height:@Pct(33 / GaugeMax * 100)"></div>
+                <div class="band drop" style="top:@Pct(70 / GaugeMax * 100);height:@Pct(67 / GaugeMax * 100)"></div>
+                <div class="band abyss" style="top:@Pct(137 / GaugeMax * 100);height:@Pct(43 / GaugeMax * 100)"></div>
+                <div class="rating" style="top:@Pct(GaugeY(GameState.DepthRating))"><span>RATED @GameState.DepthRating.ToString("0") m</span></div>
+                <div class="floor" style="top:@Pct(GaugeY(GameState.SeabedDepth))"></div>
+                <div class="maxdepth" style="top:@Pct(GaugeY(GameState.MaxDepth))"></div>
+                <div class="me" style="top:@Pct(GaugeY(GameState.Depth))"></div>
+            </div>
+            <div class="small">floor @GameState.SeabedDepth.ToString("0") m · max @GameState.MaxDepth.ToString("0") m</div>
+            @if (GameState.PressureStress > 0.01f)
+            {
+                <div class="stress">
+                    <div class="label">SUIT PRESSURE</div>
+                    <div class="bar"><div class="fill" style="width:@Pct(GameState.PressureStress * 100f)"></div></div>
+                </div>
+            }
         </div>
-    }
 
-    <div class="hints">@Hints(GameState.ActiveDevice)</div>
+        @* ---- Oxygen ---- *@
+        <div class="o2-panel @O2Class">
+            <div class="o2-head">
+                <span class="label">O<sub>2</sub></span>
+                <span class="value">@MathF.Ceiling(GameState.Oxygen).ToString("0")</span><span class="unit">s</span>
+                <span class="rate">@RateText</span>
+            </div>
+            <div class="o2-bar">
+                @for (int i = 0; i < O2Segments; i++)
+                {
+                    <div class="seg @(i < LitSegments ? "lit" : "")"></div>
+                }
+            </div>
+            <div class="o2-foot">
+                <span>Pulse @GameState.Pulse.ToString("0") bpm</span>
+                @if (GameState.SpareCanisters > 0) { <span>· Spare ×@GameState.SpareCanisters</span> }
+            </div>
+        </div>
+
+        @* ---- Torch ---- *@
+        <div class="gear-panel">
+            <div class="row">
+                <span class="label">TORCH</span>
+                <span class="@(GameState.TorchOn ? "on" : "off")">@(GameState.TorchOn ? "ON" : "OFF")</span>
+            </div>
+            <div class="battery @(GameState.BatteryLow ? "low" : "")">
+                <div class="fill" style="width:@Pct(GameState.Battery * 100f)"></div>
+            </div>
+            <div class="small">battery @((GameState.Battery * 100f).ToString("0"))% · charges at the boat</div>
+        </div>
+
+        @if (GameState.OutOfAir)
+        {
+            <div class="breath-hold">
+                <div class="big">HOLD YOUR BREATH</div>
+                <div class="count">@GameState.BreathHold.ToString("0.0")</div>
+                <div>Surface or find an air vent</div>
+            </div>
+        }
+
+        @if (ToastVisible)
+        {
+            <div class="toast @(GameState.ToastUrgent ? "urgent" : "")" @key="GameState.ToastId">
+                <span class="tag">COMPANY</span>@GameState.Toast
+            </div>
+        }
+
+        @if (ShowClickPrompt)
+        {
+            <div class="click-prompt">
+                <div class="big">Click to dive</div>
+                <div>Esc gives you your mouse back</div>
+            </div>
+        }
+
+        @if (GameState.ActiveDevice == InputDevice.Touch)
+        {
+            <div class="touch-note">
+                Touch controls are coming in a later update.<br />
+                For now, please dive with a keyboard &amp; mouse or a controller.
+            </div>
+        }
+
+        <div class="hints">@Hints(GameState.ActiveDevice)</div>
+    }
 }
 
 @code {
+    private const float CompassHalf = 75f;
+    /// <summary>Furthest the boat marker sits from centre, kept clear of the strip's faded edges.</summary>
+    private const float BoatEdge = 56f;
+    private const float GaugeMax = 180f;
+    private const int O2Segments = 24;
+    private const float ToastSeconds = 4.5f;
     private System.Threading.Timer _timer;
 
     private bool ShowClickPrompt =>
         GameState.ActiveDevice == InputDevice.KeyboardMouse && !GameState.PointerLocked && !GameState.NeedsDeviceChoice;
 
-    protected override void OnInitialized()
+    private bool ToastVisible => GameState.Toast.Length > 0 && GameState.GameTime - GameState.ToastAt < ToastSeconds;
+
+    private float O2Fraction => GameState.OxygenCapacity > 0 ? GameState.Oxygen / GameState.OxygenCapacity : 0f;
+    private int LitSegments => (int)MathF.Ceiling(O2Fraction * O2Segments);
+
+    private string O2Class =>
+        GameState.OutOfAir ? "empty" :
+        O2Fraction < 0.1f ? "critical" :
+        O2Fraction < 0.25f ? "low" :
+        GameState.OxygenRefill > 0f ? "refilling" : "";
+
+    private string RateText =>
+        GameState.OxygenRefill > 0f ? (GameState.InVent ? "VENT +" : "SURFACE +") + GameState.OxygenRefill.ToString("0") + "/s"
+        : GameState.OxygenDrain > 0f ? "−" + GameState.OxygenDrain.ToString("0.0") + "/s"
+        : GameState.Surfaced ? "SURFACE" : "";
+
+    private string VignetteStyle
     {
-        // Poll the game's state 5x a second; the game itself never touches the DOM.
-        _timer = new System.Threading.Timer(_ => InvokeAsync(StateHasChanged), null, 200, 200);
+        get
+        {
+            float f = O2Fraction;
+            float low = Math.Clamp((0.3f - f) / 0.3f, 0f, 1f);
+            float dark = Math.Max(low * 0.55f, GameState.OutOfAir ? 0.75f + 0.25f * (1f - GameState.BreathHold / GameState.BreathHoldMax) : 0f);
+            dark = Math.Max(dark, GameState.Fear * 0.35f);
+            float red = Math.Max(GameState.PressureStress, GameState.OutOfAir ? 0.5f : 0f);
+            return FormattableString.Invariant($"--dark:{dark:0.00};--red:{red:0.00}");
+        }
     }
 
-    private static string DeviceLabel(InputDevice d) => d switch
+    private float GaugeY(float depth) => Math.Clamp(depth / GaugeMax * 100f, 0f, 100f);
+
+    private static string Pct(float v) => FormattableString.Invariant($"{v:0.##}%");
+
+    private static string CompassLabel(int deg) => deg switch
     {
-        InputDevice.KeyboardMouse => "Keyboard & mouse",
-        InputDevice.Gamepad => "Controller",
-        InputDevice.Touch => "Touch",
-        _ => "—",
+        0 => "N", 45 => "NE", 90 => "E", 135 => "SE", 180 => "S", 225 => "SW", 270 => "W", 315 => "NW", _ => null,
     };
+
+    protected override void OnInitialized()
+    {
+        // Poll the game's state 10x a second; the game itself never touches the DOM.
+        _timer = new System.Threading.Timer(_ => InvokeAsync(StateHasChanged), null, 100, 100);
+    }
 
     private static string Hints(InputDevice d) => d switch
     {
