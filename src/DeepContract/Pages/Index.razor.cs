@@ -129,6 +129,10 @@ namespace DeepContract.Pages
         [JSInvokable]
         public static void DebugQuota(int amount) => DeepContractGame.RequestQuota(amount);
 
+        /// <summary>Testing aid: co-op role, slot and crew. <c>DotNet.invokeMethod('DeepContract', 'DebugCrew')</c></summary>
+        [JSInvokable]
+        public static string DebugCrew() => DeepContractGame.DescribeCrew();
+
         public void Dispose()
         {
             _selfRef?.Dispose();

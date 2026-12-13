@@ -24,6 +24,8 @@ namespace DeepContract.Game.Core
         DayEnd,
         /// <summary>The end-of-contract review: promoted to a harder contract, or let go.</summary>
         Review,
+        /// <summary>Co-op: in a room, waiting for the host to start (or for the next shift).</summary>
+        Lobby,
     }
 
     public sealed class GameStateService
@@ -46,7 +48,8 @@ namespace DeepContract.Game.Core
         public bool ShiftNotStarted;
         /// <summary>
         /// A request from the UI, carried out by the game on its next frame: "new-run",
-        /// "continue", "resume", "quit-to-menu", "day-continue", "review-continue".
+        /// "continue", "resume", "quit-to-menu", "day-continue", "review-continue", and for co-op
+        /// "coop-host", "coop-join:CODE", "coop-new", "coop-continue", "coop-leave".
         /// </summary>
         public string Command = "";
         public bool HasSave;
@@ -234,6 +237,39 @@ namespace DeepContract.Game.Core
 
         /// <summary>The HUD and gameplay overlays show only during a shift.</summary>
         public bool InShift => IsRunning && Phase == GamePhase.Diving;
+
+        // ---- Co-op ----
+        public const int MaxCrew = 4;
+        /// <summary>In a co-op room (hosting or joined).</summary>
+        public bool Coop;
+        /// <summary>A note on the title screen (e.g. why a co-op session ended).</summary>
+        public string MenuNotice = "";
+        public bool CoopHost;
+        public string RoomCode = "";
+        /// <summary>What the lobby says (e.g. "Looking for the host…").</summary>
+        public string CoopStatus = "";
+        /// <summary>Joining failed: show the help text about networks.</summary>
+        public bool CoopFailed;
+        /// <summary>Your crew slot (-1 until the host has let you in).</summary>
+        public int MySlot;
+        public readonly bool[] CrewActive = new bool[MaxCrew];
+        public readonly string[] CrewName = { "", "", "", "" };
+        public readonly bool[] CrewAlive = new bool[MaxCrew];
+        public readonly float[] CrewAir = new float[MaxCrew];
+        public readonly bool[] CrewAtBoat = new bool[MaxCrew];
+        /// <summary>Changes whenever the roster changes (so the UI knows to redraw).</summary>
+        public int RosterVersion;
+
+        // Name tags over other divers, in screen percent.
+        public readonly bool[] TagVisible = new bool[MaxCrew];
+        public readonly float[] TagX = new float[MaxCrew];
+        public readonly float[] TagY = new float[MaxCrew];
+        public readonly int[] TagDist = new int[MaxCrew];
+
+        /// <summary>Dead in co-op: watching a crewmate until the shift ends.</summary>
+        public bool Spectating;
+        /// <summary>Slot being watched (-1 = nobody left alive).</summary>
+        public int SpectateSlot = -1;
 
         /// <summary>Shows a short Company message on the HUD.</summary>
         public void ShowToast(string text, bool urgent = false)

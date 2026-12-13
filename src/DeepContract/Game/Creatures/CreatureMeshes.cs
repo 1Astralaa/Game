@@ -24,6 +24,11 @@ namespace DeepContract.Game.Creatures
         private static readonly Color LeviSkin = new Color(44, 52, 62);
         private static readonly Color LeviBelly = new Color(86, 92, 96);
         private static readonly Color EyeWhite = new Color(255, 255, 255);
+        private static readonly Color Suit = new Color(52, 60, 70);
+        private static readonly Color SuitDark = new Color(32, 36, 42);
+        private static readonly Color Brass = new Color(176, 140, 70);
+        private static readonly Color Visor = new Color(20, 34, 40);
+        private static readonly Color TankYellow = new Color(220, 176, 40);
 
         public static Mesh[] BuildAll(GraphicsDevice device)
         {
@@ -147,6 +152,35 @@ namespace DeepContract.Game.Creatures
                 case CreaturePart.CrawlerLeg:
                     Shapes.Prism(b, Vector3.Zero, new Vector3(0f, 0.08f, 0.22f), 0.03f, 0.025f, 3, CrawlerDark);
                     Shapes.Prism(b, new Vector3(0f, 0.08f, 0.22f), new Vector3(0.03f, -0.32f, 0.38f), 0.025f, 0.01f, 3, CrawlerDark);
+                    break;
+
+                // ---- Another diver, lying along +X (swimming), the head at the origin ----
+                case CreaturePart.DiverBody:
+                    b.Transform = Matrix.CreateScale(0.21f, 0.2f, 0.2f);
+                    Shapes.Blob(b, ref rng, Brass, 0.04f, 0.04f);
+                    b.Transform = Matrix.CreateScale(0.06f, 0.13f, 0.15f) * Matrix.CreateTranslation(0.17f, 0.01f, 0f);
+                    Shapes.Blob(b, ref rng, Visor, 0.02f, 0.02f);
+                    b.Transform = Matrix.Identity;
+                    Shapes.Prism(b, new Vector3(-0.16f, -0.1f, 0f), new Vector3(-0.85f, -0.12f, 0f), 0.2f, 0.16f, 6, Suit);
+                    Shapes.Prism(b, new Vector3(-0.22f, 0.11f, 0f), new Vector3(-0.8f, 0.09f, 0f), 0.1f, 0.1f, 6, TankYellow, capTop: true);
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        Shapes.Prism(b, new Vector3(-0.82f, -0.12f, side * 0.09f), new Vector3(-1.5f, -0.14f, side * 0.11f), 0.08f, 0.06f, 5, SuitDark);
+                        Shapes.Prism(b, new Vector3(-0.28f, -0.1f, side * 0.2f), new Vector3(0.2f, -0.24f, side * 0.17f), 0.06f, 0.05f, 5, Suit);
+                    }
+                    break;
+
+                case CreaturePart.DiverFin:
+                    Shapes.Blade(b, Vector3.Zero, -Vector3.UnitX, Vector3.UnitZ, 0.45f, 0.2f, new Color(30, 30, 34), 0f, 0f);
+                    break;
+
+                case CreaturePart.DiverStripe:
+                    Shapes.Prism(b, new Vector3(-0.42f, -0.105f, 0f), new Vector3(-0.54f, -0.11f, 0f), 0.212f, 0.205f, 6, new Color(200, 200, 200));
+                    break;
+
+                case CreaturePart.DiverLamp:
+                    b.Transform = Matrix.CreateScale(0.055f) * Matrix.CreateTranslation(0.13f, 0.17f, 0f);
+                    Shapes.Blob(b, ref rng, new Color(235, 230, 200), 0.05f, 0.02f);
                     break;
 
                 case CreaturePart.Eye:

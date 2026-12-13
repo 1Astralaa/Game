@@ -3,7 +3,7 @@
 
 @* Shown when the diver dies. Then either the run ends (the default for single player) or you respawn at the boat, depending on the setting. *@
 
-@if (GameState.InShift && GameState.Dead)
+@if (GameState.InShift && GameState.Dead && !GameState.Spectating)
 {
     <div class="death">
         <div class="card">
@@ -13,11 +13,15 @@
             <dl>
                 <dt>Time underwater</dt><dd>@FormatTime(GameState.DiveSeconds)</dd>
                 <dt>Deepest point</dt><dd>@GameState.MaxDepth.ToString("0") m</dd>
+                @if (GameState.Coop)
+                {
+                    <dt>Status</dt><dd>Your crew can still finish the shift. You can't.</dd>
+                }
                 <dt>Salvage dropped</dt><dd>@(GameState.SalvageLost > 0 ? "$" + GameState.SalvageLost + " (it is where you left it)" : "None")</dd>
             </dl>
             @if (GameState.CanRespawn)
             {
-                <button @onclick="Respawn">@(GameState.Settings.DeathEndsRun ? "Read your termination letter" : "Report back to the boat")</button>
+                <button @onclick="Respawn">@(GameState.Coop ? "Watch your crew" : GameState.Settings.DeathEndsRun ? "Read your termination letter" : "Report back to the boat")</button>
                 <div class="hint">@(GameState.ActiveDevice == InputDevice.Gamepad ? "or press A" : "or press E / Enter")</div>
             }
             else

@@ -814,3 +814,45 @@
     animation: pulse 1s ease-in-out infinite;
     pointer-events: none;
 }
+
+/* ---- Co-op crew list ---- */
+.crew {
+    position: absolute;
+    top: 236px;
+    left: 14px;
+    width: 250px;
+    padding: 6px 10px 7px;
+    background: rgba(4, 16, 24, 0.55);
+    border-left: 3px solid #40d9cc;
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: 0.74rem;
+    pointer-events: none;
+}
+.crew.solo { top: 62px; }
+.crew .head { display: flex; justify-content: space-between; letter-spacing: 0.15em; opacity: 0.8; margin-bottom: 3px; }
+.crew .mate { display: flex; align-items: center; gap: 7px; height: 17px; }
+.crew .mate.dead { opacity: 0.45; }
+.crew .mate.dead .name { text-decoration: line-through; }
+.crew .mate.watched { background: rgba(255, 255, 255, 0.08); }
+.crew .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.crew .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crew .state { font-size: 0.66rem; letter-spacing: 0.12em; color: #ff7a6e; }
+.crew .state.boat { color: #7fd8f0; }
+.crew .air { width: 62px; height: 5px; background: rgba(255, 255, 255, 0.15); flex: none; }
+.crew .air span { display: block; height: 100%; }
+
+/* ---- Spectating ---- */
+.spectate {
+    position: absolute;
+    bottom: 70px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 8px 22px;
+    text-align: center;
+    background: rgba(4, 16, 24, 0.7);
+    border-top: 2px solid #40d9cc;
+    font-family: "Consolas", "Courier New", monospace;
+    pointer-events: none;
+}
+.spectate .who { letter-spacing: 0.2em; font-size: 1rem; }
+.spectate .how { font-size: 0.75rem; opacity: 0.75; margin-top: 3px; }

@@ -81,6 +81,9 @@ namespace DeepContract.Game.Rendering
             _bubbleColumns = new BubbleColumns(_device, world.Vents);
         }
         public void SetCreatures(CreatureDirector creatures) => _creatures = creatures;
+
+        /// <summary>Co-op: the other divers to draw.</summary>
+        public MateView[] Mates;
         public int CreaturesDrawn => _creatureRenderer.CreaturesDrawn;
 
         /// <summary>The item the diver is looking at (drawn highlighted), or null.</summary>
@@ -140,6 +143,7 @@ namespace DeepContract.Game.Rendering
                 // Creature parts include thin double-sided fins and tiny fish.
                 _device.RasterizerState = NoCull;
                 _creatureRenderer.Draw(_creatures, env, _frustum, maxDist);
+                _creatureRenderer.DrawMates(Mates, env, _frustum, maxDist);
                 _device.RasterizerState = RasterizerState.CullCounterClockwise;
             }
 

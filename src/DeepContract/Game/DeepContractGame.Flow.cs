@@ -5,6 +5,7 @@ using DeepContract.Game.Company;
 using DeepContract.Game.Core;
 using DeepContract.Game.Input;
 using DeepContract.Game.Loot;
+using DeepContract.Game.Net;
 using DeepContract.Game.Oxygen;
 using DeepContract.Game.Player;
 using DeepContract.Game.Rendering;
@@ -65,7 +66,8 @@ namespace DeepContract.Game
 
             _salvage.NewSite(seed, _world);
             _renderer.SetItems(_salvage.Items);
-            _creatures.Spawn(seed, _world, new[] { _prey.Prey }, _salvage.Run.Contract.Number);
+            _creatureSeed = seed;
+            _creatures.Spawn(seed, _world, _allPrey, _salvage.Run.Contract.Number);
             _renderer.SetCreatures(_creatures);
             Console.WriteLine($"Dive site {seed}: {_world.Chunks.Count} chunks, {_world.Colliders.Count} colliders, {_world.Vents.Vents.Count} air vents, {_world.Wrecks.Count} wrecks, {_salvage.Items.Items.Count} items, {_creatures.All.Count} creatures.");
         }
@@ -87,15 +89,25 @@ namespace DeepContract.Game
             string cmd = _state.Command;
             if (cmd.Length == 0) return;
             _state.Command = "";
+            if (cmd.StartsWith("coop-join:")) { JoinSession(cmd.Substring(10)); return; }
+            // Crew members follow the host: the run's decisions aren't theirs to make.
+            if (IsClient && cmd is "new-run" or "continue" or "day-continue" or "review-continue" or "coop-new" or "coop-continue") return;
             switch (cmd)
             {
+                case "coop-host": HostSession(); break;
+                case "coop-new": StartNewRun(); break;
+                case "coop-continue": ContinueRun(); break;
+                case "coop-leave": LeaveSession(null); break;
                 case "new-run": StartNewRun(); break;
                 case "continue": ContinueRun(); break;
                 case "resume":
                     _padPaused = false;
                     BrowserInput.RequestLock();
                     break;
-                case "quit-to-menu": QuitToMenu(); break;
+                case "quit-to-menu":
+                    if (Coop) LeaveSession(null);
+                    else QuitToMenu();
+                    break;
                 case "day-continue": AfterDayEnd(); break;
                 case "review-continue": AfterReview(); break;
                 case "respawn": _state.RespawnRequested = true; break;
@@ -135,7 +147,8 @@ namespace DeepContract.Game
                     {
                         WorldItem tool = _salvage.Items.CreateTool(ItemCatalog.Get(t.Id));
                         tool.Charge = t.Charge;
-                        _salvage.Inventory.TryAdd(tool);
+                        tool.Holder = _mySlot;
+                        if (!_salvage.Inventory.TryAdd(tool)) { tool.State = ItemState.Deposited; tool.Holder = -1; }
                     }
                     catch (ArgumentException) { }
                 }
@@ -160,8 +173,12 @@ namespace DeepContract.Game
         {
             var run = _salvage.Run;
             _world.Vents.RefillAll();
-            _creatures.Spawn(run.SiteSeed + run.Contract.Day * 101, _world, new[] { _prey.Prey }, run.Contract.Number);
+            _creatureSeed = run.SiteSeed + run.Contract.Day * 101;
+            _creatures.Spawn(_creatureSeed, _world, _allPrey, run.Contract.Number);
             Respawn();
+            // Everyone's back from the dead for the new day.
+            for (int i = 0; i < _players.Length; i++) { _players[i].HasState = false; _players[i].DeadFor = 0f; }
+            _allDeadFor = 0f;
             _shift.Reset();
             _padPaused = false;
             run.EarnedAtDayStart = run.TotalEarned;
@@ -170,6 +187,7 @@ namespace DeepContract.Game
             _state.TerminalOpen = false;
             _state.ShowToast($"Day {run.Contract.Day} of {run.Contract.DaysTotal}. {Memos.Pick(Memos.DayStart, _memoCounter++)} The boat leaves at 18:00.");
             if (save) SaveRun();
+            BroadcastSite();
         }
 
         /// <summary>The diver is at the boat (surfaced, close by).</summary>
@@ -177,11 +195,13 @@ namespace DeepContract.Game
 
         private void UpdateShift(float dt)
         {
-            if (_oxygen.Dead) return;
+            if (_oxygen.Dead && !Coop) return;
             _shift.Update(dt);
             string warning = _shift.TakeWarning();
-            if (warning != null) _state.ShowToast(warning, urgent: _shift.Hour >= 17.5f);
+            if (warning != null && !_oxygen.Dead) _state.ShowToast(warning, urgent: _shift.Hour >= 17.5f);
             if (!_shift.Over) return;
+            if (IsClient) return; // the host ends the day for everyone
+            if (IsHost) { EndCoopShift(); return; }
             if (AtBoat) EndDay("Shift over", "You made the boat. The Company acknowledges your punctuality.");
             else _oxygen.Kill(DeathCause.LeftBehind);
         }
@@ -191,7 +211,12 @@ namespace DeepContract.Game
         {
             var run = _salvage.Run;
             string extra = "";
-            if (!_oxygen.Dead && AtBoat)
+            if (Coop)
+            {
+                int handed = CollectCrewHands();
+                if (handed > 0) extra += $" {Memos.AutoHandedIn} (${handed})";
+            }
+            else if (!_oxygen.Dead && AtBoat)
             {
                 int handed = _salvage.CollectHands();
                 if (handed > 0) extra += $" {Memos.AutoHandedIn} (${handed})";
@@ -208,6 +233,67 @@ namespace DeepContract.Game
             _state.EarnedToday = run.TotalEarned - run.EarnedAtDayStart;
             _state.DayEndDaysLeft = run.Contract.DaysLeft;
             _state.Phase = GamePhase.DayEnd;
+            _spectating = false;
+            _state.Spectating = false;
+            BroadcastDayEnd();
+        }
+
+        /// <summary>Co-op, 18:00: the boat leaves with whoever is aboard.</summary>
+        private void EndCoopShift()
+        {
+            var missing = new List<string>();
+            var lost = new List<string>();
+            for (int i = 0; i < _players.Length; i++)
+            {
+                CoopPlayer p = _players[i];
+                if (!p.Active) continue;
+                bool me = i == _mySlot;
+                bool alive = me ? !_oxygen.Dead : p.HasState && p.Alive;
+                bool aboard = me ? AtBoat : p.AtBoat;
+                if (!alive) { lost.Add(p.Name); continue; }
+                if (aboard) continue;
+                missing.Add(p.Name);
+                _salvage.Run.Deaths++;
+            }
+            string reason;
+            if (missing.Count == 0 && lost.Count == 0)
+                reason = "Everyone made the boat. The Company acknowledges your punctuality.";
+            else
+            {
+                reason = "";
+                if (lost.Count > 0) reason = $"Lost at sea: {string.Join(" and ", lost)}. Replacement divers have been issued at your expense. ";
+                if (missing.Count > 0) reason += $"The boat left at 18:00 without {string.Join(" and ", missing)}. Collected the next morning. Invoice to follow.";
+                reason = reason.TrimEnd();
+            }
+            EndDay("Shift over", reason);
+        }
+
+        /// <summary>Co-op end of day: salvage in the hands of divers at the boat is paid for; the rest sinks.</summary>
+        private int CollectCrewHands()
+        {
+            int value = 0;
+            foreach (var it in _salvage.Items.Items)
+            {
+                if (it.State != ItemState.Carried || it.Holder < 0 || !it.Def.IsSalvage) continue;
+                int h = it.Holder;
+                bool me = h == _mySlot;
+                CoopPlayer p = _players[h];
+                bool aboard = me ? !_oxygen.Dead && AtBoat : p.Active && p.HasState && p.Alive && p.AtBoat;
+                if (aboard)
+                {
+                    it.State = ItemState.Deposited;
+                    it.Holder = -1;
+                    value += it.Value + _salvage.Run.Deposit(it);
+                }
+                else
+                {
+                    _salvage.Items.Drop(it, me ? _diver.Position : p.DrawPos, 0f);
+                    it.Holder = -1;
+                }
+            }
+            _salvage.SyncHands(_ => false);
+            _salvage.ItemsDirty = true;
+            return value;
         }
 
         private void AfterDayEnd()
@@ -222,6 +308,7 @@ namespace DeepContract.Game
         {
             var run = _salvage.Run;
             var c = run.Contract;
+            string ending = null;
             _state.ReviewDeceased = false;
             if (c.QuotaMet)
             {
@@ -245,10 +332,12 @@ namespace DeepContract.Game
                 _state.ReviewRating = "LET GO";
                 _state.ReviewMemo = Memos.Pick(Memos.LetGoQuota, _memoCounter++);
                 _state.ReviewOvertime = 0;
-                EndRun($"Let go: quota missed (${c.Deposited} of ${c.Quota})");
+                ending = $"Let go: quota missed (${c.Deposited} of ${c.Quota})";
+                EndRun(ending);
             }
             PublishRunStats();
             _state.Phase = GamePhase.Review;
+            BroadcastReview(ending);
         }
 
         /// <summary>Single player, "death ends the run": straight to the termination letter.</summary>
@@ -276,7 +365,8 @@ namespace DeepContract.Game
         {
             if (!_state.ReviewPassed)
             {
-                QuitToMenu();
+                if (Coop) LeaveSession(null);
+                else QuitToMenu();
                 return;
             }
             var run = _salvage.Run;
@@ -294,24 +384,31 @@ namespace DeepContract.Game
         private void EndRun(string ending)
         {
             var run = _salvage.Run;
-            var record = new RunRecord
+            RecordRun(new RunRecord
             {
                 Date = run.StartedOn,
                 Earned = run.TotalEarned,
                 ContractsCompleted = run.ContractsCompleted,
                 DaysDived = run.DaysDived,
                 Deepest = (int)MathF.Round(run.Deepest),
-                Ending = ending,
-            };
+                Ending = Coop ? ending + " (co-op)" : ending,
+            });
+            // A crewmate's own solo save has nothing to do with the host's run.
+            if (IsClient) return;
+            _state.Store?.DeleteRun();
+            _save = null;
+            RefreshSaveSummary();
+        }
+
+        /// <summary>Adds a finished run to the best-runs table (top 10 by money earned).</summary>
+        private void RecordRun(RunRecord record)
+        {
             var list = _state.BestRuns;
             list.Add(record);
             list.Sort((a, b) => b.Earned != a.Earned ? b.Earned.CompareTo(a.Earned) : b.DaysDived.CompareTo(a.DaysDived));
             if (list.Count > 10) list.RemoveRange(10, list.Count - 10);
             _state.NewRecordIndex = list.IndexOf(record);
             _state.Store?.SaveBestRuns(list);
-            _state.Store?.DeleteRun();
-            _save = null;
-            RefreshSaveSummary();
         }
 
         private void PublishRunStats()
@@ -328,6 +425,7 @@ namespace DeepContract.Game
 
         private void SaveRun()
         {
+            if (IsClient) return; // the run is saved on the host's browser
             var run = _salvage.Run;
             var c = run.Contract;
             var save = new RunSave

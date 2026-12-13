@@ -317,3 +317,60 @@ html, body {
 .dc-button:hover { filter: brightness(1.2); }
 
 .paper .hint { font-size: 0.75rem; opacity: 0.55; margin-top: 6px; }
+
+/* ---- Co-op ---- */
+.dc-note.small { font-size: 0.78rem; opacity: 0.6; margin-top: 12px; }
+.dc-input {
+    font: inherit;
+    font-size: 1rem;
+    width: 16ch;
+    padding: 3px 7px;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.45);
+    border: 1px solid rgba(216, 238, 242, 0.35);
+    outline: none;
+}
+.dc-input:focus { border-color: var(--dc-yellow); }
+.dc-input.code { width: 9ch; letter-spacing: 0.25em; text-transform: uppercase; font-size: 1.1rem; }
+.dc-mini {
+    font-size: 0.85rem;
+    letter-spacing: 0.15em;
+    padding: 3px 9px;
+    border: 1px solid var(--dc-yellow);
+    color: var(--dc-yellow);
+    cursor: pointer;
+    user-select: none;
+}
+.dc-mini:hover { background: rgba(244, 196, 48, 0.15); }
+.dc-mini.off { opacity: 0.35; }
+.dc-notice {
+    max-width: 520px;
+    margin-bottom: 14px;
+    padding: 8px 12px;
+    border-left: 3px solid #ff7a6e;
+    background: rgba(60, 8, 4, 0.55);
+    font-size: 0.9rem;
+    cursor: pointer;
+}
+.lobby .room { display: flex; align-items: center; gap: 14px; margin: 6px 0 4px; }
+.lobby .room .label { opacity: 0.7; }
+.lobby .room .code { font-size: 2.2rem; letter-spacing: 0.3em; color: var(--dc-yellow); user-select: all; }
+.lobby .crew-list { margin: 10px 0 14px; }
+.lobby .member { display: flex; align-items: center; gap: 10px; padding: 3px 0; font-size: 1.05rem; }
+.lobby .member .dot { width: 11px; height: 11px; border-radius: 50%; background: rgba(255, 255, 255, 0.15); }
+.lobby .member .tag { font-size: 0.8rem; opacity: 0.6; }
+.lobby .member.empty { opacity: 0.35; font-style: italic; }
+.name-tag {
+    position: absolute;
+    transform: translate(-50%, -100%);
+    padding: 1px 7px;
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: 0.78rem;
+    white-space: nowrap;
+    color: #fff;
+    background: rgba(4, 16, 24, 0.55);
+    border-bottom: 2px solid;
+    pointer-events: none;
+}
+.name-tag .dist { margin-left: 6px; opacity: 0.6; font-size: 0.7rem; }
+.paper .hint.waiting { font-size: 0.9rem; opacity: 0.8; margin-top: 14px; font-style: italic; }

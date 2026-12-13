@@ -24,6 +24,8 @@ namespace DeepContract.Game.Loot
         public static readonly Vector3 WinchTipLocal = new Vector3(-7.25f, 2.95f, 1.2f);
 
         public BasketPhase Phase = BasketPhase.Locked;
+        /// <summary>Crew slot carrying it while <see cref="BasketPhase.Carried"/>.</summary>
+        public int Holder = -1;
         public WorldItem Item;
         public Vector3 Position;
         public float Yaw;

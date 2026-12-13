@@ -23,6 +23,8 @@ namespace DeepContract.Game.Creatures
         CrawlerBody, CrawlerHead, CrawlerLeg,
         LeviHead, LeviJaw, LeviSegment, LeviFin, LeviTail,
         Eye,
+        // Other divers (co-op).
+        DiverBody, DiverFin, DiverStripe, DiverLamp,
     }
 
     /// <summary>Draws creature parts; implemented by the renderer.</summary>
@@ -88,6 +90,40 @@ namespace DeepContract.Game.Creatures
             Integrate(dt);
             Animate(dt);
         }
+
+        // ---------- Co-op puppets ----------
+        // On a crew member's machine creatures don't think: they follow the host's
+        // snapshots (position, velocity, facing, state, target) and only animate.
+
+        private Vector3 _netPos, _netVel, _netFwd = Vector3.UnitX;
+        private bool _hasNet;
+
+        public void ApplyNet(Vector3 pos, Vector3 vel, Vector3 fwd, CreatureState state, Prey target, float a, float b)
+        {
+            if (!_hasNet || Vector3.DistanceSquared(pos, Position) > 100f) Position = pos;
+            _hasNet = true;
+            _netPos = pos;
+            _netVel = vel;
+            if (fwd.LengthSquared() > 0.01f) _netFwd = fwd;
+            if (state != State) SetState(state);
+            Target = target;
+            SetNetExtra(a, b);
+        }
+
+        public void UpdatePuppet(float dt, CreatureWorld w)
+        {
+            W = w;
+            StateTime += dt;
+            _netPos += _netVel * dt;
+            Position = Vector3.Lerp(Position, _netPos, 1f - MathF.Exp(-8f * dt));
+            Velocity = _netVel;
+            Forward = Vector3.Normalize(Vector3.Lerp(Forward, _netFwd, 1f - MathF.Exp(-8f * dt)));
+            Animate(dt);
+        }
+
+        /// <summary>Kind-specific state a puppet needs to draw itself (e.g. a tendril's reach).</summary>
+        public virtual void GetNetExtra(out float a, out float b) { a = 0f; b = 0f; }
+        protected virtual void SetNetExtra(float a, float b) { }
 
         protected abstract void Think(float dt);
         protected virtual void Animate(float dt) { }
