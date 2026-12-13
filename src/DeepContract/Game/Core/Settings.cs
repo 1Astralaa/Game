@@ -1,0 +1,55 @@
+using System.Text.Json.Serialization;
+
+namespace DeepContract.Game.Core
+{
+    /// <summary>Which control scheme the player is using.</summary>
+    public enum InputDevice { Unknown, KeyboardMouse, Gamepad, Touch }
+
+    public enum QualityLevel { Low, Medium, High }
+
+    /// <summary>
+    /// Player settings, saved to the browser's localStorage. Plain properties so it
+    /// round-trips through System.Text.Json (with a source-generated, trim-safe context).
+    /// </summary>
+    public sealed class Settings
+    {
+        /// <summary>The device picked on first launch. Unknown means "ask".</summary>
+        public InputDevice PreferredDevice { get; set; } = InputDevice.Unknown;
+        public QualityLevel Quality { get; set; } = QualityLevel.Medium;
+        public float MouseSensitivity { get; set; } = 1f;
+        public float GamepadSensitivity { get; set; } = 1f;
+        public bool InvertY { get; set; }
+        /// <summary>Single player: dying ends the run (true) or only loses carried loot (false).</summary>
+        public bool DeathEndsRun { get; set; } = true;
+    }
+
+    /// <summary>Numbers behind each quality level.</summary>
+    public readonly struct QualityProfile
+    {
+        public readonly float DrawDistance;
+        public readonly int SnowParticles;
+        public readonly int LightShafts;
+        public readonly float RenderScale;
+
+        private QualityProfile(float drawDistance, int snow, int shafts, float renderScale)
+        {
+            DrawDistance = drawDistance; SnowParticles = snow; LightShafts = shafts; RenderScale = renderScale;
+        }
+
+        public const int MaxSnowParticles = 1800;
+        public const int MaxLightShafts = 24;
+
+        public static QualityProfile For(QualityLevel level) => level switch
+        {
+            QualityLevel.Low => new QualityProfile(70f, 450, 8, 0.75f),
+            QualityLevel.High => new QualityProfile(160f, MaxSnowParticles, MaxLightShafts, 1.5f),
+            _ => new QualityProfile(110f, 950, 14, 1f),
+        };
+    }
+
+    [JsonSourceGenerationOptions(UseStringEnumConverter = true)]
+    [JsonSerializable(typeof(Settings))]
+    internal sealed partial class SettingsJsonContext : JsonSerializerContext
+    {
+    }
+}

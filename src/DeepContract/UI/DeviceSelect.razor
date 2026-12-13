@@ -1,0 +1,42 @@
+@inject GameStateService GameState
+
+@* First-launch question: which device are you playing on? After this the game
+   switches automatically whenever it notices a different device being used. *@
+
+@if (GameState.NeedsDeviceChoice)
+{
+    <div class="backdrop">
+        <div class="memo" role="dialog" aria-labelledby="device-title">
+            <div class="memo-head">
+                <span class="from">FROM: The Company, Diver Onboarding</span>
+                <span class="re">RE: Your preferred control apparatus</span>
+            </div>
+            <h1 id="device-title">How will you be diving today?</h1>
+            <div class="choices">
+                <button @onclick="() => Choose(InputDevice.KeyboardMouse)">
+                    <span class="icon">⌨</span>
+                    <span class="label">Keyboard &amp; mouse</span>
+                </button>
+                <button @onclick="() => Choose(InputDevice.Gamepad)">
+                    <span class="icon">🎮</span>
+                    <span class="label">Controller</span>
+                </button>
+                <button @onclick="() => Choose(InputDevice.Touch)">
+                    <span class="icon">📱</span>
+                    <span class="label">Phone / tablet</span>
+                </button>
+            </div>
+            <p class="small">
+                We'll switch automatically if you change devices later. The Company thanks you for your flexibility.
+            </p>
+        </div>
+    </div>
+}
+
+@code {
+    private void Choose(InputDevice device)
+    {
+        GameState.Settings.PreferredDevice = device;
+        GameState.SaveSettings();
+    }
+}

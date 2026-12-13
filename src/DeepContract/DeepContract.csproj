@@ -8,6 +8,8 @@
     <AssemblyName>DeepContract</AssemblyName>
     <DefineConstants>$(DefineConstants);BLAZORGL</DefineConstants>
     <KniPlatform>BlazorGL</KniPlatform>
+    <!-- Needed by the [JSImport] source generator. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <!-- Download size: keep the WebAssembly payload small. -->

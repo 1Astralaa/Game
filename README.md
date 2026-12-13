@@ -6,7 +6,7 @@ You're a contract diver for a cheerful, faceless deep-sea salvage Company. Swim 
 
 Written in **C#** with **KNI** (a MonoGame/XNA-compatible framework) compiled to **WebAssembly + WebGL**. All art is generated in code. Hosted free on **GitHub Pages**.
 
-> **Status: Milestone 1 of 8.** The project builds, a spinning low-poly cube renders in fog with an HTML overlay on top, and GitHub Actions deploys it to GitHub Pages. Gameplay starts in Milestone 2.
+> **Status: Milestone 2 of 8.** You can swim around a procedurally generated dive site: a shallow reef, a kelp forest, a wreck plain, a cliff and the abyss. There's the Company boat, a torch, fog and darkness that deepen with depth, light shafts, caustics and marine snow. Oxygen, loot and creatures come in later milestones.
 
 **Play it:** `https://<username>.github.io/<repo-name>/` (for this repo: https://1astralaa.github.io/game/)
 
@@ -53,20 +53,27 @@ GitHub Pages can't serve Brotli-compressed files with the right headers, so the 
 
 ---
 
-## Controls (planned)
+## Controls
 
-| Action | Keyboard & mouse |
-|---|---|
-| Swim | W A S D |
-| Look | Mouse (click the game to lock the pointer) |
-| Ascend / descend | Space / C |
-| Sprint-swim (uses more O2) | Shift |
-| Interact / pick up | E |
-| Drop | Q |
-| Torch | F |
-| Inventory slots | 1–4 |
+On first launch the game asks which device you're playing on. After that it switches automatically to whichever device you last used. Your choice and other settings are saved in your browser.
 
-Gamepad and touch controls are also planned. The game will detect which device you're using and switch automatically.
+| Action | Keyboard & mouse | Controller |
+|---|---|---|
+| Swim | W A S D | Left stick |
+| Look | Mouse (click the game to lock the pointer, Esc to release) | Right stick |
+| Ascend / descend | Space / C | A / B |
+| Sprint-swim (will use more O2) | Shift | LT or click the left stick |
+| Torch | F | Y |
+| Interact / pick up *(Milestone 4)* | E | X |
+| Drop *(Milestone 4)* | Q | RB |
+| Inventory slots *(Milestone 4)* | 1–4 | D-pad left / right |
+| Cycle graphics quality (Low / Medium / High) | F2 | Back / View |
+
+Touch controls (phones and tablets) are planned for a later milestone. For now, touch players see a note asking them to use a keyboard or controller.
+
+**Testing tip:** you can jump anywhere from the browser's developer console:
+`DotNet.invokeMethod('DeepContract', 'DebugTeleport', x, y, z, yawDegrees, pitchDegrees, torchOn)`.
+For example, `DotNet.invokeMethod('DeepContract', 'DebugTeleport', 345, -140, 0, 90, -30, true)` drops you into the abyss with the torch on. The boat is at x = 0 and the seabed falls away towards +x.
 
 ---
 
@@ -75,14 +82,29 @@ Gamepad and touch controls are also planned. The game will detect which device y
 ```
 src/DeepContract/
   Game/
-    Core/        shared game-state service (the bridge to the Blazor UI)
-    Rendering/   camera, mesh builder, vertex format
-    Player/ Oxygen/ Creatures/ Loot/ World/ Company/ Net/ Input/   (filled in by later milestones)
+    Core/        shared game-state service (the bridge to the Blazor UI) and saved settings
+    Input/       keyboard/mouse/controller actions and device auto-detection
+    Player/      the swimming controller
+    World/       seeded noise, seabed, props (rock, coral, kelp), colliders, the boat
+    Rendering/   camera, meshes, atmosphere, particles, renderer
+      Shaders/   GLSL shaders, packed into KNI effects at startup (no content pipeline)
+    Oxygen/ Creatures/ Loot/ Company/ Net/   (filled in by later milestones)
   UI/            Blazor (HTML/CSS) components drawn over the game canvas
   Pages/         the page that hosts the canvas and runs the game loop
-  wwwroot/       index.html, CSS, JS interop, data files
+  wwwroot/       index.html, CSS, data files
+    js/          input-bridge.js (pointer lock, touch detection); KNI support scripts
 .github/workflows/deploy.yml   build + deploy to GitHub Pages
 ```
+
+---
+
+## How the graphics work
+
+Everything is built from code at startup: no textures or models, and no content pipeline.
+
+- **Geometry:** the seabed is a noise-based heightmap split into 32 m chunks. Every triangle has its own flat normal, which gives the faceted low-poly look. Rocks, coral, kelp, sponges and the boat are assembled from simple shapes. Everything comes from a single world seed, so every co-op player will see the same world.
+- **Shaders:** KNI normally needs effects pre-compiled by its content pipeline. Instead, `ShaderEffectFactory` packs GLSL source text into KNI's effect format at runtime. That gives us custom shaders for depth-based light and fog, a torch spotlight cone, procedural caustics, swaying kelp, and GPU-animated marine snow and light shafts. The CPU does almost no per-frame work.
+- **Quality levels** change draw distance, particle counts and render resolution.
 
 ---
 

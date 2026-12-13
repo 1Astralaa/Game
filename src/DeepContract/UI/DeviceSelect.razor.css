@@ -1,0 +1,78 @@
+.backdrop {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(2, 10, 16, 0.6);
+    pointer-events: auto;
+}
+
+.memo {
+    width: min(560px, 92vw);
+    padding: 22px 26px 18px;
+    background: #f3efe2;
+    color: #1d2226;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+    border-top: 8px solid var(--dc-yellow);
+    font-family: "Consolas", "Courier New", monospace;
+}
+
+.memo-head {
+    display: flex;
+    flex-direction: column;
+    font-size: 0.75rem;
+    color: #5c6268;
+    border-bottom: 1px dashed #b9b3a2;
+    padding-bottom: 8px;
+    margin-bottom: 14px;
+}
+
+h1 {
+    margin: 0 0 16px;
+    font-size: 1.35rem;
+    font-weight: bold;
+}
+
+.choices {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+}
+
+button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 16px 8px;
+    background: #1d2a33;
+    color: #e8f2f4;
+    border: 2px solid transparent;
+    font-family: inherit;
+    font-size: 0.9rem;
+    cursor: pointer;
+}
+
+button:hover,
+button:focus-visible {
+    border-color: var(--dc-yellow);
+    background: #24343f;
+    outline: none;
+}
+
+.icon {
+    font-size: 1.8rem;
+}
+
+.small {
+    margin: 14px 0 0;
+    font-size: 0.75rem;
+    color: #5c6268;
+}
+
+@media (max-width: 520px) {
+    .choices {
+        grid-template-columns: 1fr;
+    }
+}

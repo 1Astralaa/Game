@@ -1,0 +1,32 @@
+using System.Runtime.InteropServices.JavaScript;
+
+namespace DeepContract.Game.Input
+{
+    /// <summary>
+    /// Fast calls into <c>wwwroot/js/input-bridge.js</c>. [JSImport] passes plain numbers
+    /// and booleans without JSON, so polling these every frame costs almost nothing.
+    /// </summary>
+    internal static partial class BrowserInput
+    {
+        [JSImport("globalThis.dcInput.takeMouseDX")]
+        internal static partial double TakeMouseDX();
+
+        [JSImport("globalThis.dcInput.takeMouseDY")]
+        internal static partial double TakeMouseDY();
+
+        [JSImport("globalThis.dcInput.isPointerLocked")]
+        internal static partial bool IsPointerLocked();
+
+        [JSImport("globalThis.dcInput.setWantPointerLock")]
+        internal static partial void SetWantPointerLock(bool want);
+
+        [JSImport("globalThis.dcInput.takeTouched")]
+        internal static partial bool TakeTouched();
+
+        [JSImport("globalThis.dcInput.takeMouseActivity")]
+        internal static partial bool TakeMouseActivity();
+
+        [JSImport("globalThis.dcInput.setRenderScale")]
+        internal static partial void SetRenderScale(double scale);
+    }
+}
