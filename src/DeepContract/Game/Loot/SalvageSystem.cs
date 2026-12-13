@@ -197,6 +197,7 @@ namespace DeepContract.Game.Loot
                     {
                         if (!Inventory.HasFreeSlot) { _state.ShowToast(Memos.HandsFull); return; }
                         Net.PickUp(TargetItem.Id);
+                        Audio.Sfx.Play(Audio.SfxId.PickUp);
                         _promptKey = -1;
                         return;
                     }
@@ -205,6 +206,7 @@ namespace DeepContract.Game.Loot
                         _state.ShowToast(Memos.HandsFull);
                         return;
                     }
+                    Audio.Sfx.Play(Audio.SfxId.PickUp);
                     TargetItem.Holder = MySlot;
                     if (TargetItem.Def == Run.Contract.Target && TargetItem.Def.IsSalvage)
                         _state.ShowToast(Memos.TargetPickedUp);
@@ -335,6 +337,7 @@ namespace DeepContract.Game.Loot
         /// <summary>Lets go of an item in front of the diver (the basket gets set down).</summary>
         private void Release(WorldItem it, Camera camera, DiverController diver)
         {
+            Audio.Sfx.Play(Audio.SfxId.Drop);
             Vector3 flat = new Vector3(camera.Forward.X, 0f, camera.Forward.Z);
             if (flat.LengthSquared() < 1e-4f) flat = Vector3.UnitX;
             flat.Normalize();
@@ -364,6 +367,7 @@ namespace DeepContract.Game.Loot
                     it.Holder = -1;
                     Net?.Consume(it);
                     _oxygen.AddAir(_oxygen.Gear.CanisterSeconds);
+                    Audio.Sfx.Play(Audio.SfxId.Canister);
                     _state.ShowToast(Memos.CanisterUsed);
                     break;
 

@@ -27,6 +27,12 @@ namespace DeepContract.Game.Core
         public bool ShowPerformance { get; set; }
         /// <summary>Name shown to the rest of the crew in co-op.</summary>
         public string PlayerName { get; set; } = "";
+        /// <summary>Volumes, 0..1.</summary>
+        public float MasterVolume { get; set; } = 0.8f;
+        public float EffectsVolume { get; set; } = 1f;
+        public float AmbienceVolume { get; set; } = 0.8f;
+        /// <summary>Lower the render resolution when the frame rate drops (and raise it back).</summary>
+        public bool AutoResolution { get; set; } = true;
     }
 
     /// <summary>Numbers behind each quality level.</summary>

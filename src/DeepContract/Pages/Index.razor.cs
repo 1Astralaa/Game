@@ -54,7 +54,24 @@ namespace DeepContract.Pages
                 _game = new DeepContractGame(GameState);
                 _game.Run();
             }
+            long before = GC.GetAllocatedBytesForCurrentThread();
             _game.Tick();
+            _tickBytes += GC.GetAllocatedBytesForCurrentThread() - before;
+            _ticks++;
+        }
+
+        private static long _tickBytes, _ticks;
+
+        /// <summary>
+        /// Testing aid: memory allocated inside the game loop since the last call, per frame.
+        /// <c>DotNet.invokeMethod('DeepContract', 'DebugAlloc')</c>
+        /// </summary>
+        [JSInvokable]
+        public static string DebugAlloc()
+        {
+            string r = $"frames={_ticks} bytes={_tickBytes} perFrame={(_ticks > 0 ? _tickBytes / _ticks : 0)}";
+            _tickBytes = 0; _ticks = 0;
+            return r;
         }
 
         /// <summary>

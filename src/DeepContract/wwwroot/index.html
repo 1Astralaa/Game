@@ -13,6 +13,7 @@
 </head>
 
 <body>
+    <div class="rotate-note">Turn your phone sideways to dive.<br />The Company apologises for the inconvenience. It does not.</div>
     <div id="app">
         <!-- Loading screen. Blazor replaces the contents of #app once it starts.
              Blazor updates the --blazor-load-percentage CSS variables as files download. -->
@@ -77,6 +78,8 @@
     <script src="js/input-bridge.js"></script>
     <!-- Co-op transport (loads Trystero only when you host or join). -->
     <script src="js/net-bridge.js"></script>
+    <script src="js/audio-bridge.js"></script>
+    <script src="js/touch-controls.js"></script>
 
     <script>
         // Game loop: the browser calls us every display frame and we tick the C# game.
