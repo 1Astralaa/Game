@@ -32,7 +32,7 @@ vec4 vsMain()
     float fade = clamp(1.0 - d / h, 0.0, 1.0) * clamp((d - 0.7) / 1.3, 0.0, 1.0);
     fade *= step(p.y, -0.3);
     vec3 n = normalize(uTorchPos - p);
-    vec3 light = ambientAt(p.y) * 0.9 + uSunColor * (sunAt(p.y) * 0.3) + torchLight(p, n) * 1.6;
+    vec3 light = ambientAt(p.y) * 0.9 + uSunColor * (sunAt(p.y) * 0.3) + torchLight(p, n) * 1.6 + flareLight(p, n);
     vLight = light * (fade * uSnow.z * (1.0 - torchFogAmount(d)));
     vCorner = a_corner;
     return vec4(wp, 1.0) * uViewProj;

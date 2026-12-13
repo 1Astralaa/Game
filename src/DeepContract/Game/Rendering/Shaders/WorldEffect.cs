@@ -66,7 +66,8 @@ void main()
     vec3 dir = v / max(d, 0.001);
     col = mix(col, fogColorFor(dir), fogAmount(d));
     col += vColor * torchLight(p, n) * (1.0 - torchFogAmount(d));
-    col += torchScatter(dir, d);
+    col += vColor * flareLight(p, n) * (1.0 - torchFogAmount(d));
+    col += torchScatter(dir, d) + flareGlow(dir, d);
     fragColor = vec4(col, 1.0);
 }
 ";

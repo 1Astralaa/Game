@@ -1,0 +1,116 @@
+using System;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using DeepContract.Game.Rendering;
+using DeepContract.Game.Rendering.Shaders;
+
+namespace DeepContract.Game.Creatures
+{
+    /// <summary>
+    /// Draws creatures (part by part, through the world shader), burning flares, ticking
+    /// noise-makers and the line of the last harpoon shot.
+    /// </summary>
+    public sealed class CreatureRenderer : ICreaturePainter, IDisposable
+    {
+        private readonly GraphicsDevice _device;
+        private readonly WorldEffect _effect;
+        private readonly Mesh[] _parts;
+        private readonly Mesh _flare;
+        private readonly Mesh _noiseMaker;
+        private readonly Mesh _line;
+
+        public int CreaturesDrawn { get; private set; }
+
+        public CreatureRenderer(GraphicsDevice device, WorldEffect effect, Mesh line)
+        {
+            _device = device;
+            _effect = effect;
+            _parts = CreatureMeshes.BuildAll(device);
+            _flare = CreatureMeshes.BuildFlare(device);
+            _noiseMaker = CreatureMeshes.BuildNoiseMaker(device);
+            _line = line;
+        }
+
+        public void Part(CreaturePart part, Matrix world, Vector3 emissive)
+        {
+            _effect.SetEmissive(emissive);
+            _effect.World = world;
+            _effect.Apply();
+            _parts[(int)part].Draw(_device);
+        }
+
+        public void Draw(CreatureDirector director, FrameEnvironment env, BoundingFrustum frustum, float maxDist)
+        {
+            int drawn = 0;
+            float maxSq = maxDist * maxDist;
+            var all = director.All;
+            for (int i = 0; i < all.Count; i++)
+            {
+                Creature c = all[i];
+                float radius = c is Leviathan l ? l.BodyLength * 0.6f : c is KelpStrangler ? 6f : c is ReefShiver ? 5f : 3f;
+                Vector3 centre = c is Leviathan lv ? lv.Spine[Leviathan.Segments / 2] : c.Position;
+                if (Vector3.DistanceSquared(centre, env.CamPos) > (maxDist + radius) * (maxDist + radius)) continue;
+                if (!frustum.Intersects(new BoundingSphere(centre, radius))) continue;
+                c.Draw(this, env.Time);
+                drawn++;
+            }
+            CreaturesDrawn = drawn;
+
+            var d = director.Distractions;
+            for (int i = 0; i < d.Flares.Length; i++)
+            {
+                ref var f = ref d.Flares[i];
+                if (!f.Active || Vector3.DistanceSquared(f.Position, env.CamPos) > maxSq) continue;
+                _effect.SetEmissive(new Vector3(2.2f, 1.2f, 1.0f) * f.Intensity);
+                _effect.World = Matrix.CreateRotationZ(1.2f) * Matrix.CreateRotationY(i * 1.7f) * Matrix.CreateTranslation(f.Position);
+                _effect.Apply();
+                _flare.Draw(_device);
+            }
+            for (int i = 0; i < d.NoiseMakers.Length; i++)
+            {
+                ref var n = ref d.NoiseMakers[i];
+                if (!n.Active || Vector3.DistanceSquared(n.Position, env.CamPos) > maxSq) continue;
+                float blink = n.PulseTimer < 0.1f ? 0.8f : 0f;
+                _effect.SetEmissive(new Vector3(blink, blink * 0.8f, 0.1f));
+                float jiggle = MathF.Sin(env.Time * 40f) * 0.05f;
+                _effect.World = Matrix.CreateRotationZ(jiggle) * Matrix.CreateTranslation(n.Position);
+                _effect.Apply();
+                _noiseMaker.Draw(_device);
+            }
+
+            // The harpoon's tether, briefly.
+            float age = env.Time - director.ShotTime;
+            if (age >= 0f && age < 0.35f)
+            {
+                Vector3 from = director.ShotFrom - new Vector3(0f, 0.25f, 0f), to = director.ShotTo;
+                Vector3 dir = to - from;
+                float len = dir.Length();
+                if (len > 0.1f)
+                {
+                    _effect.SetEmissive(new Vector3(0.8f, 0.8f, 0.6f) * (1f - age / 0.35f));
+                    _effect.World = Matrix.CreateScale(0.6f, len, 0.6f) * UpTo(dir / len) * Matrix.CreateTranslation(from);
+                    _effect.Apply();
+                    _line.Draw(_device);
+                }
+            }
+            _effect.SetEmissive(Vector3.Zero);
+            _effect.World = Matrix.Identity;
+        }
+
+        /// <summary>Rotation taking +Y onto <paramref name="dir"/>.</summary>
+        private static Matrix UpTo(Vector3 dir)
+        {
+            Vector3 axis = Vector3.Cross(Vector3.Up, dir);
+            float axisLen = axis.Length();
+            if (axisLen < 1e-4f) return dir.Y > 0f ? Matrix.Identity : Matrix.CreateRotationX(MathF.PI);
+            return Matrix.CreateFromAxisAngle(axis / axisLen, MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Up, dir), -1f, 1f)));
+        }
+
+        public void Dispose()
+        {
+            foreach (var m in _parts) m.Dispose();
+            _flare.Dispose();
+            _noiseMaker.Dispose();
+        }
+    }
+}

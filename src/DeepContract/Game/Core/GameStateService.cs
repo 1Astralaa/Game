@@ -114,6 +114,31 @@ namespace DeepContract.Game.Core
         /// <summary>Per shop item: null if it can be bought now, else why not ("Owned", "Can't afford"...).</summary>
         public string[] ShopStatus = Array.Empty<string>();
 
+        // ---- Creatures ----
+        /// <summary>Held by a Kelp Strangler.</summary>
+        public bool Grabbed;
+        /// <summary>How tightly (0..1); struggling brings it down.</summary>
+        public float Grip;
+        /// <summary>Game time of the last creature attack (for the red flash).</summary>
+        public float HurtAt = -100f;
+        /// <summary>A Shiver swarm is nibbling at your hoses right now.</summary>
+        public bool Swarmed;
+        /// <summary>How close the Leviathan is (0 = far away, 1 = right here).</summary>
+        public float LeviathanNear;
+        /// <summary>The Leviathan is chasing you.</summary>
+        public bool Hunted;
+        public int CreaturesDrawn;
+
+        // ---- Sonar (screen positions in percent, while a ping is showing) ----
+        public const int MaxSonar = 48;
+        public readonly float[] SonarX = new float[MaxSonar];
+        public readonly float[] SonarY = new float[MaxSonar];
+        /// <summary>See <c>SonarKind</c>: 0 salvage, 1 contract target, 2 vent, 3 creature, 4 Leviathan.</summary>
+        public readonly int[] SonarKind = new int[MaxSonar];
+        public readonly int[] SonarDist = new int[MaxSonar];
+        public int SonarCount;
+        public float SonarFade;
+
         // ---- Death ----
         /// <summary>Value of salvage dropped where you died.</summary>
         public int SalvageLost;

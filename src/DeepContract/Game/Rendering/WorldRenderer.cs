@@ -2,6 +2,7 @@ using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using DeepContract.Game.Core;
+using DeepContract.Game.Creatures;
 using DeepContract.Game.Loot;
 using DeepContract.Game.Rendering.Shaders;
 using DeepContract.Game.World;
@@ -33,6 +34,8 @@ namespace DeepContract.Game.Rendering
         private readonly Mesh _tagMesh;
         private readonly Mesh _cableMesh;
         private ItemManager _items;
+        private readonly CreatureRenderer _creatureRenderer;
+        private CreatureDirector _creatures;
         private readonly BoundingFrustum _frustum = new BoundingFrustum(Matrix.Identity);
 
         private static readonly RasterizerState NoCull = RasterizerState.CullNone;
@@ -55,6 +58,7 @@ namespace DeepContract.Game.Rendering
             _itemMeshes = ItemMeshes.BuildAll(device);
             _tagMesh = ItemMeshes.BuildTag(device);
             _cableMesh = ItemMeshes.BuildCable(device);
+            _creatureRenderer = new CreatureRenderer(device, _world, _cableMesh);
 
             var rng = new SeededRandom(seed ^ 0x5EED);
             _snowCloud = new QuadCloud(device, QualityProfile.MaxSnowParticles,
@@ -69,6 +73,8 @@ namespace DeepContract.Game.Rendering
         }
 
         public void SetItems(ItemManager items) => _items = items;
+        public void SetCreatures(CreatureDirector creatures) => _creatures = creatures;
+        public int CreaturesDrawn => _creatureRenderer.CreaturesDrawn;
 
         /// <summary>The item the diver is looking at (drawn highlighted), or null.</summary>
         public WorldItem Highlight;
@@ -122,6 +128,13 @@ namespace DeepContract.Game.Rendering
             _world.World = Matrix.Identity;
 
             if (_items != null) DrawItems(world, env, MathF.Min(maxDist, 70f));
+            if (_creatures != null)
+            {
+                // Creature parts include thin double-sided fins and tiny fish.
+                _device.RasterizerState = NoCull;
+                _creatureRenderer.Draw(_creatures, env, _frustum, maxDist);
+                _device.RasterizerState = RasterizerState.CullCounterClockwise;
+            }
 
             // 3. Ocean surface, visible from both sides.
             _device.RasterizerState = NoCull;
@@ -224,6 +237,7 @@ namespace DeepContract.Game.Rendering
         public void Dispose()
         {
             foreach (var m in _itemMeshes) m.Dispose();
+            _creatureRenderer.Dispose();
             _tagMesh.Dispose();
             _cableMesh.Dispose();
             _snowCloud.Dispose();

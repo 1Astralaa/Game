@@ -120,7 +120,7 @@ void main()
     vec3 col;
     if (uSky.x > 0.5)
     {
-        col = fogColorFor(dir) + torchScatter(dir, 1000.0);
+        col = fogColorFor(dir) + torchScatter(dir, 1000.0) + flareGlow(dir, 1000.0);
     }
     else if (dir.y >= 0.0)
     {

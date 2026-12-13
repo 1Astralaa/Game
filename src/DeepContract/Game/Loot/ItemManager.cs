@@ -119,7 +119,7 @@ namespace DeepContract.Game.Loot
         /// <summary>A brand-new tool from the shop, straight into someone's hands.</summary>
         public WorldItem CreateTool(ItemDef def)
         {
-            var item = new WorldItem { Id = _nextId++, Def = def, State = ItemState.Carried, Charge = 1f };
+            var item = new WorldItem { Id = _nextId++, Def = def, State = ItemState.Carried, Charge = def.MaxCharge };
             Items.Add(item);
             return item;
         }

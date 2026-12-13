@@ -4,6 +4,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using DeepContract.Game.Company;
 using DeepContract.Game.Core;
+using DeepContract.Game.Creatures;
 using DeepContract.Game.Input;
 using DeepContract.Game.Loot;
 using DeepContract.Game.Oxygen;
@@ -38,6 +39,8 @@ namespace DeepContract.Game
         private readonly OxygenSystem _oxygen = new OxygenSystem();
         private readonly Torch _torch = new Torch();
         private readonly SalvageSystem _salvage = new SalvageSystem();
+        private readonly CreatureDirector _creatures = new CreatureDirector();
+        private DiverPrey _prey;
 
         private GameWorld _world;
         private WorldRenderer _renderer;
@@ -51,6 +54,13 @@ namespace DeepContract.Game
         private static bool? _pendingTorch;
         private static float? _pendingOxygen;
         private static int? _pendingCredits;
+        private static string _pendingTool;
+        private static bool _pendingUse, _pendingInteract;
+        private static CreatureDirector _currentCreatures;
+
+        // Creature warnings (latched like the air warnings).
+        private bool _warnedLeviathan, _warnedHunted;
+        private bool _deathHandled;
 
         // Warning latches, so each message shows once per dip below its threshold.
         private bool _warnedLow, _warnedCritical, _warnedEmpty, _warnedPressure, _warnedBattery;
@@ -106,6 +116,16 @@ namespace DeepContract.Game
             return sb.ToString();
         }
 
+        /// <summary>Creatures for testing ("kind, x, y, z, state" per line).</summary>
+        public static string DescribeCreatures() => _currentCreatures?.Describe() ?? "";
+
+        /// <summary>Puts a tool in the diver's hands (testing aid).</summary>
+        public static void RequestTool(string id) => _pendingTool = id;
+
+        /// <summary>Presses Use / interact for one frame (testing aid; pointer lock is awkward in automation).</summary>
+        public static void RequestUse() => _pendingUse = true;
+        public static void RequestInteract() => _pendingInteract = true;
+
         /// <summary>Adds credits (testing aid).</summary>
         public static void RequestCredits(int amount) => _pendingCredits = amount;
 
@@ -143,9 +163,15 @@ namespace DeepContract.Game
             _currentSalvage = _salvage;
             _salvage.Generate(DefaultSeed, _world);
             _renderer.SetItems(_salvage.Items);
+
+            _prey = new DiverPrey(_diver, _oxygen, _state);
+            _creatures.Spawn(DefaultSeed, _world, new[] { _prey.Prey });
+            _currentCreatures = _creatures;
+            _salvage.Creatures = _creatures;
+            _renderer.SetCreatures(_creatures);
             Respawn();
             _input.SetInitialDevice(_state.Settings.PreferredDevice);
-            Console.WriteLine($"World built: {_world.Chunks.Count} chunks, {_world.Colliders.Count} colliders, {_world.Vents.Vents.Count} air vents, {_world.Wrecks.Count} wrecks, {_salvage.Items.Items.Count} items.");
+            Console.WriteLine($"World built: {_world.Chunks.Count} chunks, {_world.Colliders.Count} colliders, {_world.Vents.Vents.Count} air vents, {_world.Wrecks.Count} wrecks, {_salvage.Items.Items.Count} items, {_creatures.All.Count} creatures.");
         }
 
         protected override void UnloadContent()
@@ -201,6 +227,8 @@ namespace DeepContract.Game
             // The torch lags the view slightly, like a real head-mounted lamp.
             _torchDir = Vector3.Normalize(Vector3.Lerp(_torchDir, _camera.Forward, 1f - MathF.Exp(-14f * dt)));
 
+            UpdateCreatures(dt, gameplay);
+            HandleDeath();
             _salvage.Update(dt, gameplay, _input, _diver, _camera, _world);
             _renderer.Highlight = _salvage.TargetItem;
 
@@ -209,10 +237,55 @@ namespace DeepContract.Game
             base.Update(gameTime);
         }
 
+        /// <summary>
+        /// Tells the creatures what the diver is doing (noise, light), runs them, and
+        /// handles being held, and the Leviathan's presence.
+        /// </summary>
+        private void UpdateCreatures(float dt, bool gameplay)
+        {
+            bool alive = !_oxygen.Dead;
+            float noise = 0f;
+            if (alive && !_diver.Surfaced)
+            {
+                bool moving = _input.Move.LengthSquared() > 0.01f;
+                noise = 0.08f + (_diver.ScooterThrust ? 1f : _diver.Sprinting ? 0.8f : moving ? 0.3f : 0f) + _diver.CarriedKg / 100f;
+            }
+            _prey.Sync(_time, alive, noise, _torch.Power, _camera.Position, _torchDir);
+
+            // Held by a strangler: interact is for struggling now.
+            KelpStrangler holder = _creatures.HolderOf(_prey.Prey);
+            _salvage.InteractBlocked = holder != null;
+            if (holder != null && gameplay && _input.InteractPressed)
+            {
+                holder.Struggle();
+                _oxygen.Scare(0.02f);
+                if (_prey.Prey.GrabbedBy == null) _state.ShowToast(Memos.BrokeFree);
+            }
+
+            _creatures.Update(dt, _time);
+
+            // The Leviathan: the camera shakes and the pulse climbs as it passes.
+            Leviathan levi = _creatures.Leviathan;
+            float dist = levi != null && alive && !_diver.Surfaced ? levi.DistanceTo(_diver.Position) : 999f;
+            float near = 1f - MathHelper.Clamp((dist - 8f) / 45f, 0f, 1f);
+            _diver.Shake = MathHelper.Lerp(_diver.Shake, near, 1f - MathF.Exp(-2f * dt));
+            if (near > 0f) _oxygen.Scare(near * 0.25f * dt);
+            if (dist < 50f && !_warnedLeviathan) { _warnedLeviathan = true; _state.ShowToast(Memos.LeviathanNear, urgent: true); }
+            if (dist > 80f) _warnedLeviathan = false;
+            bool hunted = levi != null && levi.State == CreatureState.Chase && levi.Target == _prey.Prey;
+            if (hunted && !_warnedHunted) { _warnedHunted = true; _state.ShowToast(Memos.LeviathanHunting, urgent: true); }
+            if (!hunted) _warnedHunted = false;
+            _state.LeviathanNear = near;
+            _state.Hunted = hunted;
+        }
+
         protected override void Draw(GameTime gameTime)
         {
             _camera.Update(GraphicsDevice.Viewport.AspectRatio);
             _atmosphere.Compute(_env, _camera, _time, _torch.Power, _torchDir);
+            int flare = _creatures.Distractions.BrightestFor(_camera.Position);
+            _env.FlarePos = flare < 0 ? Vector4.Zero
+                : new Vector4(_creatures.Distractions.Flares[flare].Position, _creatures.Distractions.Flares[flare].Intensity);
             var quality = QualityProfile.For(_state.Settings.Quality);
             _renderer.Draw(_world, _env, _camera, quality, _atmosphere.Visibility);
 
@@ -231,11 +304,15 @@ namespace DeepContract.Game
             _wasSurfaced = true;
             _lastVent = null;
             _deadFor = 0f;
+            _deathHandled = false;
             _diveSeconds = 0f;
             _maxDepth = 0f;
             _state.Dead = false;
             _state.DeathCause = DeathCause.None;
             _state.SalvageLost = 0;
+            if (_prey?.Prey.GrabbedBy is KelpStrangler holder) holder.Retract(12f);
+            _diver.GrabAnchor = null;
+            _warnedLeviathan = _warnedHunted = false;
         }
 
         /// <summary>The boat terminal is open: menu navigation and purchases.</summary>
@@ -271,6 +348,18 @@ namespace DeepContract.Game
                 _salvage.Run.Credits += _pendingCredits.Value;
                 _pendingCredits = null;
             }
+            if (_pendingTool != null)
+            {
+                try
+                {
+                    WorldItem tool = _salvage.Items.CreateTool(ItemCatalog.Get(_pendingTool));
+                    if (!_salvage.Inventory.TryAdd(tool)) tool.State = ItemState.Deposited;
+                }
+                catch (ArgumentException) { }
+                _pendingTool = null;
+            }
+            if (_pendingUse) { _input.UsePressed = true; _pendingUse = false; }
+            if (_pendingInteract) { _input.InteractPressed = true; _pendingInteract = false; }
             if (_pendingOxygen.HasValue)
             {
                 _oxygen.Oxygen = Math.Clamp(_pendingOxygen.Value, 0f, _oxygen.Capacity);
@@ -334,15 +423,29 @@ namespace DeepContract.Game
             if (surfaced && _surfacedAtFraction < 0.6f && f >= 0.999f) { _surfacedAtFraction = 1f; _state.ShowToast(Memos.Refilled); }
             _wasSurfaced = surfaced;
 
-            if (_oxygen.Dead && !wasDead)
+        }
+
+        /// <summary>
+        /// Runs once when the diver dies, whatever killed them (air, pressure or a
+        /// creature): drops what they carried and picks the Company's memo.
+        /// </summary>
+        private void HandleDeath()
+        {
+            if (!_oxygen.Dead || _deathHandled) return;
+            _deathHandled = true;
+            _deadFor = 0f;
+            _torch.SetOn(false);
+            _state.SalvageLost = _salvage.DropAll(_diver.Position);
+            _state.TerminalOpen = false;
+            string[] memos = _oxygen.Death switch
             {
-                _deadFor = 0f;
-                _torch.SetOn(false);
-                _state.SalvageLost = _salvage.DropAll(_diver.Position);
-                _state.TerminalOpen = false;
-                _state.DeathMemo = Memos.Pick(_oxygen.Death == DeathCause.Crushed ? Memos.Crushed : Memos.Drowned, _memoCounter++);
-                _state.Toast = "";
-            }
+                DeathCause.Crushed => Memos.Crushed,
+                DeathCause.Eaten => Memos.Eaten,
+                _ => _prey.RecentlyAttacked(25f) ? Memos.DrownedAfterAttack : Memos.Drowned,
+            };
+            _state.DeathMemo = Memos.Pick(memos, _memoCounter++);
+            _diver.GrabAnchor = null;
+            _state.Toast = "";
         }
 
         private void ApplyRenderScale(float scale)
@@ -402,6 +505,40 @@ namespace DeepContract.Game
             _state.ActiveDevice = _input.ActiveDevice;
             _state.PointerLocked = _input.PointerLocked;
             _state.ChunksDrawn = _renderer.ChunksDrawn;
+            _state.CreaturesDrawn = _renderer.CreaturesDrawn;
+            PublishCreatures();
+        }
+
+        private void PublishCreatures()
+        {
+            KelpStrangler holder = _creatures.HolderOf(_prey.Prey);
+            _state.Grabbed = holder != null;
+            _state.Grip = holder?.Grip ?? 0f;
+            _state.HurtAt = _prey.LastHurtAt;
+            _state.Swarmed = _time - _prey.LastDrainAt < 0.3f;
+
+            // Sonar contacts, projected onto the screen while the ping lasts.
+            float age = _time - _creatures.PingTime;
+            int n = 0;
+            if (age < CreatureDirector.SonarShowSeconds && !_oxygen.Dead)
+            {
+                Matrix viewProj = _camera.View * _camera.Projection;
+                for (int i = 0; i < _creatures.ContactCount && n < GameStateService.MaxSonar; i++)
+                {
+                    SonarContact c = _creatures.Contacts[i];
+                    Vector4 clip = Vector4.Transform(new Vector4(c.Position, 1f), viewProj);
+                    if (clip.W < 0.1f) continue;
+                    float x = clip.X / clip.W, y = clip.Y / clip.W;
+                    if (x < -1.05f || x > 1.05f || y < -1.05f || y > 1.05f) continue;
+                    _state.SonarX[n] = (x * 0.5f + 0.5f) * 100f;
+                    _state.SonarY[n] = (0.5f - y * 0.5f) * 100f;
+                    _state.SonarKind[n] = (int)c.Kind;
+                    _state.SonarDist[n] = (int)Vector3.Distance(c.Position, _diver.Position);
+                    n++;
+                }
+            }
+            _state.SonarCount = n;
+            _state.SonarFade = age < CreatureDirector.SonarShowSeconds ? 1f - age / CreatureDirector.SonarShowSeconds : 0f;
         }
 
         private void PublishSalvage()
@@ -422,11 +559,16 @@ namespace DeepContract.Game
             for (int i = 0; i < Inventory.SlotCount; i++)
             {
                 WorldItem it = inv[i];
-                _state.SlotName[i] = it?.Def.Name;
+                _state.SlotName[i] = it == null ? null : it.Def.NameWithCount((int)(it.Charge + 0.001f));
                 _state.SlotValue[i] = it?.Value ?? 0;
                 _state.SlotKg[i] = it?.Def.WeightKg ?? 0f;
                 _state.SlotIsTool[i] = it != null && !it.Def.IsSalvage;
-                _state.SlotCharge[i] = it != null && it.Def.Tool == ToolKind.Scooter ? it.Charge : -1f;
+                _state.SlotCharge[i] = it == null ? -1f : it.Def.Tool switch
+                {
+                    ToolKind.Scooter or ToolKind.Sonar => it.Charge,
+                    ToolKind.Harpoon => it.Charge / it.Def.MaxCharge,
+                    _ => -1f,
+                };
                 _state.SlotIsTarget[i] = it != null && it.Def == c.Target;
             }
             _state.ActiveSlot = inv.Active;
@@ -439,6 +581,10 @@ namespace DeepContract.Game
                 ToolKind.Canister => "+45 s air",
                 ToolKind.Scooter => "hold to ride",
                 ToolKind.Basket => "set it down here",
+                ToolKind.Flare => "throw a flare",
+                ToolKind.NoiseMaker => "throw it (far away)",
+                ToolKind.Harpoon => "fire",
+                ToolKind.Sonar => "ping",
                 _ => "",
             };
 

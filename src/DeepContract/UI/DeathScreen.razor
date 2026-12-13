@@ -31,7 +31,12 @@
 @code {
     private System.Threading.Timer _timer;
 
-    private string Title => GameState.DeathCause == DeepContract.Game.Oxygen.DeathCause.Crushed ? "CRUSHED" : "DROWNED";
+    private string Title => GameState.DeathCause switch
+    {
+        DeepContract.Game.Oxygen.DeathCause.Crushed => "CRUSHED",
+        DeepContract.Game.Oxygen.DeathCause.Eaten => "EATEN",
+        _ => "DROWNED",
+    };
 
     private static string FormatTime(float s) => $"{(int)s / 60}:{(int)s % 60:00}";
 

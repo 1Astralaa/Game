@@ -1,0 +1,234 @@
+using System;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using DeepContract.Game.Rendering;
+using DeepContract.Game.World;
+
+namespace DeepContract.Game.Creatures
+{
+    /// <summary>
+    /// Low-poly meshes for every creature part, in part space: +X forward, +Y up, +Z to
+    /// the side (see <see cref="Creature.Basis"/>). Also the flare and noise-maker.
+    /// </summary>
+    public static class CreatureMeshes
+    {
+        private static readonly Color JawSkin = new Color(70, 64, 52);
+        private static readonly Color JawBelly = new Color(110, 96, 74);
+        private static readonly Color Tooth = new Color(226, 220, 196);
+        private static readonly Color Gum = new Color(120, 30, 34);
+        private static readonly Color Silver = new Color(170, 186, 196);
+        private static readonly Color StranglerSkin = new Color(74, 40, 34);
+        private static readonly Color StranglerLeaf = new Color(92, 70, 34);
+        private static readonly Color CrawlerShell = new Color(150, 140, 150);
+        private static readonly Color CrawlerDark = new Color(96, 88, 98);
+        private static readonly Color LeviSkin = new Color(44, 52, 62);
+        private static readonly Color LeviBelly = new Color(86, 92, 96);
+        private static readonly Color EyeWhite = new Color(255, 255, 255);
+
+        public static Mesh[] BuildAll(GraphicsDevice device)
+        {
+            var parts = (CreaturePart[])Enum.GetValues(typeof(CreaturePart));
+            var meshes = new Mesh[parts.Length];
+            var b = new MeshBuilder();
+            foreach (var part in parts)
+            {
+                b.Clear();
+                b.Transform = Matrix.Identity;
+                var rng = new SeededRandom(7000 + (int)part);
+                Build(b, part, ref rng);
+                b.Transform = Matrix.Identity;
+                meshes[(int)part] = b.Build(device);
+            }
+            return meshes;
+        }
+
+        private static void Build(MeshBuilder b, CreaturePart part, ref SeededRandom rng)
+        {
+            switch (part)
+            {
+                case CreaturePart.JawBody:
+                    Shapes.Prism(b, new Vector3(-0.95f, 0f, 0f), new Vector3(0.1f, 0.05f, 0f), 0.32f, 0.62f, 6, JawSkin);
+                    Shapes.Prism(b, new Vector3(0.1f, 0.05f, 0f), new Vector3(0.5f, 0.05f, 0f), 0.62f, 0.6f, 6, JawSkin);
+                    // Ragged dorsal spines.
+                    for (int i = 0; i < 4; i++)
+                    {
+                        float x = -0.6f + i * 0.28f;
+                        Shapes.Blade(b, new Vector3(x, 0.45f, 0f), Vector3.Normalize(new Vector3(-0.4f, 1f, 0f)), Vector3.UnitX, 0.4f, 0.16f, JawBelly, 0f, 0f);
+                    }
+                    break;
+
+                case CreaturePart.JawTail:
+                    Shapes.Prism(b, Vector3.Zero, new Vector3(-0.9f, 0f, 0f), 0.34f, 0.08f, 5, JawSkin);
+                    Shapes.Blade(b, new Vector3(-0.8f, 0f, 0f), Vector3.Normalize(new Vector3(-0.6f, 1f, 0f)), Vector3.UnitX, 0.5f, 0.35f, JawBelly, 0f, 0f);
+                    Shapes.Blade(b, new Vector3(-0.8f, 0f, 0f), Vector3.Normalize(new Vector3(-0.6f, -1f, 0f)), Vector3.UnitX, 0.45f, 0.3f, JawBelly, 0f, 0f);
+                    break;
+
+                case CreaturePart.JawHead:
+                    // Upper jaw: a broad, flat wedge with a row of needle teeth.
+                    b.Transform = Matrix.CreateScale(1f, 0.75f, 1.1f);
+                    Shapes.Prism(b, new Vector3(-0.15f, 0.1f, 0f), new Vector3(1.0f, 0.05f, 0f), 0.62f, 0.3f, 6, JawSkin, capTop: true);
+                    b.Transform = Matrix.Identity;
+                    Teeth(b, 0.05f, 0.95f, -0.32f, -1f, 7, 0.42f, 0.2f);
+                    break;
+
+                case CreaturePart.JawLower:
+                    b.AddBoxFromTo(new Vector3(0f, -0.5f, -0.45f), new Vector3(1.05f, -0.3f, 0.45f), JawBelly);
+                    b.AddBoxFromTo(new Vector3(0.05f, -0.32f, -0.38f), new Vector3(0.95f, -0.28f, 0.38f), Gum);
+                    Teeth(b, 0.1f, 0.95f, -0.3f, 1f, 6, 0.38f, 0.18f);
+                    break;
+
+                case CreaturePart.LureBulb:
+                {
+                    Color stalk = new Color(20, 20, 18);
+                    Shapes.Prism(b, Vector3.Zero, new Vector3(0.25f, 0.6f, 0f), 0.04f, 0.03f, 4, stalk);
+                    Shapes.Prism(b, new Vector3(0.25f, 0.6f, 0f), new Vector3(0.7f, 0.75f, 0f), 0.03f, 0.02f, 4, stalk);
+                    b.Transform = Matrix.CreateScale(0.14f) * Matrix.CreateTranslation(0.76f, 0.7f, 0f);
+                    Shapes.Blob(b, ref rng, new Color(200, 255, 245), 0.08f, 0.04f);
+                    break;
+                }
+
+                case CreaturePart.ShiverFish:
+                {
+                    // A tiny silver diamond with a forked tail, visible from both sides.
+                    Vector3 nose = new Vector3(0.14f, 0f, 0f), top = new Vector3(0f, 0.05f, 0f), bot = new Vector3(0f, -0.045f, 0f), tail = new Vector3(-0.1f, 0f, 0f);
+                    Vector3 l = new Vector3(0f, 0f, 0.025f), r = new Vector3(0f, 0f, -0.025f);
+                    b.AddTriangle(nose, top, l, Silver); b.AddTriangle(nose, l, bot, Silver);
+                    b.AddTriangle(nose, r, top, Silver); b.AddTriangle(nose, bot, r, Silver);
+                    b.AddTriangle(tail, l, top, Silver); b.AddTriangle(tail, bot, l, Silver);
+                    b.AddTriangle(tail, top, r, Silver); b.AddTriangle(tail, r, bot, Silver);
+                    Color fin = MeshBuilder.Shade(Silver, 0.7f);
+                    b.AddDoubleQuad(tail, new Vector3(-0.19f, 0.06f, 0f), new Vector3(-0.16f, 0f, 0f), new Vector3(-0.19f, -0.06f, 0f), fin);
+                    break;
+                }
+
+                case CreaturePart.StranglerBulb:
+                    b.Transform = Matrix.CreateScale(0.55f, 0.7f, 0.55f);
+                    Shapes.Blob(b, ref rng, StranglerSkin, 0.25f);
+                    b.Transform = Matrix.Identity;
+                    Shapes.Prism(b, new Vector3(0f, -1.8f, 0f), new Vector3(0f, -0.3f, 0f), 0.14f, 0.22f, 5, StranglerSkin);
+                    for (int i = 0; i < 7; i++)
+                    {
+                        float a = i * 0.9f;
+                        Vector3 dir = Vector3.Normalize(new Vector3(MathF.Cos(a) * 0.5f, 1f, MathF.Sin(a) * 0.5f));
+                        Shapes.Blade(b, new Vector3(MathF.Cos(a) * 0.25f, 0.2f, MathF.Sin(a) * 0.25f), dir,
+                            new Vector3(-MathF.Sin(a), 0f, MathF.Cos(a)), rng.Range(1.6f, 2.6f), 0.35f, StranglerLeaf, 0f, 0.6f);
+                    }
+                    break;
+
+                case CreaturePart.StranglerTendril:
+                    Shapes.Prism(b, Vector3.Zero, new Vector3(1f, 0f, 0f), 0.09f, 0.08f, 4, StranglerSkin);
+                    Shapes.Blade(b, new Vector3(0.4f, 0f, 0f), Vector3.Normalize(new Vector3(0.5f, 1f, 0f)), Vector3.UnitZ, 0.35f, 0.14f, StranglerLeaf, 0f, 0f);
+                    break;
+
+                case CreaturePart.CrawlerBody:
+                    b.Transform = Matrix.CreateScale(1f, 0.55f, 1f);
+                    for (int i = 0; i < 6; i++)
+                    {
+                        float x0 = -0.6f + i * 0.19f;
+                        float r = 0.3f + 0.08f * MathF.Sin(i / 5f * MathF.PI);
+                        Shapes.Prism(b, new Vector3(x0, 0f, 0f), new Vector3(x0 + 0.21f, 0f, 0f), r * 0.92f, r, 7, i % 2 == 0 ? CrawlerShell : MeshBuilder.Shade(CrawlerShell, 0.85f));
+                    }
+                    b.Transform = Matrix.Identity;
+                    Shapes.Prism(b, new Vector3(-0.6f, 0f, 0f), new Vector3(-0.85f, 0f, 0.12f), 0.05f, 0.01f, 3, CrawlerDark);
+                    Shapes.Prism(b, new Vector3(-0.6f, 0f, 0f), new Vector3(-0.85f, 0f, -0.12f), 0.05f, 0.01f, 3, CrawlerDark);
+                    break;
+
+                case CreaturePart.CrawlerHead:
+                    b.Transform = Matrix.CreateScale(1f, 0.6f, 1f);
+                    Shapes.Prism(b, new Vector3(-0.08f, 0f, 0f), new Vector3(0.22f, -0.02f, 0f), 0.26f, 0.15f, 6, CrawlerShell, capTop: true);
+                    b.Transform = Matrix.Identity;
+                    Shapes.Prism(b, new Vector3(0.18f, 0.03f, 0.08f), new Vector3(0.65f, 0.2f, 0.35f), 0.02f, 0.008f, 3, CrawlerDark);
+                    Shapes.Prism(b, new Vector3(0.18f, 0.03f, -0.08f), new Vector3(0.65f, 0.2f, -0.35f), 0.02f, 0.008f, 3, CrawlerDark);
+                    // Mouthparts.
+                    Shapes.Prism(b, new Vector3(0.2f, -0.07f, 0.05f), new Vector3(0.3f, -0.12f, 0.01f), 0.025f, 0.01f, 3, Gum);
+                    Shapes.Prism(b, new Vector3(0.2f, -0.07f, -0.05f), new Vector3(0.3f, -0.12f, -0.01f), 0.025f, 0.01f, 3, Gum);
+                    break;
+
+                case CreaturePart.CrawlerLeg:
+                    Shapes.Prism(b, Vector3.Zero, new Vector3(0f, 0.08f, 0.22f), 0.03f, 0.025f, 3, CrawlerDark);
+                    Shapes.Prism(b, new Vector3(0f, 0.08f, 0.22f), new Vector3(0.03f, -0.32f, 0.38f), 0.025f, 0.01f, 3, CrawlerDark);
+                    break;
+
+                case CreaturePart.Eye:
+                    b.Transform = Matrix.CreateScale(0.08f);
+                    Shapes.Blob(b, ref rng, EyeWhite, 0.05f, 0.02f);
+                    break;
+
+                case CreaturePart.LeviHead:
+                    b.Transform = Matrix.CreateScale(1f, 0.8f, 1f);
+                    Shapes.Prism(b, new Vector3(-1.3f, 0f, 0f), new Vector3(0.6f, 0.1f, 0f), 1.35f, 1.15f, 7, LeviSkin);
+                    Shapes.Prism(b, new Vector3(0.6f, 0.1f, 0f), new Vector3(2.4f, 0.0f, 0f), 1.15f, 0.45f, 7, LeviSkin, capTop: true);
+                    b.Transform = Matrix.Identity;
+                    Teeth(b, 0.2f, 2.2f, -0.55f, -1f, 9, 0.85f, 0.45f);
+                    // Bony brow ridges over the tiny eyes.
+                    Shapes.Prism(b, new Vector3(0.3f, 0.8f, 0.85f), new Vector3(1.5f, 0.6f, 0.7f), 0.18f, 0.08f, 4, LeviBelly);
+                    Shapes.Prism(b, new Vector3(0.3f, 0.8f, -0.85f), new Vector3(1.5f, 0.6f, -0.7f), 0.18f, 0.08f, 4, LeviBelly);
+                    break;
+
+                case CreaturePart.LeviJaw:
+                    b.Transform = Matrix.CreateScale(1f, 0.5f, 1f);
+                    Shapes.Prism(b, new Vector3(-0.4f, -0.3f, 0f), new Vector3(2.9f, -0.2f, 0f), 1.0f, 0.4f, 6, LeviBelly, capTop: true);
+                    b.Transform = Matrix.Identity;
+                    Teeth(b, 0.4f, 2.6f, 0.05f, 1f, 8, 0.75f, 0.4f);
+                    break;
+
+                case CreaturePart.LeviSegment:
+                    Shapes.Prism(b, new Vector3(-0.3f, 0f, 0f), new Vector3(1.0f, 0f, 0f), 1.15f, 1.3f, 7, LeviSkin);
+                    Shapes.Prism(b, new Vector3(1.0f, 0f, 0f), new Vector3(2.0f, 0f, 0f), 1.3f, 1.2f, 7, MeshBuilder.Shade(LeviSkin, 0.85f));
+                    // Pale belly plates.
+                    b.AddBoxFromTo(new Vector3(-0.1f, -1.25f, -0.55f), new Vector3(1.7f, -1.0f, 0.55f), LeviBelly);
+                    break;
+
+                case CreaturePart.LeviFin:
+                    Shapes.Blade(b, new Vector3(0.8f, 1.1f, 0f), Vector3.Normalize(new Vector3(-0.7f, 1f, 0f)), Vector3.UnitX, 1.6f, 1.3f, LeviBelly, 0f, 0f);
+                    Shapes.Blade(b, new Vector3(0.8f, -0.4f, 1.1f), Vector3.Normalize(new Vector3(-0.8f, -0.2f, 1f)), Vector3.UnitX, 1.8f, 0.9f, LeviSkin, 0f, 0f);
+                    Shapes.Blade(b, new Vector3(0.8f, -0.4f, -1.1f), Vector3.Normalize(new Vector3(-0.8f, -0.2f, -1f)), Vector3.UnitX, 1.8f, 0.9f, LeviSkin, 0f, 0f);
+                    break;
+
+                case CreaturePart.LeviTail:
+                    Shapes.Prism(b, Vector3.Zero, new Vector3(-2.2f, 0f, 0f), 0.6f, 0.15f, 6, LeviSkin);
+                    Shapes.Blade(b, new Vector3(-2f, 0f, 0f), Vector3.Normalize(new Vector3(-0.6f, 1f, 0f)), Vector3.UnitX, 3f, 1.6f, LeviBelly, 0f, 0f);
+                    Shapes.Blade(b, new Vector3(-2f, 0f, 0f), Vector3.Normalize(new Vector3(-0.6f, -1f, 0f)), Vector3.UnitX, 3f, 1.6f, LeviBelly, 0f, 0f);
+                    break;
+            }
+        }
+
+        /// <summary>Two rows of teeth along x pointing up (dir 1) or down (dir -1).</summary>
+        private static void Teeth(MeshBuilder b, float x0, float x1, float y, float dir, int count, float halfWidth, float length)
+        {
+            for (int side = -1; side <= 1; side += 2)
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    float t = count == 1 ? 0f : i / (float)(count - 1);
+                    float x = MathHelper.Lerp(x0, x1, t);
+                    float z = side * halfWidth * (1f - t * 0.55f);
+                    float len = length * (0.6f + 0.4f * MathF.Sin(i * 2.3f) * MathF.Sin(i * 2.3f));
+                    Vector3 basePos = new Vector3(x, y, z);
+                    Shapes.Blade(b, basePos, new Vector3(0f, dir, 0f), Vector3.UnitX, len, len * 0.45f, Tooth, 0f, 0f);
+                }
+            }
+        }
+
+        /// <summary>A hand flare: a red stick with a white-hot tip (drawn emissive).</summary>
+        public static Mesh BuildFlare(GraphicsDevice device)
+        {
+            var b = new MeshBuilder();
+            Shapes.Prism(b, new Vector3(0f, -0.12f, 0f), new Vector3(0f, 0.1f, 0f), 0.025f, 0.025f, 5, new Color(200, 40, 30), capTop: true);
+            b.Transform = Matrix.CreateScale(0.045f) * Matrix.CreateTranslation(0f, 0.13f, 0f);
+            var rng = new SeededRandom(91);
+            Shapes.Blob(b, ref rng, new Color(255, 230, 220), 0.1f, 0.02f);
+            return b.Build(device);
+        }
+
+        /// <summary>A noise-maker: a yellow Company canister with a clapper.</summary>
+        public static Mesh BuildNoiseMaker(GraphicsDevice device)
+        {
+            var b = new MeshBuilder();
+            Shapes.Prism(b, Vector3.Zero, new Vector3(0f, 0.22f, 0f), 0.07f, 0.07f, 6, Palette.CompanyYellow, capTop: true);
+            b.AddBoxFromTo(new Vector3(-0.02f, 0.22f, -0.02f), new Vector3(0.02f, 0.3f, 0.02f), Palette.DarkMetal);
+            b.AddBoxFromTo(new Vector3(-0.075f, 0.08f, -0.075f), new Vector3(0.075f, 0.1f, 0.075f), Palette.DarkMetal);
+            return b.Build(device);
+        }
+    }
+}

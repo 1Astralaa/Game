@@ -7,10 +7,10 @@ namespace DeepContract.Game.Loot
     public enum ItemCategory { Salvage, Tool }
 
     /// <summary>What a tool does when you use it.</summary>
-    public enum ToolKind { None, Canister, Scooter, Basket }
+    public enum ToolKind { None, Canister, Scooter, Basket, Flare, NoiseMaker, Harpoon, Sonar }
 
     /// <summary>How an item's mesh is built (see <see cref="ItemMeshes"/>).</summary>
-    public enum ItemShape { Box, Barrel, Bell, Porthole, Bar, Amphora, Flat, Blob, Idol, Bottle, Propeller, Cage, Scooter, Canister, Sextant, Recorder }
+    public enum ItemShape { Box, Barrel, Bell, Porthole, Bar, Amphora, Flat, Blob, Idol, Bottle, Propeller, Cage, Scooter, Canister, Sextant, Recorder, FlarePack, Harpoon, Sonar }
 
     [Flags]
     public enum ZoneMask
@@ -47,6 +47,20 @@ namespace DeepContract.Game.Loot
         /// <summary>Where it turns up, and how often relative to others there.</summary>
         public ZoneMask Zones;
         public float Rarity = 1f;
+        /// <summary>Uses (flares, harpoon shots) a tool holds when full; 1 for everything else.</summary>
+        public int MaxCharge = 1;
+        /// <summary>Tools that count uses rather than a battery show a number instead of a bar.</summary>
+        public bool CountsUses;
+        private string[] _countNames;
+
+        /// <summary>"Flares ×2" etc., cached so the HUD never allocates.</summary>
+        public string NameWithCount(int n)
+        {
+            if (!CountsUses) return Name;
+            _countNames ??= new string[MaxCharge + 1];
+            n = Math.Clamp(n, 0, MaxCharge);
+            return _countNames[n] ??= $"{Name} ×{n}";
+        }
 
         public bool IsSalvage => Category == ItemCategory.Salvage;
         public float HalfHeight => Size.Y * 0.5f;
@@ -91,6 +105,10 @@ namespace DeepContract.Game.Loot
             T("canister", "Spare O2 Canister", ToolKind.Canister, ItemShape.Canister, 2f, new Vector3(0.14f, 0.45f, 0.14f), new Color(244, 196, 48), new Color(40, 40, 40)),
             T("scooter", "DPV Scooter", ToolKind.Scooter, ItemShape.Scooter, 9f, new Vector3(0.9f, 0.3f, 0.3f), new Color(244, 196, 48), new Color(40, 40, 44)),
             T("basket", "Winch Basket", ToolKind.Basket, ItemShape.Cage, 4f, new Vector3(1.1f, 0.7f, 0.8f), new Color(244, 196, 48), new Color(60, 60, 60)),
+            T("flares", "Flares", ToolKind.Flare, ItemShape.FlarePack, 1f, new Vector3(0.3f, 0.12f, 0.16f), new Color(200, 44, 34), new Color(244, 196, 48), 3, true),
+            T("noise_maker", "Noise-maker", ToolKind.NoiseMaker, ItemShape.Canister, 1.5f, new Vector3(0.14f, 0.3f, 0.14f), new Color(60, 62, 70), new Color(244, 196, 48)),
+            T("harpoon", "Stun Harpoon", ToolKind.Harpoon, ItemShape.Harpoon, 5f, new Vector3(1.2f, 0.18f, 0.14f), new Color(244, 196, 48), new Color(58, 62, 68), 3, true),
+            T("sonar", "Sonar Pinger", ToolKind.Sonar, ItemShape.Sonar, 2.5f, new Vector3(0.3f, 0.22f, 0.22f), new Color(244, 196, 48), new Color(40, 140, 120)),
         };
 
         static ItemCatalog()
@@ -108,7 +126,7 @@ namespace DeepContract.Game.Loot
         private static ItemDef S(string id, string name, ItemShape shape, int min, int max, float kg, Vector3 size, Color c, Color accent, ZoneMask zones, float rarity) =>
             new ItemDef { Id = id, Name = name, Category = ItemCategory.Salvage, Shape = shape, MinValue = min, MaxValue = max, WeightKg = kg, Size = size, Color = c, Accent = accent, Zones = zones, Rarity = rarity };
 
-        private static ItemDef T(string id, string name, ToolKind tool, ItemShape shape, float kg, Vector3 size, Color c, Color accent) =>
-            new ItemDef { Id = id, Name = name, Category = ItemCategory.Tool, Tool = tool, Shape = shape, WeightKg = kg, Size = size, Color = c, Accent = accent };
+        private static ItemDef T(string id, string name, ToolKind tool, ItemShape shape, float kg, Vector3 size, Color c, Color accent, int maxCharge = 1, bool countsUses = false) =>
+            new ItemDef { Id = id, Name = name, Category = ItemCategory.Tool, Tool = tool, Shape = shape, WeightKg = kg, Size = size, Color = c, Accent = accent, MaxCharge = maxCharge, CountsUses = countsUses };
     }
 }

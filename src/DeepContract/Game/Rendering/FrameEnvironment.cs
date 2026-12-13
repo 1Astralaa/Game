@@ -40,6 +40,10 @@ namespace DeepContract.Game.Rendering
         /// <summary>x: cos(outer angle), y: cos(inner angle), z: range (m), w: intensity (0 = off).</summary>
         public Vector4 TorchCone;
 
+        /// <summary>The brightest burning flare: xyz position, w intensity (0 = none).</summary>
+        public Vector4 FlarePos;
+        public Vector3 FlareColor = new Vector3(1.5f, 0.22f, 0.12f);
+
         // Above-water colours.
         public Vector3 SkyZenith;
         public Vector3 SkyHorizon;

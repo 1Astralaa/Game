@@ -2,6 +2,7 @@ using System;
 using Microsoft.Xna.Framework;
 using DeepContract.Game.Company;
 using DeepContract.Game.Core;
+using DeepContract.Game.Creatures;
 using DeepContract.Game.Input;
 using DeepContract.Game.Oxygen;
 using DeepContract.Game.Player;
@@ -38,6 +39,13 @@ namespace DeepContract.Game.Loot
         public string Prompt { get; private set; } = "";
         private long _promptKey = -1;
 
+        /// <summary>Creatures and distractions the tools act on.</summary>
+        public CreatureDirector Creatures;
+        /// <summary>Set while interact is being used for something else (struggling free).</summary>
+        public bool InteractBlocked;
+        private const float SonarRechargePerSecond = 1f / 8f;
+        private const float HarpoonReloadPerSecond = 0.5f;
+
         private GameStateService _state;
         private OxygenSystem _oxygen;
         private Torch _torch;
@@ -69,7 +77,7 @@ namespace DeepContract.Game.Loot
                 if (input.SlotCycle != 0) Inventory.Select(Inventory.Active + input.SlotCycle);
 
                 FindTarget(camera, world, diver);
-                if (input.InteractPressed) Interact(diver);
+                if (input.InteractPressed && !InteractBlocked) Interact(diver);
                 if (input.DropPressed) DropActive(camera, diver);
                 UseActive(dt, input, camera, diver);
             }
@@ -312,6 +320,50 @@ namespace DeepContract.Game.Loot
                     _state.ShowToast(Memos.BasketPlaced);
                     break;
 
+                case ToolKind.Flare:
+                {
+                    if (!input.UsePressed || Creatures == null) return;
+                    Vector3 fwd = camera.Forward;
+                    Creatures.Distractions.ThrowFlare(camera.Position + fwd * 0.6f, fwd * 6f + diver.Velocity + Vector3.Up * 0.5f);
+                    Creatures.Noise.Emit(diver.Position, 0.2f);
+                    it.Charge -= 1f;
+                    if (it.Charge < 0.5f) { UseUp(it); _state.ShowToast(Memos.FlaresGone); }
+                    else _state.ShowToast(Memos.FlareThrown);
+                    break;
+                }
+
+                case ToolKind.NoiseMaker:
+                {
+                    if (!input.UsePressed || Creatures == null) return;
+                    Vector3 fwd = camera.Forward;
+                    // Lobbed a few metres ahead (stopping short of the seabed).
+                    Vector3 at = camera.Position + fwd * 5f;
+                    Creatures.Distractions.DropNoiseMaker(at);
+                    UseUp(it);
+                    _state.ShowToast(Memos.NoiseMakerDropped);
+                    break;
+                }
+
+                case ToolKind.Harpoon:
+                {
+                    if (!input.UsePressed || Creatures == null) return;
+                    if (it.Charge < 1f) { _state.ShowToast(Memos.HarpoonEmpty); return; }
+                    it.Charge -= 1f;
+                    Creature hit = Creatures.FireHarpoon(camera.Position + camera.Forward * 0.4f, camera.Forward, _state.GameTime, out bool stunned);
+                    _state.ShowToast(hit == null ? Memos.HarpoonMiss : stunned ? Memos.HarpoonHit : Memos.HarpoonShrug);
+                    break;
+                }
+
+                case ToolKind.Sonar:
+                {
+                    if (!input.UsePressed || Creatures == null) return;
+                    if (it.Charge < 1f) { _state.ShowToast(Memos.SonarCharging); return; }
+                    it.Charge = 0f;
+                    Creatures.Ping(diver.Position, _state.GameTime, Items, Run.Contract.Target);
+                    _state.ShowToast(Memos.SonarPing);
+                    break;
+                }
+
                 default:
                     if (input.UsePressed && it.Def.IsSalvage) _state.ShowToast(Memos.SalvageNotUsable);
                     break;
@@ -320,13 +372,29 @@ namespace DeepContract.Game.Loot
 
         private void ChargeTools(float dt, bool atBoat)
         {
-            if (!atBoat) return;
             for (int i = 0; i < Inventory.SlotCount; i++)
             {
                 WorldItem it = Inventory[i];
-                if (it != null && it.Def.Tool == ToolKind.Scooter)
-                    it.Charge = MathF.Min(1f, it.Charge + ToolChargePerSecond * dt);
+                if (it == null) continue;
+                switch (it.Def.Tool)
+                {
+                    case ToolKind.Scooter:
+                        if (atBoat) it.Charge = MathF.Min(1f, it.Charge + ToolChargePerSecond * dt);
+                        break;
+                    case ToolKind.Harpoon:
+                        if (atBoat) it.Charge = MathF.Min(it.Def.MaxCharge, it.Charge + HarpoonReloadPerSecond * dt);
+                        break;
+                    case ToolKind.Sonar:
+                        it.Charge = MathF.Min(1f, it.Charge + SonarRechargePerSecond * dt);
+                        break;
+                }
             }
+        }
+
+        private void UseUp(WorldItem it)
+        {
+            Inventory.Take(Inventory.Active);
+            it.State = ItemState.Deposited;
         }
 
         /// <summary>On death: everything in your hands sinks where you died. Returns the salvage value lost.</summary>

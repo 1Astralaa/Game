@@ -2,7 +2,7 @@ using System;
 
 namespace DeepContract.Game.Oxygen
 {
-    public enum DeathCause { None, Drowned, Crushed }
+    public enum DeathCause { None, Drowned, Crushed, Eaten }
 
     /// <summary>What's happening to the diver this frame, as far as their lungs care.</summary>
     public struct BreathingContext
@@ -68,6 +68,20 @@ namespace DeepContract.Game.Oxygen
         }
 
         /// <summary>Cracks a spare canister into the tank.</summary>
+        /// <summary>Air knocked or squeezed out of the tank (a creature attack). Can empty it.</summary>
+        public void Damage(float seconds)
+        {
+            if (Dead || seconds <= 0f) return;
+            Oxygen = MathF.Max(0f, Oxygen - seconds);
+        }
+
+        /// <summary>Something ended the dive outright.</summary>
+        public void Kill(DeathCause cause)
+        {
+            if (Dead) return;
+            Death = cause;
+        }
+
         public void AddAir(float seconds)
         {
             if (Dead) return;
