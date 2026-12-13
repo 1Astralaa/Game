@@ -4,6 +4,7 @@ using Microsoft.Xna.Platform;
 using Microsoft.Xna.Platform.Graphics;
 using Microsoft.Xna.Platform.Input;
 using DeepContract.Game;
+using DeepContract.Game.Core;
 
 namespace DeepContract.Pages
 {
@@ -15,6 +16,14 @@ namespace DeepContract.Pages
     {
         private DeepContractGame _game;
         private DotNetObjectReference<Index> _selfRef;
+        private int _ticksBeforeStart = 2;
+
+        protected override void OnInitialized()
+        {
+            var store = new SettingsStore(JsRuntime);
+            GameState.Settings = store.Load();
+            GameState.SaveSettings = () => store.Save(GameState.Settings);
+        }
 
         protected override void OnAfterRender(bool firstRender)
         {
@@ -31,6 +40,10 @@ namespace DeepContract.Pages
         {
             if (_game == null)
             {
+                // Let the browser paint the "Charting the seabed…" message first,
+                // because world generation blocks the thread for a moment.
+                if (_ticksBeforeStart-- > 0) return;
+
                 // Register KNI's Blazor platform explicitly instead of letting it find
                 // these by reflection, which is fragile once the build is trimmed.
                 GameFactory.RegisterGameFactory(new ConcreteGameFactory());
@@ -41,6 +54,16 @@ namespace DeepContract.Pages
                 _game.Run();
             }
             _game.Tick();
+        }
+
+        /// <summary>
+        /// Testing aid, callable from the browser console:
+        /// <c>DotNet.invokeMethod('DeepContract', 'DebugTeleport', x, y, z, yawDeg, pitchDeg, torchOn)</c>
+        /// </summary>
+        [JSInvokable]
+        public static void DebugTeleport(float x, float y, float z, float yawDegrees, float pitchDegrees, bool torch)
+        {
+            DeepContractGame.RequestTeleport(new Microsoft.Xna.Framework.Vector3(x, y, z), yawDegrees, pitchDegrees, torch);
         }
 
         public void Dispose()

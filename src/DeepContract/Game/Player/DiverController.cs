@@ -1,0 +1,125 @@
+using System;
+using Microsoft.Xna.Framework;
+using DeepContract.Game.Input;
+using DeepContract.Game.Rendering;
+using DeepContract.Game.World;
+
+namespace DeepContract.Game.Player
+{
+    /// <summary>
+    /// First-person swimming. Movement eases towards a target velocity (water drag, so
+    /// you glide to a stop), with a slight buoyant drift and a gentle current. Swims
+    /// where you look. At the surface the diver floats with their head just above the
+    /// waves. Collides with the seabed, rocks and the boat hull.
+    /// </summary>
+    public sealed class DiverController
+    {
+        public const float Radius = 0.45f;
+        private const float SwimSpeed = 3.0f;
+        private const float SprintSpeed = 5.4f;
+        private const float AccelRate = 2.3f;   // how fast velocity reaches the target when swimming
+        private const float GlideRate = 1.0f;   // how fast it bleeds off when not
+        private const float FloatHeight = 0.45f; // eye height above the waves when floating
+        private const float MaxAboveWater = 0.7f;
+
+        public Vector3 Position;
+        public Vector3 Velocity;
+        public float Yaw;
+        public float Pitch;
+
+        /// <summary>Head above the water line.</summary>
+        public bool Surfaced { get; private set; }
+        /// <summary>Metres below the surface (0 when surfaced).</summary>
+        public float Depth => MathF.Max(0f, -Position.Y);
+        public float Speed => Velocity.Length();
+        /// <summary>True while sprint-swimming (uses more O2 from Milestone 3).</summary>
+        public bool Sprinting { get; private set; }
+
+        private float _swimPhase;
+        private float _roll;
+
+        public void Spawn(Vector3 position, float yaw)
+        {
+            Position = position;
+            Velocity = Vector3.Zero;
+            Yaw = yaw;
+            Pitch = 0f;
+        }
+
+        public void Update(float dt, float time, InputManager input, GameWorld world)
+        {
+            // --- Look ---
+            Yaw += input.Look.X;
+            Pitch = MathHelper.Clamp(Pitch + input.Look.Y, -1.53f, 1.53f);
+
+            // --- Swim intent ---
+            Vector3 forward = Camera.DirectionFrom(Yaw, Pitch);
+            Vector3 right = new Vector3(MathF.Cos(Yaw), 0f, MathF.Sin(Yaw));
+            Vector3 wish = forward * input.Move.Z + right * input.Move.X + Vector3.Up * input.Move.Y;
+            if (wish.LengthSquared() > 1f) wish.Normalize();
+            bool swimming = wish.LengthSquared() > 0.01f;
+            Sprinting = swimming && input.Sprint;
+
+            float waterY = WaterSurface.HeightAt(Position.X, Position.Z, time);
+            Surfaced = Position.Y > waterY - 0.25f;
+
+            Vector3 target = wish * (Sprinting ? SprintSpeed : SwimSpeed);
+            // Slow ocean current and a little buoyancy when not steering vertically.
+            target += new Vector3(MathF.Sin(time * 0.11f) * 0.08f, 0f, MathF.Cos(time * 0.13f) * 0.06f);
+            if (MathF.Abs(input.Move.Y) < 0.1f && !Surfaced)
+                target.Y += 0.12f;
+
+            float rate = swimming ? AccelRate : GlideRate;
+            Velocity = Vector3.Lerp(Velocity, target, 1f - MathF.Exp(-rate * dt));
+
+            // --- Surface behaviour: float with the head out of the water ---
+            // Buoyancy pushes up towards the floating height from below; gravity pulls
+            // back down from above it. Equilibrium is exactly the floating height, so the
+            // head bobs on the waves instead of sitting at the waterline.
+            float floatY = waterY + FloatHeight;
+            if (Position.Y < floatY && Position.Y > waterY - 1.2f && input.Move.Y > -0.1f)
+                Velocity.Y += ((floatY - Position.Y) * 9f - Velocity.Y * 3f) * dt;
+            if (Position.Y > floatY)
+                Velocity.Y -= (9f + Velocity.Y * 2f) * dt;
+
+            Position += Velocity * dt;
+
+            // --- Collisions ---
+            if (Position.Y > waterY + MaxAboveWater)
+            {
+                Position.Y = waterY + MaxAboveWater;
+                if (Velocity.Y > 0f) Velocity.Y = 0f;
+            }
+
+            float floor = world.Seabed.HeightAt(Position.X, Position.Z) + Radius + 0.25f;
+            if (Position.Y < floor)
+            {
+                Position.Y = floor;
+                if (Velocity.Y < 0f) Velocity.Y = 0f;
+            }
+
+            world.Colliders.Resolve(ref Position, Radius, ref Velocity);
+            world.Boat.Resolve(ref Position, Radius, ref Velocity);
+
+            const float margin = 4f;
+            Position.X = MathHelper.Clamp(Position.X, WorldLayout.MinX + margin, WorldLayout.MaxX - margin);
+            Position.Z = MathHelper.Clamp(Position.Z, WorldLayout.MinZ + margin, WorldLayout.MaxZ - margin);
+
+            // --- Swim sway for the camera ---
+            float speed = Velocity.Length();
+            _swimPhase += dt * (1.2f + speed * 0.9f);
+            float targetRoll = -input.Move.X * 0.05f + MathF.Sin(_swimPhase * 0.5f) * 0.01f * MathF.Min(speed, 3f);
+            _roll += (targetRoll - _roll) * (1f - MathF.Exp(-4f * dt));
+        }
+
+        /// <summary>Places the camera at the diver's eyes with a little swimming bob.</summary>
+        public void ApplyToCamera(Camera camera)
+        {
+            float speed = MathF.Min(Velocity.Length(), 4f);
+            camera.Position = Position + new Vector3(0f, MathF.Sin(_swimPhase) * 0.025f * speed, 0f);
+            camera.Yaw = Yaw;
+            camera.Pitch = Pitch;
+            camera.Roll = _roll;
+        }
+    }
+}

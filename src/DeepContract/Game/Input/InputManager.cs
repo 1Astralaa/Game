@@ -1,0 +1,172 @@
+using System;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
+using DeepContract.Game.Core;
+
+namespace DeepContract.Game.Input
+{
+    /// <summary>
+    /// Turns raw keyboard/mouse/gamepad state into game actions, and works out which
+    /// device the player is actually using (whichever was touched last), so prompts and
+    /// tuning follow them if they swap mid-game.
+    ///
+    /// Keyboard &amp; mouse: WASD swim, mouse look (Pointer Lock), Space up, C down,
+    /// Shift sprint, F torch, E interact, Q drop, 1-4 slots, F2 cycle graphics quality.
+    /// Controller: left stick swim, right stick look, A up, B down, LT or L3 sprint,
+    /// Y torch, X interact, RB drop, D-pad left/right slots, Back cycles quality.
+    /// </summary>
+    public sealed class InputManager
+    {
+        private const float StickDeadzone = 0.18f;
+        private const float MouseRadiansPerPixel = 0.0022f;
+        private const float StickLookSpeed = 2.8f; // radians per second at full tilt
+
+        private static readonly Buttons[] AnyButtons =
+        {
+            Buttons.A, Buttons.B, Buttons.X, Buttons.Y, Buttons.Start, Buttons.Back,
+            Buttons.LeftShoulder, Buttons.RightShoulder, Buttons.LeftStick, Buttons.RightStick,
+            Buttons.DPadUp, Buttons.DPadDown, Buttons.DPadLeft, Buttons.DPadRight,
+        };
+
+        private KeyboardState _kb, _prevKb;
+        private GamePadState _pad, _prevPad;
+
+        public InputDevice ActiveDevice { get; private set; } = InputDevice.Unknown;
+        public bool PointerLocked { get; private set; }
+
+        /// <summary>Swim intent: X strafe (right +), Y vertical (up +), Z forward (+). Each in -1..1.</summary>
+        public Vector3 Move;
+        /// <summary>Look change this frame in radians: X yaw (right +), Y pitch (up +).</summary>
+        public Vector2 Look;
+        public bool Sprint;
+        public bool TorchPressed;
+        public bool InteractPressed;
+        public bool DropPressed;
+        public bool QualityCyclePressed;
+        /// <summary>Inventory slot chosen this frame (0-3), or -1.</summary>
+        public int SlotPressed;
+        /// <summary>-1/+1 when cycling slots with the D-pad, else 0.</summary>
+        public int SlotCycle;
+
+        public void SetInitialDevice(InputDevice device)
+        {
+            if (ActiveDevice == InputDevice.Unknown) ActiveDevice = device;
+        }
+
+        /// <param name="gameplayActive">False while a menu/modal is open: input is read but not acted on.</param>
+        public void Update(float dt, Settings settings, bool gameplayActive)
+        {
+            _prevKb = _kb;
+            _prevPad = _pad;
+            _kb = Keyboard.GetState();
+            _pad = GamePad.GetState(PlayerIndex.One);
+            float mdx = (float)BrowserInput.TakeMouseDX();
+            float mdy = (float)BrowserInput.TakeMouseDY();
+            bool mouseActive = BrowserInput.TakeMouseActivity();
+            bool touched = BrowserInput.TakeTouched();
+            PointerLocked = BrowserInput.IsPointerLocked();
+
+            DetectDevice(mouseActive || mdx != 0f || mdy != 0f, touched);
+
+            // Only ask for pointer lock while actually playing with a mouse.
+            BrowserInput.SetWantPointerLock(gameplayActive && ActiveDevice == InputDevice.KeyboardMouse);
+
+            Move = Vector3.Zero;
+            Look = Vector2.Zero;
+            Sprint = TorchPressed = InteractPressed = DropPressed = QualityCyclePressed = false;
+            SlotPressed = -1;
+            SlotCycle = 0;
+            if (!gameplayActive) return;
+
+            float invert = settings.InvertY ? -1f : 1f;
+
+            // --- Keyboard & mouse ---
+            if (Down(Keys.W)) Move.Z += 1f;
+            if (Down(Keys.S)) Move.Z -= 1f;
+            if (Down(Keys.D)) Move.X += 1f;
+            if (Down(Keys.A)) Move.X -= 1f;
+            if (Down(Keys.Space)) Move.Y += 1f;
+            if (Down(Keys.C)) Move.Y -= 1f;
+            Sprint |= Down(Keys.LeftShift) || Down(Keys.RightShift);
+            TorchPressed |= Pressed(Keys.F);
+            InteractPressed |= Pressed(Keys.E);
+            DropPressed |= Pressed(Keys.Q);
+            QualityCyclePressed |= Pressed(Keys.F2);
+            if (Pressed(Keys.D1)) SlotPressed = 0;
+            if (Pressed(Keys.D2)) SlotPressed = 1;
+            if (Pressed(Keys.D3)) SlotPressed = 2;
+            if (Pressed(Keys.D4)) SlotPressed = 3;
+            if (PointerLocked)
+            {
+                float k = MouseRadiansPerPixel * settings.MouseSensitivity;
+                Look.X += mdx * k;
+                Look.Y -= mdy * k * invert;
+            }
+
+            // --- Gamepad ---
+            if (_pad.IsConnected)
+            {
+                Vector2 ls = Deadzone(_pad.ThumbSticks.Left);
+                Vector2 rs = Deadzone(_pad.ThumbSticks.Right);
+                Move.X += ls.X;
+                Move.Z += ls.Y;
+                if (PadDown(Buttons.A)) Move.Y += 1f;
+                if (PadDown(Buttons.B)) Move.Y -= 1f;
+                Sprint |= _pad.Triggers.Left > 0.4f || PadDown(Buttons.LeftStick);
+                TorchPressed |= PadPressed(Buttons.Y);
+                InteractPressed |= PadPressed(Buttons.X);
+                DropPressed |= PadPressed(Buttons.RightShoulder);
+                QualityCyclePressed |= PadPressed(Buttons.Back);
+                if (PadPressed(Buttons.DPadLeft)) SlotCycle = -1;
+                if (PadPressed(Buttons.DPadRight)) SlotCycle = 1;
+
+                // Response curve: precise near the centre, fast at full tilt.
+                float speed = StickLookSpeed * settings.GamepadSensitivity * dt;
+                Look.X += Curve(rs.X) * speed;
+                Look.Y += Curve(rs.Y) * speed * invert;
+            }
+
+            Move.X = MathHelper.Clamp(Move.X, -1f, 1f);
+            Move.Y = MathHelper.Clamp(Move.Y, -1f, 1f);
+            Move.Z = MathHelper.Clamp(Move.Z, -1f, 1f);
+        }
+
+        private void DetectDevice(bool mouseUsed, bool touched)
+        {
+            if (touched)
+            {
+                ActiveDevice = InputDevice.Touch;
+                return;
+            }
+            if (_kb.GetPressedKeyCount() > 0 || mouseUsed)
+                ActiveDevice = InputDevice.KeyboardMouse;
+            if (_pad.IsConnected && PadAnyInput())
+                ActiveDevice = InputDevice.Gamepad;
+        }
+
+        private bool PadAnyInput()
+        {
+            if (_pad.ThumbSticks.Left.LengthSquared() > 0.25f * 0.25f) return true;
+            if (_pad.ThumbSticks.Right.LengthSquared() > 0.25f * 0.25f) return true;
+            if (_pad.Triggers.Left > 0.3f || _pad.Triggers.Right > 0.3f) return true;
+            for (int i = 0; i < AnyButtons.Length; i++)
+                if (_pad.IsButtonDown(AnyButtons[i])) return true;
+            return false;
+        }
+
+        private bool Down(Keys k) => _kb.IsKeyDown(k);
+        private bool Pressed(Keys k) => _kb.IsKeyDown(k) && !_prevKb.IsKeyDown(k);
+        private bool PadDown(Buttons b) => _pad.IsButtonDown(b);
+        private bool PadPressed(Buttons b) => _pad.IsButtonDown(b) && !_prevPad.IsButtonDown(b);
+
+        private static Vector2 Deadzone(Vector2 v)
+        {
+            float len = v.Length();
+            if (len < StickDeadzone) return Vector2.Zero;
+            // Rescale so movement starts smoothly at the deadzone edge.
+            return v / len * MathHelper.Clamp((len - StickDeadzone) / (1f - StickDeadzone), 0f, 1f);
+        }
+
+        private static float Curve(float v) => MathF.Sign(v) * MathF.Pow(MathF.Abs(v), 1.6f);
+    }
+}

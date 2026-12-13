@@ -1,0 +1,76 @@
+@implements IDisposable
+@inject GameStateService GameState
+
+@* Milestone 2 HUD: depth/zone readout and control hints. The proper diving HUD (O2, compass) arrives in Milestone 3. *@
+
+@if (!GameState.IsRunning)
+{
+    <div class="center-message">@GameState.LoadingMessage</div>
+}
+else
+{
+    <div class="brand">
+        <span class="title">DEEP CONTRACT</span>
+        <span class="sub">build @GameState.BuildId · @GameState.Fps.ToString("0") fps · cpu @GameState.CpuFrameMs.ToString("0.0") ms · @GameState.ChunksDrawn chunks</span>
+    </div>
+
+    <div class="readout">
+        <div class="depth"><span class="value">@GameState.Depth.ToString("0.0")</span><span class="unit">m</span></div>
+        <div class="zone">@GameState.ZoneName</div>
+        <dl>
+            <dt>Speed</dt><dd>@GameState.Speed.ToString("0.0") m/s@(GameState.Sprinting ? " ▲" : "")</dd>
+            <dt>Torch</dt><dd class="@(GameState.TorchOn ? "on" : "")">@(GameState.TorchOn ? "ON" : "off")</dd>
+            <dt>Boat</dt><dd>@GameState.DistanceToBoat.ToString("0") m</dd>
+            <dt>Quality</dt><dd>@GameState.Settings.Quality</dd>
+            <dt>Input</dt><dd>@DeviceLabel(GameState.ActiveDevice)</dd>
+        </dl>
+    </div>
+
+    @if (ShowClickPrompt)
+    {
+        <div class="click-prompt">
+            <div class="big">Click to dive</div>
+            <div>Esc gives you your mouse back</div>
+        </div>
+    }
+
+    @if (GameState.ActiveDevice == InputDevice.Touch)
+    {
+        <div class="touch-note">
+            Touch controls are coming in a later update.<br />
+            For now, please dive with a keyboard &amp; mouse or a controller.
+        </div>
+    }
+
+    <div class="hints">@Hints(GameState.ActiveDevice)</div>
+}
+
+@code {
+    private System.Threading.Timer _timer;
+
+    private bool ShowClickPrompt =>
+        GameState.ActiveDevice == InputDevice.KeyboardMouse && !GameState.PointerLocked && !GameState.NeedsDeviceChoice;
+
+    protected override void OnInitialized()
+    {
+        // Poll the game's state 5x a second; the game itself never touches the DOM.
+        _timer = new System.Threading.Timer(_ => InvokeAsync(StateHasChanged), null, 200, 200);
+    }
+
+    private static string DeviceLabel(InputDevice d) => d switch
+    {
+        InputDevice.KeyboardMouse => "Keyboard & mouse",
+        InputDevice.Gamepad => "Controller",
+        InputDevice.Touch => "Touch",
+        _ => "—",
+    };
+
+    private static string Hints(InputDevice d) => d switch
+    {
+        InputDevice.Gamepad => "Left stick swim · Right stick look · A up · B down · LT sprint · Y torch · Back quality",
+        InputDevice.Touch => "",
+        _ => "WASD swim · Mouse look · Space up · C down · Shift sprint · F torch · F2 quality",
+    };
+
+    public void Dispose() => _timer?.Dispose();
+}

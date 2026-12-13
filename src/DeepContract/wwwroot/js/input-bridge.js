@@ -1,0 +1,73 @@
+// DEEP CONTRACT: browser input helpers.
+// KNI already reads the keyboard, mouse buttons and gamepads. This adds the bits it can't
+// do: Pointer Lock mouse-look deltas, spotting touch input (for device auto-detection)
+// and the canvas render scale. The C# side calls these through [JSImport].
+(function () {
+    'use strict';
+
+    const state = {
+        dx: 0,
+        dy: 0,
+        wantLock: false,
+        touched: false,
+        mouseActive: false,
+        renderScale: 1,
+    };
+
+    function canvas() { return document.getElementById('theCanvas'); }
+
+    // Called from index.html on load and window resize.
+    function resizeCanvas() {
+        const c = canvas();
+        const holder = document.getElementById('canvasHolder');
+        if (!c || !holder) return;
+        const scale = Math.min(state.renderScale, window.devicePixelRatio || 1) || 1;
+        c.width = Math.max(1, Math.round(holder.clientWidth * scale));
+        c.height = Math.max(1, Math.round(holder.clientHeight * scale));
+    }
+
+    window.dcInput = {
+        resizeCanvas,
+        takeMouseDX() { const v = state.dx; state.dx = 0; return v; },
+        takeMouseDY() { const v = state.dy; state.dy = 0; return v; },
+        isPointerLocked() { return document.pointerLockElement === canvas() && !!canvas(); },
+        setWantPointerLock(want) {
+            state.wantLock = want;
+            if (!want && document.pointerLockElement) document.exitPointerLock();
+        },
+        takeTouched() { const v = state.touched; state.touched = false; return v; },
+        takeMouseActivity() { const v = state.mouseActive; state.mouseActive = false; return v; },
+        setRenderScale(scale) {
+            if (scale === state.renderScale) return;
+            state.renderScale = scale;
+            resizeCanvas();
+        },
+    };
+
+    // Mouse counts as "in use" only when it's driving the game (locked look, or clicking the
+    // game itself), so clicking a menu button with the mouse doesn't flip a controller
+    // player back to keyboard & mouse.
+    document.addEventListener('mousemove', (e) => {
+        if (window.dcInput.isPointerLocked()) {
+            // Clamp rare huge spikes some browsers report when the lock engages.
+            state.dx += Math.max(-250, Math.min(250, e.movementX || 0));
+            state.dy += Math.max(-250, Math.min(250, e.movementY || 0));
+            state.mouseActive = true;
+        }
+    });
+
+    document.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'touch' || e.pointerType === 'pen') state.touched = true;
+        else if (e.target === canvas()) state.mouseActive = true;
+    }, { passive: true });
+
+    // Pointer Lock may only be requested from a user gesture, so do it on click.
+    document.addEventListener('click', (e) => {
+        const c = canvas();
+        if (state.wantLock && c && !window.dcInput.isPointerLocked() && e.target === c) {
+            const p = c.requestPointerLock({ unadjustedMovement: true });
+            // Some browsers don't support unadjustedMovement; retry plainly.
+            if (p && p.catch) p.catch(() => c.requestPointerLock());
+        }
+    });
+})();

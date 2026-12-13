@@ -9,39 +9,83 @@ namespace DeepContract.Game.Rendering
     /// Builds flat-shaded low-poly meshes. Every triangle gets its own three vertices
     /// sharing one face normal, which gives the faceted look without textures.
     /// Used at load time only (allocates); the result is uploaded to GPU buffers.
+    ///
+    /// Winding: give triangles counter-clockwise as seen from the front (normal =
+    /// right-hand-rule cross product). Indices are emitted reversed because XNA treats
+    /// clockwise as front-facing.
+    ///
+    /// Sway: 0 = rigid, 1 = moves fully with the current (stored in vertex colour alpha).
     /// </summary>
     public sealed class MeshBuilder
     {
+        /// <summary>Maximum vertices per mesh with 16-bit indices.</summary>
+        public const int MaxVertices = 65535;
+
         private readonly List<VertexPositionNormalColor> _vertices = new List<VertexPositionNormalColor>();
         private readonly List<ushort> _indices = new List<ushort>();
 
-        public int VertexCount => _vertices.Count;
+        /// <summary>Optional transform applied to every position added (props are built in local space).</summary>
+        public Matrix Transform = Matrix.Identity;
 
-        /// <summary>
-        /// Adds a triangle wound counter-clockwise when seen from the front, so the
-        /// face normal is the right-hand-rule cross product (pointing outward).
-        /// Indices are emitted reversed because XNA treats clockwise as front-facing
-        /// (default RasterizerState.CullCounterClockwise).
-        /// </summary>
-        public void AddTriangle(Vector3 a, Vector3 b, Vector3 c, Color color)
+        public int VertexCount => _vertices.Count;
+        public bool IsEmpty => _vertices.Count == 0;
+
+        public void Clear()
         {
-            Vector3 normal = Vector3.Normalize(Vector3.Cross(b - a, c - a));
+            _vertices.Clear();
+            _indices.Clear();
+            Transform = Matrix.Identity;
+        }
+
+        /// <summary>Adds a triangle, counter-clockwise from the front.</summary>
+        public void AddTriangle(Vector3 a, Vector3 b, Vector3 c, Color color, float swayA = 0f, float swayB = 0f, float swayC = 0f)
+        {
+            a = Vector3.Transform(a, Transform);
+            b = Vector3.Transform(b, Transform);
+            c = Vector3.Transform(c, Transform);
+            AddWorldTriangle(a, b, c, color, swayA, swayB, swayC);
+        }
+
+        /// <summary>Adds a triangle with positions already in world space.</summary>
+        public void AddWorldTriangle(Vector3 a, Vector3 b, Vector3 c, Color color, float swayA = 0f, float swayB = 0f, float swayC = 0f)
+        {
+            Vector3 cross = Vector3.Cross(b - a, c - a);
+            float len = cross.Length();
+            if (len < 1e-8f) return; // degenerate
+            Vector3 normal = cross / len;
+
             int start = _vertices.Count;
-            if (start + 3 > ushort.MaxValue)
+            if (start + 3 > MaxVertices)
                 throw new InvalidOperationException("Mesh too large for 16-bit indices; split it.");
-            _vertices.Add(new VertexPositionNormalColor(a, normal, color));
-            _vertices.Add(new VertexPositionNormalColor(b, normal, color));
-            _vertices.Add(new VertexPositionNormalColor(c, normal, color));
+            _vertices.Add(new VertexPositionNormalColor(a, normal, WithSway(color, swayA)));
+            _vertices.Add(new VertexPositionNormalColor(b, normal, WithSway(color, swayB)));
+            _vertices.Add(new VertexPositionNormalColor(c, normal, WithSway(color, swayC)));
             _indices.Add((ushort)start);
             _indices.Add((ushort)(start + 2));
             _indices.Add((ushort)(start + 1));
         }
 
-        /// <summary>Adds a quad a-b-c-d (counter-clockwise from the front) as two triangles.</summary>
-        public void AddQuad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color color)
+        /// <summary>Adds a triangle whose normal is forced to point upward (terrain).</summary>
+        public void AddWorldTriangleUp(Vector3 a, Vector3 b, Vector3 c, Color color)
         {
-            AddTriangle(a, b, c, color);
-            AddTriangle(a, c, d, color);
+            if (Vector3.Cross(b - a, c - a).Y < 0f)
+                AddWorldTriangle(a, c, b, color);
+            else
+                AddWorldTriangle(a, b, c, color);
+        }
+
+        /// <summary>Adds a quad a-b-c-d (counter-clockwise from the front) as two triangles.</summary>
+        public void AddQuad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color color, float swayAB = 0f, float swayCD = 0f)
+        {
+            AddTriangle(a, b, c, color, swayAB, swayAB, swayCD);
+            AddTriangle(a, c, d, color, swayAB, swayCD, swayCD);
+        }
+
+        /// <summary>Adds both faces of a thin quad (leaves, blades, fans).</summary>
+        public void AddDoubleQuad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color color, float swayAB = 0f, float swayCD = 0f)
+        {
+            AddQuad(a, b, c, d, color, swayAB, swayCD);
+            AddQuad(a, d, c, b, color, swayAB, swayCD);
         }
 
         /// <summary>Adds an axis-aligned box with a separate colour per face (+X,-X,+Y,-Y,+Z,-Z).</summary>
@@ -65,6 +109,18 @@ namespace DeepContract.Game.Rendering
             AddQuad(p100, p000, p010, p110, faceColors[5]); // -Z
         }
 
+        /// <summary>Adds a box in one colour, lightly shaded per face so edges read.</summary>
+        public void AddBox(Vector3 center, Vector3 size, Color color)
+        {
+            AddBox(center, size, new[]
+            {
+                Shade(color, 0.92f), Shade(color, 0.92f), color, Shade(color, 0.7f), Shade(color, 0.85f), Shade(color, 0.85f),
+            });
+        }
+
+        /// <summary>Box spanning two corners (handy for planks and beams).</summary>
+        public void AddBoxFromTo(Vector3 min, Vector3 max, Color color) => AddBox((min + max) * 0.5f, max - min, color);
+
         /// <summary>Uploads the mesh into static GPU buffers.</summary>
         public Mesh Build(GraphicsDevice device)
         {
@@ -73,6 +129,15 @@ namespace DeepContract.Game.Rendering
             var ib = new IndexBuffer(device, IndexElementSize.SixteenBits, _indices.Count, BufferUsage.WriteOnly);
             ib.SetData(_indices.ToArray());
             return new Mesh(vb, ib, _indices.Count / 3);
+        }
+
+        public static Color Shade(Color c, float k) =>
+            new Color((int)Math.Clamp(c.R * k, 0, 255), (int)Math.Clamp(c.G * k, 0, 255), (int)Math.Clamp(c.B * k, 0, 255), c.A);
+
+        private static Color WithSway(Color c, float sway)
+        {
+            c.A = (byte)(255 - (int)(Math.Clamp(sway, 0f, 1f) * 255f));
+            return c;
         }
     }
 
