@@ -42,6 +42,9 @@ namespace DeepContract.Game.Rendering
 
         /// <summary>The brightest burning flare: xyz position, w intensity (0 = none).</summary>
         public Vector4 FlarePos;
+        /// <summary>Co-op: up to three other divers' torches (position, power) and directions.</summary>
+        public readonly Vector4[] MateTorch = new Vector4[3];
+        public readonly Vector3[] MateTorchDir = { Vector3.Forward, Vector3.Forward, Vector3.Forward };
         public Vector3 FlareColor = new Vector3(1.5f, 0.22f, 0.12f);
 
         // Above-water colours.

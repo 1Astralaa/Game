@@ -25,6 +25,8 @@ namespace DeepContract.Game.Core
         public float FieldOfView { get; set; } = 72f;
         /// <summary>Show fps / CPU time in the corner.</summary>
         public bool ShowPerformance { get; set; }
+        /// <summary>Name shown to the rest of the crew in co-op.</summary>
+        public string PlayerName { get; set; } = "";
     }
 
     /// <summary>Numbers behind each quality level.</summary>

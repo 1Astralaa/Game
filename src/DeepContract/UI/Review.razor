@@ -21,7 +21,14 @@
                     <div class="kicker">YOUR NEXT CONTRACT</div>
                     <div>Contract #@GameState.NextContractNumber at a new dive site · quota <b>$@GameState.NextQuota</b> in 3 days · target: <b>@GameState.NextTargetName</b></div>
                 </div>
-                <div class="dc-button @(_focus == 0 ? "sel" : "")" @onclick="Accept">Accept the new contract</div>
+                @if (Client)
+                {
+                    <div class="hint waiting">Waiting for the host to sign the new contract…</div>
+                }
+                else
+                {
+                    <div class="dc-button @(_focus == 0 ? "sel" : "")" @onclick="Accept">Accept the new contract</div>
+                }
             }
             else
             {
@@ -40,10 +47,20 @@
                     <div class="record">Your run placed #@(GameState.NewRecordIndex + 1) on this browser's best runs.</div>
                 }
                 <BestRunsPanel ShowBack="false" ShowHeader="false" />
-                <div class="buttons">
-                    <div class="dc-button @(_focus == 0 ? "sel" : "")" @onmouseover="() => _focus = 0" @onclick="NewRun">Start a new run</div>
-                    <div class="dc-button alt @(_focus == 1 ? "sel" : "")" @onmouseover="() => _focus = 1" @onclick="Accept">Title screen</div>
-                </div>
+                @if (Client)
+                {
+                    <div class="hint waiting">The host decides whether the crew tries again.</div>
+                    <div class="buttons">
+                        <div class="dc-button alt sel" @onclick="Leave">Leave the crew</div>
+                    </div>
+                }
+                else
+                {
+                    <div class="buttons">
+                        <div class="dc-button @(_focus == 0 ? "sel" : "")" @onmouseover="() => _focus = 0" @onclick="NewRun">@(GameState.Coop ? "New run with this crew" : "Start a new run")</div>
+                        <div class="dc-button alt @(_focus == 1 ? "sel" : "")" @onmouseover="() => _focus = 1" @onclick="Accept">@(GameState.Coop ? "End the session" : "Title screen")</div>
+                    </div>
+                }
             }
         </div>
     </div>
@@ -54,8 +71,15 @@
 
     protected override bool Visible => GameState.IsRunning && GameState.Phase == GamePhase.Review;
 
+    private bool Client => GameState.Coop && !GameState.CoopHost;
+
     protected override void OnNav(NavKey key)
     {
+        if (Client)
+        {
+            if (!GameState.ReviewPassed && key == NavKey.Select) Leave();
+            return;
+        }
         if (!GameState.ReviewPassed && (key == NavKey.Left || key == NavKey.Right || key == NavKey.Up || key == NavKey.Down))
             _focus = 1 - _focus;
         else if (key == NavKey.Select)
@@ -66,5 +90,6 @@
     }
 
     private void Accept() { _focus = 0; GameState.Command = "review-continue"; }
+    private void Leave() => GameState.Command = "coop-leave";
     private void NewRun() { _focus = 0; GameState.Command = "new-run"; }
 }

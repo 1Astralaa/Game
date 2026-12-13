@@ -33,6 +33,14 @@ namespace DeepContract.Game.Loot
         public readonly Inventory Inventory = new Inventory();
         public RunState Run = new RunState();
 
+        /// <summary>Co-op link to the host (null in single player).</summary>
+        public ISalvageNet Net;
+        /// <summary>Our crew slot (0 in single player and for the host).</summary>
+        public int MySlot;
+        /// <summary>Host: something about the items or the basket changed and the crew should hear.</summary>
+        public bool ItemsDirty;
+        private readonly int[] _ids = new int[Inventory.SlotCount];
+
         public InteractKind TargetKind { get; private set; }
         public WorldItem TargetItem { get; private set; }
         /// <summary>Description of the current interaction (without the key), e.g. "Pick up Gold Bar · $312 · 12 kg".</summary>
@@ -64,7 +72,8 @@ namespace DeepContract.Game.Loot
         public void Update(float dt, bool active, InputManager input, DiverController diver, Camera camera, GameWorld world)
         {
             Items.Update(dt, world);
-            if (Items.Basket.Update(dt, world.Seabed, world.Colliders, world.Boat))
+            // Only the host (or a solo diver) gets paid for a basket; crew members just watch it rise.
+            if (Items.Basket.Update(dt, world.Seabed, world.Colliders, world.Boat) && (Net == null || Net.Authority))
                 DeliverBasket();
 
             bool atBoat = diver.Surfaced && Vector3.Distance(diver.Position, world.Boat.Position) < 12f;
@@ -88,7 +97,10 @@ namespace DeepContract.Game.Loot
                 SetPrompt(0, null);
             }
             diver.CarriedKg = Inventory.TotalKg;
+            _handsAt = diver.Position - new Vector3(0f, 0.4f, 0f);
         }
+
+        private Vector3 _handsAt;
 
         // ---------- Looking at things ----------
 
@@ -181,11 +193,19 @@ namespace DeepContract.Game.Loot
             switch (TargetKind)
             {
                 case InteractKind.PickUp:
+                    if (Net != null)
+                    {
+                        if (!Inventory.HasFreeSlot) { _state.ShowToast(Memos.HandsFull); return; }
+                        Net.PickUp(TargetItem.Id);
+                        _promptKey = -1;
+                        return;
+                    }
                     if (!Inventory.TryAdd(TargetItem))
                     {
                         _state.ShowToast(Memos.HandsFull);
                         return;
                     }
+                    TargetItem.Holder = MySlot;
                     if (TargetItem.Def == Run.Contract.Target && TargetItem.Def.IsSalvage)
                         _state.ShowToast(Memos.TargetPickedUp);
                     _promptKey = -1;
@@ -201,31 +221,64 @@ namespace DeepContract.Game.Loot
                     break;
 
                 case InteractKind.BasketTake:
-                    if (!Inventory.TryAdd(Items.Basket.Item)) { _state.ShowToast(Memos.HandsFull); return; }
+                    if (!Inventory.HasFreeSlot) { _state.ShowToast(Memos.HandsFull); return; }
+                    if (Net != null) { Net.BasketTake(); return; }
+                    Inventory.TryAdd(Items.Basket.Item);
                     Items.Basket.Phase = BasketPhase.Carried;
+                    Items.Basket.Holder = MySlot;
                     break;
 
                 case InteractKind.BasketLoad:
+                    if (Net != null)
+                    {
+                        int n = TakeSalvage();
+                        if (n > 0) Net.BasketLoad(_ids, n);
+                        _promptKey = -1;
+                        return;
+                    }
                     for (int i = 0; i < Inventory.SlotCount; i++)
                     {
                         WorldItem it = Inventory[i];
                         if (it == null || !it.Def.IsSalvage) continue;
                         Inventory.Take(i);
                         it.State = ItemState.InBasket;
+                        it.Holder = -1;
                         Items.Basket.Contents.Add(it);
                     }
                     _promptKey = -1;
                     break;
 
                 case InteractKind.BasketSend:
+                    if (Net != null) { Net.BasketSend(); return; }
                     Items.Basket.SendUp();
                     _state.ShowToast(Memos.BasketSent);
                     break;
             }
         }
 
+        /// <summary>Co-op: takes all salvage out of your hands into <see cref="_ids"/>. Returns how many.</summary>
+        private int TakeSalvage()
+        {
+            int n = 0;
+            for (int i = 0; i < Inventory.SlotCount; i++)
+            {
+                WorldItem it = Inventory[i];
+                if (it == null || !it.Def.IsSalvage) continue;
+                Inventory.Take(i);
+                _ids[n++] = it.Id;
+            }
+            return n;
+        }
+
         private void HandIn()
         {
+            if (Net != null)
+            {
+                int n = TakeSalvage();
+                if (n > 0) Net.Deposit(_ids, n);
+                _promptKey = -1;
+                return;
+            }
             int count = 0, value = 0, bonus = 0;
             bool wasMet = Run.Contract.QuotaMet;
             for (int i = 0; i < Inventory.SlotCount; i++)
@@ -234,6 +287,7 @@ namespace DeepContract.Game.Loot
                 if (it == null || !it.Def.IsSalvage) continue;
                 Inventory.Take(i);
                 it.State = ItemState.Deposited;
+                it.Holder = -1;
                 value += it.Value;
                 bonus += Run.Deposit(it);
                 count++;
@@ -255,7 +309,9 @@ namespace DeepContract.Game.Loot
                 bonus += Run.Deposit(contents[i]);
             }
             contents.Clear();
+            ItemsDirty = true;
             if (count > 0) AnnounceDelivery(count, value, bonus, wasMet, Memos.BasketDelivered);
+            else if (Net != null) Net.Announce(Memos.BasketEmpty);
             else _state.ShowToast(Memos.BasketEmpty);
         }
 
@@ -264,7 +320,8 @@ namespace DeepContract.Game.Loot
             string text = $"{prefix} {count} item{(count == 1 ? "" : "s")}, ${value}.";
             if (bonus > 0) text += $" Contract target delivered: +${bonus} bonus.";
             if (!wasMet && Run.Contract.QuotaMet) text += " " + Memos.QuotaMet;
-            _state.ShowToast(text);
+            if (Net != null) Net.Announce(text);
+            else _state.ShowToast(text);
         }
 
         private void DropActive(Camera camera, DiverController diver)
@@ -285,9 +342,13 @@ namespace DeepContract.Game.Loot
             if (it.Def.Tool == ToolKind.Basket)
             {
                 Items.Basket.Place(at, diver.Yaw);
+                Items.Basket.Holder = -1;
+                Net?.BasketPlace(at, diver.Yaw);
                 return;
             }
             Items.Drop(it, at, diver.Yaw);
+            it.Holder = -1;
+            Net?.Drop(it, at, diver.Yaw);
         }
 
         private void UseActive(float dt, InputManager input, Camera camera, DiverController diver)
@@ -300,6 +361,8 @@ namespace DeepContract.Game.Loot
                     if (!input.UsePressed) return;
                     Inventory.Take(Inventory.Active);
                     it.State = ItemState.Deposited; // used up
+                    it.Holder = -1;
+                    Net?.Consume(it);
                     _oxygen.AddAir(_oxygen.Gear.CanisterSeconds);
                     _state.ShowToast(Memos.CanisterUsed);
                     break;
@@ -324,8 +387,10 @@ namespace DeepContract.Game.Loot
                 {
                     if (!input.UsePressed || Creatures == null) return;
                     Vector3 fwd = camera.Forward;
-                    Creatures.Distractions.ThrowFlare(camera.Position + fwd * 0.6f, fwd * 6f + diver.Velocity + Vector3.Up * 0.5f);
+                    Vector3 from = camera.Position + fwd * 0.6f, vel = fwd * 6f + diver.Velocity + Vector3.Up * 0.5f;
+                    Creatures.Distractions.ThrowFlare(from, vel);
                     Creatures.Noise.Emit(diver.Position, 0.2f);
+                    Net?.Flare(from, vel);
                     it.Charge -= 1f;
                     if (it.Charge < 0.5f) { UseUp(it); _state.ShowToast(Memos.FlaresGone); }
                     else _state.ShowToast(Memos.FlareThrown);
@@ -339,6 +404,7 @@ namespace DeepContract.Game.Loot
                     // Lobbed a few metres ahead (stopping short of the seabed).
                     Vector3 at = camera.Position + fwd * 5f;
                     Creatures.Distractions.DropNoiseMaker(at);
+                    Net?.NoiseMaker(at);
                     UseUp(it);
                     _state.ShowToast(Memos.NoiseMakerDropped);
                     break;
@@ -349,6 +415,12 @@ namespace DeepContract.Game.Loot
                     if (!input.UsePressed || Creatures == null) return;
                     if (it.Charge < 1f) { _state.ShowToast(Memos.HarpoonEmpty); return; }
                     it.Charge -= 1f;
+                    if (Net != null)
+                    {
+                        // The host fires it (it owns the creatures) and says what it hit.
+                        Net.Harpoon(camera.Position + camera.Forward * 0.4f, camera.Forward);
+                        break;
+                    }
                     Creature hit = Creatures.FireHarpoon(camera.Position + camera.Forward * 0.4f, camera.Forward, _state.GameTime, out bool stunned);
                     _state.ShowToast(hit == null ? Memos.HarpoonMiss : stunned ? Memos.HarpoonHit : Memos.HarpoonShrug);
                     break;
@@ -360,6 +432,7 @@ namespace DeepContract.Game.Loot
                     if (it.Charge < 1f) { _state.ShowToast(Memos.SonarCharging); return; }
                     it.Charge = 0f;
                     Creatures.Ping(diver.Position, _state.GameTime, Items, Run.Contract.Target);
+                    if (Net != null && !Net.Authority) Net.Noise(diver.Position, 1.2f, 1.2f);
                     _state.ShowToast(Memos.SonarPing);
                     break;
                 }
@@ -395,6 +468,8 @@ namespace DeepContract.Game.Loot
         {
             Inventory.Take(Inventory.Active);
             it.State = ItemState.Deposited;
+            it.Holder = -1;
+            Net?.Consume(it);
         }
 
         /// <summary>On death: everything in your hands sinks where you died. Returns the salvage value lost.</summary>
@@ -407,8 +482,18 @@ namespace DeepContract.Game.Loot
                 if (it == null) continue;
                 if (it.Def.IsSalvage) lost += it.Value;
                 Vector3 at = position + new Vector3((i - 1.5f) * 0.4f, 0f, 0f);
-                if (it.Def.Tool == ToolKind.Basket) Items.Basket.Place(at, 0f);
-                else Items.Drop(it, at, i * 1.3f);
+                if (it.Def.Tool == ToolKind.Basket)
+                {
+                    Items.Basket.Place(at, 0f);
+                    Items.Basket.Holder = -1;
+                    Net?.BasketPlace(at, 0f);
+                }
+                else
+                {
+                    Items.Drop(it, at, i * 1.3f);
+                    it.Holder = -1;
+                    Net?.Drop(it, at, i * 1.3f);
+                }
             }
             return lost;
         }
@@ -425,6 +510,7 @@ namespace DeepContract.Game.Loot
                 if (it == null || !it.Def.IsSalvage) continue;
                 Inventory.Take(i);
                 it.State = ItemState.Deposited;
+                it.Holder = -1;
                 value += it.Value + Run.Deposit(it);
             }
             _promptKey = -1;
@@ -471,25 +557,30 @@ namespace DeepContract.Game.Loot
         /// </summary>
         public void NewSite(int seed, GameWorld world)
         {
-            var carried = new WorldItem[Inventory.SlotCount];
+            // Tools in anyone's hands come along (yours first, in slot order).
+            var carried = new System.Collections.Generic.List<WorldItem>();
             for (int i = 0; i < Inventory.SlotCount; i++)
             {
                 WorldItem it = Inventory[i];
-                if (it != null && !it.Def.IsSalvage && it.Def.Tool != ToolKind.Basket) carried[i] = it;
+                if (it != null && !it.Def.IsSalvage && it.Def.Tool != ToolKind.Basket) { it.Holder = MySlot; carried.Add(it); }
             }
+            foreach (var it in Items.Items)
+                if (it.State == ItemState.Carried && it.Holder >= 0 && it.Holder != MySlot && !it.Def.IsSalvage && it.Def.Tool != ToolKind.Basket)
+                    carried.Add(it);
             Inventory.Clear();
             bool basketOwned = Items.Basket.Unlocked;
             Items.Basket.Lock();
 
             Items.Generate(seed, world, Run.Contract.Target, Run.Contract.TargetsRequired);
-            for (int i = 0; i < carried.Length; i++)
+            foreach (var it in carried)
             {
-                if (carried[i] == null) continue;
-                Items.Adopt(carried[i]);
-                carried[i].State = ItemState.Carried;
-                Inventory.TryAdd(carried[i]);
+                Items.Adopt(it);
+                it.State = ItemState.Carried;
+                if (it.Holder == MySlot) Inventory.TryAdd(it);
             }
+            ItemsDirty = true;
             if (basketOwned) Items.Basket.Unlock(ItemCatalog.Get("basket"), Items.NextId());
+            Items.Basket.Holder = -1;
             TargetItem = null;
             _promptKey = -1;
         }
@@ -515,9 +606,19 @@ namespace DeepContract.Game.Loot
         /// <summary>Buys a shop item. Returns a message for the terminal.</summary>
         public string Buy(int index)
         {
+            if (Net != null) return Net.Buy(index, Inventory.HasFreeSlot);
+            return BuyFor(MySlot, index, Inventory.HasFreeSlot);
+        }
+
+        /// <summary>
+        /// Buys a shop item for a crew slot (host / single player). Upgrades are shared by the
+        /// whole crew; tools go into the buyer's hands. Returns a message for their terminal.
+        /// </summary>
+        public string BuyFor(int slot, int index, bool handsFree)
+        {
             if (index < 0 || index >= ShopCatalog.All.Length) return "";
             ShopItem s = ShopCatalog.All[index];
-            string why = Run.CannotBuy(index, Inventory.HasFreeSlot);
+            string why = Run.CannotBuy(index, handsFree);
             if (why != null) return why == "Owned" ? "You already own that." : why + ".";
 
             Run.Credits -= s.Price;
@@ -527,6 +628,7 @@ namespace DeepContract.Game.Loot
                 if (s.Id == "basket")
                 {
                     Items.Basket.Unlock(ItemCatalog.Get("basket"), Items.NextId());
+                    ItemsDirty = true;
                     return "Winch basket fitted. It's hanging off the stern.";
                 }
                 DiveGear gear = Run.BuildGear();
@@ -536,8 +638,162 @@ namespace DeepContract.Game.Loot
             }
 
             WorldItem tool = Items.CreateTool(ItemCatalog.Get(s.ItemId));
-            Inventory.TryAdd(tool);
+            tool.Holder = slot;
+            if (slot == MySlot) Inventory.TryAdd(tool);
+            ItemsDirty = true;
             return s.Name + " is in your hands.";
+        }
+
+        /// <summary>Applies the shop upgrades the run owns to your air and torch (co-op: after the host bought one).</summary>
+        public void ApplyGear()
+        {
+            DiveGear gear = Run.BuildGear();
+            _oxygen.SetGear(gear);
+            _torch.SetBatterySeconds(gear.TorchBatterySeconds);
+        }
+
+        // ---------- Host: requests from the crew (and the host's own actions in co-op) ----------
+
+        public WorldItem Find(int id)
+        {
+            var list = Items.Items;
+            for (int i = 0; i < list.Count; i++) if (list[i].Id == id) return list[i];
+            return null;
+        }
+
+        /// <summary>Somebody wants this item. First come, first served.</summary>
+        public bool HostPickUp(int slot, int id)
+        {
+            WorldItem it = Find(id);
+            if (it == null || it.State != ItemState.InWorld) return false;
+            if (slot == MySlot && !Inventory.TryAdd(it)) return false;
+            it.State = ItemState.Carried;
+            it.Holder = slot;
+            ItemsDirty = true;
+            if (slot == MySlot && it.Def == Run.Contract.Target && it.Def.IsSalvage) _state.ShowToast(Memos.TargetPickedUp);
+            return true;
+        }
+
+        /// <summary>A crew member handed in salvage at the boat. <paramref name="who"/> prefixes the announcement.</summary>
+        public void HostDeposit(int slot, System.ReadOnlySpan<int> ids, string who)
+        {
+            int count = 0, value = 0, bonus = 0;
+            bool wasMet = Run.Contract.QuotaMet;
+            foreach (int id in ids)
+            {
+                WorldItem it = Find(id);
+                if (it == null || it.State != ItemState.Carried || it.Holder != slot || !it.Def.IsSalvage) continue;
+                it.State = ItemState.Deposited;
+                it.Holder = -1;
+                value += it.Value;
+                bonus += Run.Deposit(it);
+                count++;
+            }
+            if (count == 0) return;
+            ItemsDirty = true;
+            AnnounceDelivery(count, value, bonus, wasMet, who + Memos.HandedIn);
+        }
+
+        public void HostDrop(int slot, int id, Vector3 at, float yaw, float charge)
+        {
+            WorldItem it = Find(id);
+            if (it == null || it.Holder != slot) return;
+            Items.Drop(it, at, yaw);
+            it.Holder = -1;
+            it.Charge = charge;
+            ItemsDirty = true;
+        }
+
+        public void HostConsume(int slot, int id)
+        {
+            WorldItem it = Find(id);
+            if (it == null || (it.Holder != slot && it.Holder != -1)) return;
+            it.State = ItemState.Deposited;
+            it.Holder = -1;
+            ItemsDirty = true;
+        }
+
+        public void HostBasketTake(int slot)
+        {
+            Basket b = Items.Basket;
+            if (b.Phase != BasketPhase.Home) return;
+            if (slot == MySlot && !Inventory.TryAdd(b.Item)) return;
+            b.Phase = BasketPhase.Carried;
+            b.Holder = slot;
+            ItemsDirty = true;
+        }
+
+        public void HostBasketPlace(int slot, Vector3 at, float yaw)
+        {
+            Basket b = Items.Basket;
+            if (b.Phase != BasketPhase.Carried || b.Holder != slot) return;
+            if (slot == MySlot) for (int i = 0; i < Inventory.SlotCount; i++) if (Inventory[i] == b.Item) Inventory.Take(i);
+            b.Place(at, yaw);
+            b.Holder = -1;
+            ItemsDirty = true;
+        }
+
+        public void HostBasketLoad(int slot, System.ReadOnlySpan<int> ids)
+        {
+            Basket b = Items.Basket;
+            if (!b.AtDepth) return;
+            foreach (int id in ids)
+            {
+                WorldItem it = Find(id);
+                if (it == null || it.State != ItemState.Carried || it.Holder != slot || !it.Def.IsSalvage) continue;
+                it.State = ItemState.InBasket;
+                it.Holder = -1;
+                b.Contents.Add(it);
+            }
+            ItemsDirty = true;
+        }
+
+        public void HostBasketSend()
+        {
+            if (!Items.Basket.AtDepth || Items.Basket.Contents.Count == 0) return;
+            Items.Basket.SendUp();
+            ItemsDirty = true;
+            Net?.Announce(Memos.BasketSent);
+        }
+
+        /// <summary>
+        /// Crew member: brings your hands in line with what the host says you carry. Items you
+        /// just let go of (<paramref name="recentlyReleased"/>) aren't put back while the host catches up.
+        /// </summary>
+        public void SyncHands(System.Func<int, bool> recentlyReleased)
+        {
+            for (int i = 0; i < Inventory.SlotCount; i++)
+            {
+                WorldItem it = Inventory[i];
+                if (it == null) continue;
+                bool mine = it.Def.Tool == ToolKind.Basket
+                    ? Items.Basket.Phase == BasketPhase.Carried && Items.Basket.Holder == MySlot && it == Items.Basket.Item
+                    : it.State == ItemState.Carried && it.Holder == MySlot && Find(it.Id) == it;
+                if (!mine) Inventory.Take(i);
+            }
+            foreach (var it in Items.Items)
+            {
+                if (it.State != ItemState.Carried || it.Holder != MySlot || Holds(it) || recentlyReleased(it.Id)) continue;
+                if (!Inventory.TryAdd(it))
+                {
+                    // Hands filled up while the request was on its way: let it go again.
+                    Items.Drop(it, _handsAt, 0f);
+                    it.Holder = -1;
+                    Net?.Drop(it, _handsAt, 0f);
+                    continue;
+                }
+                if (it.Def == Run.Contract.Target && it.Def.IsSalvage) _state.ShowToast(Memos.TargetPickedUp);
+            }
+            Basket b = Items.Basket;
+            if (b.Unlocked && b.Phase == BasketPhase.Carried && b.Holder == MySlot && !Holds(b.Item) && !recentlyReleased(b.Item.Id))
+                Inventory.TryAdd(b.Item);
+            _promptKey = -1;
+        }
+
+        private bool Holds(WorldItem it)
+        {
+            for (int i = 0; i < Inventory.SlotCount; i++) if (Inventory[i] == it) return true;
+            return false;
         }
     }
 }

@@ -6,7 +6,7 @@ You're a contract diver for a cheerful, faceless deep-sea salvage Company. Swim 
 
 Written in **C#** with **KNI** (a MonoGame/XNA-compatible framework) compiled to **WebAssembly + WebGL**. All art is generated in code. Hosted free on **GitHub Pages**.
 
-> **Status: Milestone 6 of 8.** You can swim around a procedurally generated dive site: a shallow reef, a kelp forest, wrecks you can swim inside, a cliff and the abyss. There's the Company boat, a torch with a battery, and fog and darkness that deepen with depth. Your air runs out: surface or find an air vent before you drown. Salvage is scattered everywhere. Carry it back (heavy things slow you down and cost air), hand it in to meet your quota, and spend the money at the boat terminal on better gear. Five kinds of creature live down there, and the shop sells flares, noise-makers, a stun harpoon and a sonar pinger to deal with them. The whole run loop is in: a title screen, 12-hour shifts, three days per contract, a performance review, harder contracts at new dive sites, getting let go, saved runs and a best-runs table. Co-op comes next.
+> **Status: Milestone 7 of 8.** You can swim around a procedurally generated dive site: a shallow reef, a kelp forest, wrecks you can swim inside, a cliff and the abyss. There's the Company boat, a torch with a battery, and fog and darkness that deepen with depth. Your air runs out: surface or find an air vent before you drown. Salvage is scattered everywhere. Carry it back (heavy things slow you down and cost air), hand it in to meet your quota, and spend the money at the boat terminal on better gear. Five kinds of creature live down there, and the shop sells flares, noise-makers, a stun harpoon and a sonar pinger to deal with them. The whole run loop is in: a title screen, 12-hour shifts, three days per contract, a performance review, harder contracts at new dive sites, getting let go, saved runs and a best-runs table. **Co-op is in: up to 4 divers in one run, joined with a room code, no accounts or servers.** Polish, audio and performance work come next.
 
 **Play it:** `https://<username>.github.io/<repo-name>/` (for this repo: https://1astralaa.github.io/Game/)
 
@@ -74,6 +74,7 @@ On first launch the game asks which device you're playing on. After that it swit
 | Terminal | W/S or arrows, Enter to buy, E to close | D-pad, A to buy, B to close |
 | Cycle graphics quality (Low / Medium / High) | F2 | Back / View |
 | Carry on after dying | E or Enter | A |
+| Co-op, after dying: switch which crewmate you watch | ← / → or left click | D-pad left / right or RT |
 
 Touch controls (phones and tablets) are planned for a later milestone. For now, touch players see a note asking them to use a keyboard or controller.
 
@@ -95,6 +96,7 @@ Touch controls (phones and tablets) are planned for a later milestone. For now, 
 | Count money towards the quota | `DotNet.invokeMethod('DeepContract', 'DebugQuota', 900)` |
 | Show the run state (phase, day, hour, quota...) | `DotNet.invokeMethod('DeepContract', 'DebugRun')` |
 | Don't pause when the pointer isn't locked | `DotNet.invokeMethod('DeepContract', 'DebugNoPause', true)` |
+| Co-op: your role, slot and where each crewmate is | `DotNet.invokeMethod('DeepContract', 'DebugCrew')` |
 
 The boat is at x = 0 and the seabed falls away towards +x.
 
@@ -210,11 +212,12 @@ src/DeepContract/
     Rendering/   camera, meshes, atmosphere, particles, renderer
       Shaders/   GLSL shaders, packed into KNI effects at startup (no content pipeline)
     Creatures/   the shared creature brain and senses, the five creatures, their meshes and renderer, noise, flares and noise-makers
-    Net/         (filled in by Milestone 7)
+    Net/         co-op: the JS bridge, binary messages, the protocol, crewmates and their remote "prey" proxies
   UI/            Blazor (HTML/CSS) components drawn over the game canvas
   Pages/         the page that hosts the canvas and runs the game loop
   wwwroot/       index.html, CSS, data files
-    js/          input-bridge.js (pointer lock, touch detection); KNI support scripts
+    js/          input-bridge.js (pointer lock, touch detection); net-bridge.js (rooms and messages);
+                 trystero-nostr.js (bundled Trystero, MIT); KNI support scripts
 .github/workflows/deploy.yml   build + deploy to GitHub Pages
 ```
 
@@ -230,11 +233,34 @@ Everything is built from code at startup: no textures or models, and no content 
 
 ---
 
-## Co-op (planned for Milestone 7)
+## Co-op (1–4 players)
 
-Peer-to-peer over WebRTC using [Trystero](https://github.com/dmotz/trystero), so there's no game server. The host gets a short room code and friends type it in to join. The host's browser runs the world and the others follow along.
+**How to play together**
 
-**Known limitation:** some strict networks (school, office, some mobile carriers) block peer-to-peer connections. If joining fails, try another network.
+1. Everyone opens the game (the same GitHub Pages link).
+2. One person picks **Play with friends → Host a game**. They get a 6-character **room code**, plus a **Copy** button.
+3. Everyone else picks **Play with friends**, types the code into **Join a game** and presses Enter.
+4. When the crew is in the lobby, the host presses **Start a new run** (or **Continue saved run** to bring their own save along).
+
+Friends can also join in the middle of a shift. They start at the boat.
+
+**How it works**
+
+- **No server.** Matchmaking goes through public [Nostr](https://nostr.com/) relays via [Trystero](https://github.com/dmotz/trystero). After that, the players' browsers talk to each other directly over WebRTC, and game data never goes through a server. The room is protected with the room code.
+- **The host runs the dive.** The host's browser decides what the creatures do, the clock, the money, and who holds which item. Everyone else swims their own diver and asks the host before picking something up or handing it in. So **the host must keep the game open**: if the host's tab closes, the session ends for everyone.
+- **Shared run:** one quota, one wallet, one shop. Anyone can hand in salvage or buy gear at the terminal. Only the host can clock the crew out early or move to the next day.
+- **Dying:** your salvage drops where you died and you watch a living crewmate (←/→ switches who). You're back at the boat the next morning. If the whole crew dies, the day ends.
+- **18:00:** the boat leaves with whoever is aboard. Salvage in the hands of divers at the boat still counts.
+- **Saves:** the run saves on the host's browser. Crewmates keep their own solo save untouched.
+- Each diver has a colour, a name tag (with distance) and a torch beam that lights the water for everyone.
+
+**Known limitation: strict networks can block peer-to-peer.** Some school, office, hotel and mobile networks block the direct WebRTC connection or the relay websockets. If someone can't join after about 25 seconds, try another network (for example a home connection or a phone hotspot). Trystero's default setup has no TURN relay server, which is what normally gets around this.
+
+**Testing co-op on one computer**
+
+- Add `?net=local` to the URL and open it in two tabs of the same browser. The tabs talk through a `BroadcastChannel` instead of the internet, which is handy for checking things quickly.
+- `?relay=wss://relay.example.com` (comma-separated) uses your own Nostr relays instead of Trystero's default list.
+- Online play needs the page served over **https** (GitHub Pages is) or `localhost`, because the browser only offers the encryption Trystero needs on secure pages.
 
 ---
 

@@ -114,6 +114,9 @@ namespace DeepContract.Game.Creatures
 
         protected override void Integrate(float dt) { Position = Home; }
 
+        public override void GetNetExtra(out float a, out float b) { a = _reach; b = Grip; }
+        protected override void SetNetExtra(float a, float b) { _reach = a; Grip = b; }
+
         protected override void Animate(float dt)
         {
             Vector3 tip;

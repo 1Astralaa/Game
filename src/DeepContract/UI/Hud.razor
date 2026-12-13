@@ -23,6 +23,49 @@ else if (GameState.InShift)
         }
     </div>
 
+    @if (GameState.Coop)
+    {
+        <div class="crew @(GameState.Dead ? "solo" : "")">
+            <div class="row head"><span>CREW</span><span>@GameState.RoomCode</span></div>
+            @for (int i = 0; i < GameStateService.MaxCrew; i++)
+            {
+                if (!GameState.CrewActive[i]) continue;
+                <div class="mate @(GameState.CrewAlive[i] ? "" : "dead") @(i == GameState.SpectateSlot ? "watched" : "")">
+                    <span class="dot" style="background:@NetConst.SlotCss[i]"></span>
+                    <span class="name">@GameState.CrewName[i]@(i == GameState.MySlot ? " (you)" : "")</span>
+                    @if (!GameState.CrewAlive[i])
+                    {
+                        <span class="state">DEAD</span>
+                    }
+                    else if (GameState.CrewAtBoat[i])
+                    {
+                        <span class="state boat">BOAT</span>
+                    }
+                    else
+                    {
+                        <span class="air"><span style="width:@Pct(Math.Clamp(GameState.CrewAir[i], 0f, 1f) * 100f);background:@(GameState.CrewAir[i] < 0.25f ? "#ff6a5c" : NetConst.SlotCss[i])"></span></span>
+                    }
+                </div>
+            }
+        </div>
+    }
+
+    @if (GameState.Spectating)
+    {
+        <div class="spectate">
+            @if (GameState.SpectateSlot >= 0)
+            {
+                <div class="who">WATCHING <b style="color:@NetConst.SlotCss[GameState.SpectateSlot]">@GameState.CrewName[GameState.SpectateSlot]</b></div>
+                <div class="how">@(GameState.ActiveDevice == InputDevice.Gamepad ? "D-pad ◀ ▶ or RT to switch diver" : "← / → or click to switch diver")</div>
+            }
+            else
+            {
+                <div class="who">NOBODY LEFT TO WATCH</div>
+                <div class="how">Waiting for the boat…</div>
+            }
+        </div>
+    }
+
     @if (!GameState.Dead)
     {
         @* ---- Contract ---- *@

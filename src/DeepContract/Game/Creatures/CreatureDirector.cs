@@ -111,6 +111,28 @@ namespace DeepContract.Game.Creatures
             for (int i = 0; i < All.Count; i++) All[i].Update(dt, W);
         }
 
+        /// <summary>Co-op crew member: creatures follow the host's snapshots instead of thinking.</summary>
+        public void UpdatePuppets(float dt, float time)
+        {
+            W.Time = time;
+            Noise.Update(dt);
+            Distractions.Update(dt, W.World.Seabed, Noise);
+            for (int i = 0; i < All.Count; i++) All[i].UpdatePuppet(dt, W);
+        }
+
+        public int IndexOf(Creature c) => c == null ? -1 : All.IndexOf(c);
+        public Creature At(int index) => index >= 0 && index < All.Count ? All[index] : null;
+
+        /// <summary>Slot of a prey in the crew array (255 = none).</summary>
+        public byte PreySlot(Prey p)
+        {
+            if (p == null || W.Prey == null) return 255;
+            for (int i = 0; i < W.Prey.Length; i++) if (W.Prey[i] == p) return (byte)i;
+            return 255;
+        }
+
+        public Prey PreyAt(int slot) => W.Prey != null && slot < W.Prey.Length ? W.Prey[slot] : null;
+
         /// <summary>The strangler holding this diver, if any.</summary>
         public KelpStrangler HolderOf(Prey p) => p.GrabbedBy as KelpStrangler;
 

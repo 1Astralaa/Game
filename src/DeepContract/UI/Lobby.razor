@@ -1,0 +1,119 @@
+@inherits MenuBase
+@inject IJSRuntime JS
+
+@* Co-op lobby: the room code, who's here, and (host) starting the run. *@
+
+@if (Visible)
+{
+    <div class="dc-menu lobby">
+        <div class="dc-panel">
+            <div class="dc-head">CREW LOBBY</div>
+            <div class="room">
+                <span class="label">Room code</span>
+                <span class="code" title="Send this to your crew">@GameState.RoomCode</span>
+                <span class="dc-mini" @onclick="Copy">@(_copied ? "COPIED" : "COPY")</span>
+            </div>
+            <p class="dc-note">@GameState.CoopStatus</p>
+
+            <div class="crew-list">
+                @for (int i = 0; i < GameStateService.MaxCrew; i++)
+                {
+                    if (!GameState.CrewActive[i]) continue;
+                    <div class="member">
+                        <span class="dot" style="background:@NetConst.SlotCss[i]"></span>
+                        <span class="name">@GameState.CrewName[i]</span>
+                        <span class="tag">@(i == 0 ? "host" : "")@(i == GameState.MySlot ? " · you" : "")</span>
+                    </div>
+                }
+                @for (int i = Count; i < GameStateService.MaxCrew; i++)
+                {
+                    <div class="member empty"><span class="dot"></span><span class="name">empty bunk</span></div>
+                }
+            </div>
+
+            @for (int i = 0; i < Rows.Count; i++)
+            {
+                int row = i;
+                <div class="dc-row big @(row == _focus ? "sel" : "")" @onmouseover="() => _focus = row" @onclick="() => Activate(row)">
+                    <span class="cursor">@(row == _focus ? ">" : "")</span>
+                    <span class="label">@Rows[row]</span>
+                </div>
+                @if (Rows[row] == "Continue saved run")
+                {
+                    <div class="dc-sub">@GameState.SaveSummary</div>
+                }
+            }
+            @if (GameState.CoopHost)
+            {
+                <p class="dc-note small">Friends can join at any time, even mid-shift. Keep this tab open: the dive runs in your browser.</p>
+            }
+        </div>
+        <div class="dc-footer">@Keys</div>
+    </div>
+}
+
+@code {
+    private int _focus;
+    private bool _copied;
+    private readonly System.Collections.Generic.List<string> _rows = new();
+
+    protected override bool Visible => GameState.IsRunning && GameState.Coop && GameState.Phase == GamePhase.Lobby && !GameState.NeedsDeviceChoice;
+
+    private int Count
+    {
+        get
+        {
+            int n = 0;
+            for (int i = 0; i < GameStateService.MaxCrew; i++) if (GameState.CrewActive[i]) n++;
+            return n;
+        }
+    }
+
+    private System.Collections.Generic.List<string> Rows
+    {
+        get
+        {
+            _rows.Clear();
+            if (GameState.CoopHost)
+            {
+                _rows.Add("Start a new run");
+                if (GameState.HasSave) _rows.Add("Continue saved run");
+                _rows.Add("Close the room");
+            }
+            else _rows.Add("Leave");
+            return _rows;
+        }
+    }
+
+    private string Keys => GameState.ActiveDevice == DeepContract.Game.Core.InputDevice.Gamepad ? "D-pad select · A choose · B leave" : "↑↓ select · Enter choose · Esc leave";
+
+    protected override void OnNav(NavKey key)
+    {
+        if (key == NavKey.Up) _focus = Wrap(_focus - 1, Rows.Count);
+        else if (key == NavKey.Down) _focus = Wrap(_focus + 1, Rows.Count);
+        else if (key == NavKey.Select) Activate(_focus);
+        else if (key == NavKey.Back) GameState.Command = "coop-leave";
+    }
+
+    private void Activate(int row)
+    {
+        if (row >= Rows.Count) return;
+        switch (Rows[row])
+        {
+            case "Start a new run": GameState.Command = "coop-new"; break;
+            case "Continue saved run": GameState.Command = "coop-continue"; break;
+            default: GameState.Command = "coop-leave"; break;
+        }
+        _focus = 0;
+    }
+
+    private async System.Threading.Tasks.Task Copy()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", GameState.RoomCode);
+            _copied = true;
+        }
+        catch (JSException) { }
+    }
+}

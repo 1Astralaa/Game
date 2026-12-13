@@ -97,6 +97,33 @@ namespace DeepContract.Game.Creatures
             _effect.World = Matrix.Identity;
         }
 
+        /// <summary>Draws the other divers in a co-op crew (with their suit stripe colour and head lamp).</summary>
+        public void DrawMates(MateView[] mates, FrameEnvironment env, BoundingFrustum frustum, float maxDist)
+        {
+            if (mates == null) return;
+            float maxSq = maxDist * maxDist;
+            for (int i = 0; i < mates.Length; i++)
+            {
+                ref MateView m = ref mates[i];
+                if (!m.Visible || Vector3.DistanceSquared(m.Position, env.CamPos) > maxSq) continue;
+                if (!frustum.Intersects(new BoundingSphere(m.Position, 1.8f))) continue;
+                Vector3 fwd = Rendering.Camera.DirectionFrom(m.Yaw, m.Pitch * 0.6f);
+                Matrix body = Creature.Basis(m.Position, fwd);
+                Part(CreaturePart.DiverBody, body, Vector3.Zero);
+                Part(CreaturePart.DiverStripe, body, m.Color * 0.55f);
+                Part(CreaturePart.DiverLamp, body, m.Torch > 0.05f ? new Vector3(1.6f, 1.5f, 1.2f) * m.Torch : Vector3.Zero);
+                float kick = env.Time * (3f + MathF.Min(m.Swim, 4f) * 2f);
+                float amp = 0.15f + MathF.Min(m.Swim, 4f) * 0.08f;
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    Matrix fin = Matrix.CreateRotationZ(MathF.Sin(kick + side) * amp) * Matrix.CreateTranslation(-1.5f, -0.14f, side * 0.11f) * body;
+                    Part(CreaturePart.DiverFin, fin, Vector3.Zero);
+                }
+            }
+            _effect.SetEmissive(Vector3.Zero);
+            _effect.World = Matrix.Identity;
+        }
+
         /// <summary>Rotation taking +Y onto <paramref name="dir"/>.</summary>
         private static Matrix UpTo(Vector3 dir)
         {

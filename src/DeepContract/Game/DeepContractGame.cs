@@ -129,6 +129,7 @@ namespace DeepContract.Game
         public static string DescribeCreatures() => _currentCreatures?.Describe() ?? "";
 
         private static GameStateService _currentState;
+        private static DeepContractGame _currentGame;
         /// <summary>Phase, day, clock and money, for testing.</summary>
         public static string DescribeRun()
         {
@@ -162,6 +163,8 @@ namespace DeepContract.Game
         {
             _state = state;
             _currentState = state;
+            _currentGame = this;
+            _recentlyReleased = RecentlyReleased;
             _graphics = new GraphicsDeviceManager(this)
             {
                 GraphicsProfile = GraphicsProfile.HiDef,
@@ -176,6 +179,7 @@ namespace DeepContract.Game
             _salvage.Init(_state, _oxygen, _torch);
             _currentSalvage = _salvage;
             _prey = new DiverPrey(_diver, _oxygen, _state);
+            InitCoop();
             _currentCreatures = _creatures;
             _salvage.Creatures = _creatures;
             BootWorld();
@@ -199,6 +203,7 @@ namespace DeepContract.Game
             _camera.FieldOfView = MathHelper.ToRadians(Math.Clamp(settings.FieldOfView, 50f, 110f));
 
             ProcessCommand();
+            PumpNet(dt);
             if (_input.ActiveDevice == InputDevice.Unknown && settings.PreferredDevice != InputDevice.Unknown)
                 _input.SetInitialDevice(settings.PreferredDevice);
 
@@ -234,13 +239,16 @@ namespace DeepContract.Game
 
             bool alive = !_oxygen.Dead;
             bool terminal = _state.TerminalOpen;
-            bool gameplay = !_state.NeedsDeviceChoice && alive && !terminal && !_padPaused;
+            // In co-op the ocean doesn't pause: the menu comes up but the world carries on.
+            bool coopPaused = Coop && IsPaused;
+            bool gameplay = !_state.NeedsDeviceChoice && alive && !terminal && !_padPaused && !coopPaused;
             _input.Update(dt, settings, gameplay);
             if (_input.PausePressed && alive && !terminal) _padPaused = !_padPaused;
             ApplyDebugRequests();
             bool paused = IsPaused;
             _state.Paused = paused;
-            if (paused)
+            if (paused && Coop) PublishNav();
+            else if (paused)
             {
                 // Frozen. The pause menu (Blazor) takes keyboard / controller navigation.
                 PublishNav();
@@ -251,7 +259,7 @@ namespace DeepContract.Game
                 base.Update(gameTime);
                 return;
             }
-            _state.ShiftNotStarted = false;
+            if (!paused) _state.ShiftNotStarted = false;
 
             if (!alive)
             {
@@ -279,10 +287,14 @@ namespace DeepContract.Game
             if (_torch.Low && _torch.On && !_warnedBattery) { _warnedBattery = true; _state.ShowToast(Memos.BatteryLow); }
             if (!_torch.Low) _warnedBattery = false;
 
-            _diver.ApplyToCamera(_camera);
+            UpdateCrew(dt);
+            UpdateSpectating();
+            if (_spectating) ApplySpectateCamera();
+            else _diver.ApplyToCamera(_camera);
             _camera.Update(GraphicsDevice.Viewport.AspectRatio);
             // The torch lags the view slightly, like a real head-mounted lamp.
             _torchDir = Vector3.Normalize(Vector3.Lerp(_torchDir, _camera.Forward, 1f - MathF.Exp(-14f * dt)));
+            if (!_spectating) { _viewTorchPower = _torch.Power; _viewTorchDir = _torchDir; }
 
             UpdateCreatures(dt, gameplay);
             UpdateShift(dt);
@@ -301,6 +313,13 @@ namespace DeepContract.Game
         /// <summary>The death screen was dismissed: end the run, or (respawn mode) back to the boat.</summary>
         private void AfterDeath()
         {
+            if (Coop)
+            {
+                // The crew carries on: watch them until the shift ends.
+                _spectating = true;
+                _spectateSlot = -1;
+                return;
+            }
             if (_state.Settings.DeathEndsRun)
             {
                 EndRunDeceased();
@@ -331,12 +350,22 @@ namespace DeepContract.Game
             _salvage.InteractBlocked = holder != null;
             if (holder != null && gameplay && _input.InteractPressed)
             {
-                holder.Struggle();
                 _oxygen.Scare(0.02f);
-                if (_prey.Prey.GrabbedBy == null) _state.ShowToast(Memos.BrokeFree);
+                if (IsClient)
+                {
+                    // The host's strangler decides when it lets go.
+                    _w.Begin(Net.MsgType.ReqStruggle);
+                    SendHost();
+                }
+                else
+                {
+                    holder.Struggle();
+                    if (_prey.Prey.GrabbedBy == null) _state.ShowToast(Memos.BrokeFree);
+                }
             }
 
-            _creatures.Update(dt, _time);
+            if (Authority) _creatures.Update(dt, _time);
+            else _creatures.UpdatePuppets(dt, _time);
 
             // The Leviathan: the camera shakes and the pulse climbs as it passes.
             Leviathan levi = _creatures.Leviathan;
@@ -356,7 +385,10 @@ namespace DeepContract.Game
         protected override void Draw(GameTime gameTime)
         {
             _camera.Update(GraphicsDevice.Viewport.AspectRatio);
-            _atmosphere.Compute(_env, _camera, _time, _torch.Power, _torchDir);
+            bool diving = _state.Phase == GamePhase.Diving;
+            _atmosphere.Compute(_env, _camera, _time, diving ? _viewTorchPower : 0f, _viewTorchDir);
+            UpdateMateViews();
+            SetMateTorches();
             int flare = _creatures.Distractions.BrightestFor(_camera.Position);
             _env.FlarePos = flare < 0 ? Vector4.Zero
                 : new Vector4(_creatures.Distractions.Flares[flare].Position, _creatures.Distractions.Flares[flare].Intensity);
@@ -379,6 +411,9 @@ namespace DeepContract.Game
             _lastVent = null;
             _deadFor = 0f;
             _deathHandled = false;
+            _spectating = false;
+            _spectateSlot = -1;
+            _state.Spectating = false;
             _diveSeconds = 0f;
             _maxDepth = 0f;
             _state.Dead = false;
@@ -405,14 +440,23 @@ namespace DeepContract.Game
             if (buy == clockOut)
             {
                 _state.TerminalIndex = buy;
-                if (_clockOutArmed)
+                if (IsClient)
+                {
+                    _state.TerminalMessage = "Only the host can clock the crew out.";
+                }
+                else if (_clockOutArmed)
                 {
                     _clockOutArmed = false;
                     EndDay("Clocked out", $"You clocked out at {FormatHour(_shift.Hour)}. Early departures are noted, neutrally, in your file.");
                     return;
                 }
-                _clockOutArmed = true;
-                _state.TerminalMessage = "Clock out and end today's shift? Select again to confirm.";
+                else
+                {
+                    _clockOutArmed = true;
+                    _state.TerminalMessage = Coop
+                        ? "Clock out and end the shift for the whole crew? Select again to confirm."
+                        : "Clock out and end today's shift? Select again to confirm.";
+                }
             }
             else if (buy >= 0)
             {
@@ -465,7 +509,9 @@ namespace DeepContract.Game
                 try
                 {
                     WorldItem tool = _salvage.Items.CreateTool(ItemCatalog.Get(_pendingTool));
-                    if (!_salvage.Inventory.TryAdd(tool)) tool.State = ItemState.Deposited;
+                    tool.Holder = _mySlot;
+                    if (!_salvage.Inventory.TryAdd(tool)) { tool.State = ItemState.Deposited; tool.Holder = -1; }
+                    _salvage.ItemsDirty = true;
                 }
                 catch (ArgumentException) { }
                 _pendingTool = null;
@@ -550,7 +596,17 @@ namespace DeepContract.Game
             _torch.SetOn(false);
             _state.SalvageLost = _salvage.DropAll(_diver.Position);
             _state.TerminalOpen = false;
-            _salvage.Run.Deaths++;
+            if (IsClient)
+            {
+                // The host counts deaths and tells the crew.
+                _w.Begin(Net.MsgType.ReqDied).U8((byte)_oxygen.Death);
+                SendHost();
+            }
+            else
+            {
+                _salvage.Run.Deaths++;
+                if (IsHost) Announce($"{MyName} {DeathVerb(_oxygen.Death)}.");
+            }
             string[] memos = _oxygen.Death switch
             {
                 DeathCause.Crushed => Memos.Crushed,
@@ -572,6 +628,7 @@ namespace DeepContract.Game
 
         private void Publish(GameTime gameTime)
         {
+            NetSend(MathF.Min((float)gameTime.ElapsedGameTime.TotalSeconds, 0.1f));
             _fpsFrames++;
             _fpsTimer += gameTime.ElapsedGameTime.TotalSeconds;
             if (_fpsTimer >= 0.5)
@@ -626,6 +683,7 @@ namespace DeepContract.Game
             _state.ShiftSecondsLeft = _shift.SecondsLeft;
             _state.CreaturesDrawn = _renderer.CreaturesDrawn;
             PublishCreatures();
+            PublishCrew();
         }
 
         private void PublishCreatures()

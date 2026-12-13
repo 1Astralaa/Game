@@ -27,6 +27,12 @@ namespace DeepContract.Game.Rendering.Shaders
             new UniformDecl("uTorchColor", UniformKind.Vec3),
             new UniformDecl("uFlarePos", UniformKind.Vec4),     // xyz, intensity (0 = none)
             new UniformDecl("uFlareColor", UniformKind.Vec3),
+            new UniformDecl("uMate0", UniformKind.Vec4),        // other divers' torches: xyz, power (0 = off)
+            new UniformDecl("uMate1", UniformKind.Vec4),
+            new UniformDecl("uMate2", UniformKind.Vec4),
+            new UniformDecl("uMateDir0", UniformKind.Vec3),
+            new UniformDecl("uMateDir1", UniformKind.Vec3),
+            new UniformDecl("uMateDir2", UniformKind.Vec3),
         };
 
         public const string Functions = @"
@@ -70,19 +76,29 @@ float sunAt(float y)
     return exp(-depthOf(y) / uDepthLight.x);
 }
 
-// Diver's torch: a spotlight cone plus a little close-range spill.
-vec3 torchLight(vec3 p, vec3 n)
+// One spotlight: a cone plus a little close-range spill.
+vec3 spotLight(vec3 p, vec3 n, vec3 pos, vec3 dir, float power)
 {
-    if (uTorchCone.w <= 0.0) return vec3(0.0);
-    vec3 toT = uTorchPos - p;
+    vec3 toT = pos - p;
     float d = length(toT);
     vec3 L = toT / max(d, 0.0001);
-    float cone = smoothstep(uTorchCone.x, uTorchCone.y, dot(-L, uTorchDir));
+    float cone = smoothstep(uTorchCone.x, uTorchCone.y, dot(-L, dir));
     float r = d / uTorchCone.z;
     float fall = clamp(1.0 - r * r, 0.0, 1.0);
     float spill = clamp(1.0 - d / 5.0, 0.0, 1.0);
     float ndl = max(dot(n, L), 0.0) * 0.8 + 0.2;
-    return uTorchColor * (uTorchCone.w * (cone * fall + spill * spill * 0.12) * ndl);
+    return uTorchColor * (power * (cone * fall + spill * spill * 0.12) * ndl);
+}
+
+// Your torch, plus the rest of the crew's in co-op.
+vec3 torchLight(vec3 p, vec3 n)
+{
+    vec3 c = vec3(0.0);
+    if (uTorchCone.w > 0.0) c += spotLight(p, n, uTorchPos, uTorchDir, uTorchCone.w);
+    if (uMate0.w > 0.0) c += spotLight(p, n, uMate0.xyz, uMateDir0, uMate0.w);
+    if (uMate1.w > 0.0) c += spotLight(p, n, uMate1.xyz, uMateDir1, uMate1.w);
+    if (uMate2.w > 0.0) c += spotLight(p, n, uMate2.xyz, uMateDir2, uMate2.w);
+    return c;
 }
 
 // The brightest burning flare: a red point light with a soft reach.
@@ -109,13 +125,36 @@ vec3 flareGlow(vec3 dir, float dist)
     return uFlareColor * (uFlarePos.w * (exp(-m * m * 0.8) * 0.35 + exp(-m * 0.35) * 0.07) * exp(-length(toF) * 0.04));
 }
 
+// Another diver's beam, seen from the side: brightest where the view ray passes
+// closest to the beam's axis, near the lamp.
+vec3 mateBeam(vec3 dir, float dist, vec4 lamp, vec3 beam)
+{
+    vec3 toL = lamp.xyz - uCamPos;
+    float t = clamp(dot(toL, dir), 0.0, dist);
+    vec3 q = uCamPos + dir * t - lamp.xyz;
+    float along = dot(q, beam);
+    if (along < 0.0) return vec3(0.0);
+    float off = length(q - beam * along);
+    float width = 0.25 + along * 0.3;
+    float k = exp(-off * off / (width * width)) * exp(-along * 0.09);
+    return uTorchColor * (lamp.w * k * 0.05 * exp(-length(toL) * 0.03));
+}
+
 // Faint glow of the torch beam scattering in the water along a view ray.
 vec3 torchScatter(vec3 dir, float dist)
 {
-    if (uTorchCone.w <= 0.0 || uFog.z < 0.5) return vec3(0.0);
-    float cone = smoothstep(uTorchCone.x - 0.06, uTorchCone.y, dot(dir, uTorchDir));
-    float along = 1.0 - exp(-min(dist, uTorchCone.z) * 0.09);
-    return uTorchColor * (cone * along * 0.09 * uTorchCone.w);
+    if (uFog.z < 0.5) return vec3(0.0);
+    vec3 c = vec3(0.0);
+    if (uTorchCone.w > 0.0)
+    {
+        float cone = smoothstep(uTorchCone.x - 0.06, uTorchCone.y, dot(dir, uTorchDir));
+        float along = 1.0 - exp(-min(dist, uTorchCone.z) * 0.09);
+        c += uTorchColor * (cone * along * 0.09 * uTorchCone.w);
+    }
+    if (uMate0.w > 0.0) c += mateBeam(dir, dist, uMate0, uMateDir0);
+    if (uMate1.w > 0.0) c += mateBeam(dir, dist, uMate1, uMateDir1);
+    if (uMate2.w > 0.0) c += mateBeam(dir, dist, uMate2, uMateDir2);
+    return c;
 }
 ";
 
@@ -138,6 +177,7 @@ vec3 torchScatter(vec3 dir, float dist)
         public readonly Effect Effect;
         private readonly EffectParameter _viewProj, _camPos, _time, _fogUp, _fogDown, _fog,
             _sunDir, _sunColor, _ambient, _depthLight, _torchPos, _torchDir, _torchCone, _torchColor, _flarePos, _flareColor;
+        private readonly EffectParameter[] _mate = new EffectParameter[3], _mateDir = new EffectParameter[3];
 
         protected GeneratedEffect(Effect effect)
         {
@@ -158,6 +198,11 @@ vec3 torchScatter(vec3 dir, float dist)
             _torchColor = P("uTorchColor");
             _flarePos = P("uFlarePos");
             _flareColor = P("uFlareColor");
+            for (int i = 0; i < 3; i++)
+            {
+                _mate[i] = P("uMate" + i);
+                _mateDir[i] = P("uMateDir" + i);
+            }
         }
 
         protected EffectParameter P(string name) => Effect.Parameters[name];
@@ -181,6 +226,11 @@ vec3 torchScatter(vec3 dir, float dist)
             _torchColor?.SetValue(env.TorchColor);
             _flarePos?.SetValue(env.FlarePos);
             _flareColor?.SetValue(env.FlareColor);
+            for (int i = 0; i < 3; i++)
+            {
+                _mate[i]?.SetValue(env.MateTorch[i]);
+                _mateDir[i]?.SetValue(env.MateTorchDir[i]);
+            }
             OnSetFrame(env);
         }
 

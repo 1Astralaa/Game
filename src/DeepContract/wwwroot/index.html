@@ -75,6 +75,8 @@
 
     <!-- Game input helpers (pointer lock, touch detection). -->
     <script src="js/input-bridge.js"></script>
+    <!-- Co-op transport (loads Trystero only when you host or join). -->
+    <script src="js/net-bridge.js"></script>
 
     <script>
         // Game loop: the browser calls us every display frame and we tick the C# game.
@@ -94,6 +96,8 @@
 
         // Stop Space/arrow keys and the mouse wheel scrolling the page (e.g. when embedded).
         window.addEventListener('keydown', function (event) {
+            var t = event.target;
+            if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
             if ([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'F2'].indexOf(event.key) > -1)
                 event.preventDefault();
         });

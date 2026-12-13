@@ -31,6 +31,8 @@ namespace DeepContract.Game.Loot
         public bool Resting = true;
         /// <summary>Tool charge, 0..1 (the scooter's battery).</summary>
         public float Charge = 1f;
+        /// <summary>Crew slot carrying it (-1 = nobody). Solo play is slot 0.</summary>
+        public int Holder = -1;
 
         public Vector3 Center => Position + new Vector3(0f, Def.HalfHeight * ItemMeshes.DisplayScale(Def), 0f);
 

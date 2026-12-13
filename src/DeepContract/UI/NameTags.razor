@@ -1,0 +1,29 @@
+@implements IDisposable
+@inject GameStateService GameState
+
+@* Co-op: names floating over the other divers. Refreshed faster than the rest of the HUD so they keep up. *@
+
+@if (GameState.InShift && GameState.Coop)
+{
+    @for (int i = 0; i < GameStateService.MaxCrew; i++)
+    {
+        if (!GameState.TagVisible[i]) continue;
+        <div class="name-tag" style="left:@P(GameState.TagX[i]);top:@P(GameState.TagY[i]);border-color:@NetConst.SlotCss[i];opacity:@Fade(GameState.TagDist[i])">
+            @GameState.CrewName[i]<span class="dist">@GameState.TagDist[i] m</span>
+        </div>
+    }
+}
+
+@code {
+    private System.Threading.Timer _timer;
+
+    private static string P(float v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "%";
+    private static string Fade(int dist) => (dist < 40 ? 1f : Math.Max(0.35f, 1f - (dist - 40) / 120f)).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+
+    protected override void OnInitialized()
+    {
+        _timer = new System.Threading.Timer(_ => { if (GameState.Coop) InvokeAsync(StateHasChanged); }, null, 33, 33);
+    }
+
+    public void Dispose() => _timer?.Dispose();
+}

@@ -1,0 +1,109 @@
+@inject GameStateService GameState
+
+@* "Play with friends": your name, host a room, or join one with a code. *@
+
+<div class="dc-panel coop">
+    <div class="dc-head">PLAY WITH FRIENDS</div>
+    <p class="dc-note">Up to 4 divers, one shared run. The host's browser runs the dive; nobody needs an account or a server.</p>
+
+    <div class="dc-row setting @(Focus == 0 ? "sel" : "")" @onmouseover="() => Focus = 0" @onclick="() => FocusName()">
+        <span class="cursor">@(Focus == 0 ? ">" : "")</span>
+        <span class="label">Your name</span>
+        <input class="dc-input" @ref="_nameInput" maxlength="16" placeholder="Diver" value="@GameState.Settings.PlayerName"
+               @onchange="NameChanged" @onfocus="() => { _typing = true; Focus = 0; }" @onblur="() => _typing = false"
+               @onkeydown="NameKey" spellcheck="false" autocomplete="off" />
+    </div>
+
+    <div class="dc-row big @(Focus == 1 ? "sel" : "")" @onmouseover="() => Focus = 1" @onclick="Host">
+        <span class="cursor">@(Focus == 1 ? ">" : "")</span>
+        <span class="label">Host a game</span>
+    </div>
+    <div class="dc-sub">You get a room code to send to your crew.</div>
+
+    <div class="dc-row big @(Focus == 2 ? "sel" : "")" @onmouseover="() => Focus = 2" @onclick="FocusCode">
+        <span class="cursor">@(Focus == 2 ? ">" : "")</span>
+        <span class="label">Join a game</span>
+        <input class="dc-input code" @ref="_codeInput" maxlength="7" placeholder="CODE" value="@_code"
+               @oninput="CodeInput" @onfocus="() => { _typing = true; Focus = 2; }" @onblur="() => _typing = false"
+               @onkeydown="CodeKey" spellcheck="false" autocomplete="off" />
+        <span class="dc-mini @(_code.Length == 6 ? "" : "off")" @onclick="Join" @onclick:stopPropagation="true">JOIN</span>
+    </div>
+
+    <div class="dc-row @(Focus == 3 ? "sel" : "")" @onmouseover="() => Focus = 3" @onclick="() => OnBack.InvokeAsync()">
+        <span class="cursor">@(Focus == 3 ? ">" : "")</span>
+        <span class="label">Back</span>
+    </div>
+
+    <p class="dc-note small">Peer-to-peer connections can be blocked on strict networks (school, office, some mobile data). If joining fails, try another network.</p>
+</div>
+
+@code {
+    [Parameter] public EventCallback OnBack { get; set; }
+
+    private int Focus;
+    private bool _typing;
+    private string _code = "";
+    private ElementReference _nameInput, _codeInput;
+
+    /// <summary>Keyboard / controller navigation from the menu. Returns true to go back.</summary>
+    public bool Nav(NavKey key)
+    {
+        if (_typing) return false; // keys belong to the text box
+        switch (key)
+        {
+            case NavKey.Up: Focus = (Focus + 3) % 4; break;
+            case NavKey.Down: Focus = (Focus + 1) % 4; break;
+            case NavKey.Back: return true;
+            case NavKey.Select:
+                if (Focus == 0) FocusName();
+                else if (Focus == 1) Host();
+                else if (Focus == 2) FocusCode();
+                else return true;
+                break;
+        }
+        return false;
+    }
+
+    private void FocusName() { Focus = 0; _ = _nameInput.FocusAsync(); }
+    private void FocusCode() { Focus = 2; _ = _codeInput.FocusAsync(); }
+
+    private void NameChanged(ChangeEventArgs e)
+    {
+        GameState.Settings.PlayerName = (e.Value?.ToString() ?? "").Trim();
+        GameState.SaveSettings();
+    }
+
+    private void NameKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") { Focus = 1; _typing = false; }
+    }
+
+    private void CodeInput(ChangeEventArgs e) => _code = Clean(e.Value?.ToString());
+
+    private void CodeKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") Join();
+    }
+
+    private static string Clean(string s)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (char c in (s ?? "").ToUpperInvariant())
+            if (char.IsLetterOrDigit(c) && sb.Length < 6) sb.Append(c);
+        return sb.ToString();
+    }
+
+    private void Host()
+    {
+        if (string.IsNullOrWhiteSpace(GameState.Settings.PlayerName)) { GameState.Settings.PlayerName = "Diver"; GameState.SaveSettings(); }
+        GameState.Command = "coop-host";
+    }
+
+    private void Join()
+    {
+        if (_code.Length != 6) { FocusCode(); return; }
+        if (string.IsNullOrWhiteSpace(GameState.Settings.PlayerName)) { GameState.Settings.PlayerName = "Diver"; GameState.SaveSettings(); }
+        _typing = false;
+        GameState.Command = "coop-join:" + _code;
+    }
+}

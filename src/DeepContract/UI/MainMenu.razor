@@ -13,6 +13,11 @@
             </div>
         }
 
+        @if (!string.IsNullOrEmpty(GameState.MenuNotice) && _screen is Screen.Main or Screen.Coop)
+        {
+            <div class="dc-notice" @onclick="ClearNotice">@GameState.MenuNotice</div>
+        }
+
         @switch (_screen)
         {
             case Screen.Main:
@@ -47,6 +52,10 @@
                 </div>
                 break;
 
+            case Screen.Coop:
+                <CoopPanel @ref="_coop" OnBack="ToMain" />
+                break;
+
             case Screen.Settings:
                 <SettingsPanel @ref="_settings" OnBack="ToMain" />
                 break;
@@ -65,10 +74,11 @@
 }
 
 @code {
-    private enum Screen { Main, ConfirmNew, Settings, Help, Runs }
+    private enum Screen { Main, ConfirmNew, Coop, Settings, Help, Runs }
     private Screen _screen;
     private int _focus;
     private SettingsPanel _settings;
+    private CoopPanel _coop;
     private readonly System.Collections.Generic.List<string> _items = new();
 
     protected override bool Visible => GameState.IsRunning && GameState.Phase == GamePhase.Menu && !GameState.NeedsDeviceChoice;
@@ -80,6 +90,7 @@
             _items.Clear();
             if (GameState.HasSave) _items.Add("Continue");
             _items.Add("New run");
+            _items.Add("Play with friends");
             _items.Add("Settings");
             _items.Add("How to play");
             _items.Add("Best runs");
@@ -103,6 +114,9 @@
                 else if (key == NavKey.Select) Confirm(_focus == 0);
                 else if (key == NavKey.Back) ToMain();
                 break;
+            case Screen.Coop:
+                if (_coop != null && _coop.Nav(key)) ToMain();
+                break;
             case Screen.Settings:
                 if (_settings != null && _settings.Nav(key)) ToMain();
                 break;
@@ -122,6 +136,7 @@
                 if (GameState.HasSave) { _screen = Screen.ConfirmNew; _focus = 1; }
                 else GameState.Command = "new-run";
                 break;
+            case "Play with friends": _screen = Screen.Coop; break;
             case "Settings": _screen = Screen.Settings; break;
             case "How to play": _screen = Screen.Help; break;
             case "Best runs": _screen = Screen.Runs; break;
@@ -133,6 +148,8 @@
         if (yes) GameState.Command = "new-run";
         ToMain();
     }
+
+    private void ClearNotice() => GameState.MenuNotice = "";
 
     private void ToMain()
     {
