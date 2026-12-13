@@ -1,0 +1,11 @@
+<Router AppAssembly="@typeof(App).Assembly">
+    <Found Context="routeData">
+        <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />
+    </Found>
+    <NotFound>
+        <PageTitle>Lost at sea</PageTitle>
+        <LayoutView Layout="@typeof(MainLayout)">
+            <p role="alert" class="not-found">Nothing at this depth. <a href="">Return to the boat</a>.</p>
+        </LayoutView>
+    </NotFound>
+</Router>

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>DEEP CONTRACT</title>
+    <!-- The GitHub Pages workflow rewrites this to "/<repo-name>/". Keep it as "/" for local runs. -->
+    <base href="/" />
+    <link rel="icon" href="favicon.ico" />
+    <link href="css/app.css" rel="stylesheet" />
+    <link href="DeepContract.styles.css" rel="stylesheet" />
+</head>
+
+<body>
+    <div id="app">
+        <!-- Loading screen. Blazor replaces the contents of #app once it starts.
+             Blazor updates the --blazor-load-percentage CSS variables as files download. -->
+        <div id="loading">
+            <div class="loading-box">
+                <div class="loading-logo">DEEP CONTRACT</div>
+                <div class="loading-tag">A Company opportunity. Terms and drowning apply.</div>
+                <div class="loading-bar"><div class="loading-fill"></div></div>
+                <div class="loading-text">Pressurising the hull…</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="blazor-error-ui">
+        Something broke below the surface.
+        <a href="" class="reload">Reload</a>
+        <a class="dismiss">✕</a>
+    </div>
+
+    <script src="_framework/blazor.webassembly.js" autostart="false"></script>
+    <script type="module">
+        import { BrotliDecode } from './js/decode.min.js';
+
+        // GitHub Pages can't serve the pre-compressed Brotli (.br) files with the right
+        // Content-Encoding header, so on a deployed site we fetch the .br files ourselves
+        // and decompress them in JS. Downloads are several times smaller this way.
+        // Local dev (dotnet run) serves files directly, so this is skipped there.
+        const useBrotli = location.hostname !== 'localhost' && location.hostname !== '127.0.0.1'
+            && new URLSearchParams(location.search).get('nobr') === null;
+        const brotliTypes = { dotnetwasm: 'application/wasm', assembly: 'application/octet-stream' };
+
+        Blazor.start({
+            loadBootResource: function (type, name, defaultUri, integrity) {
+                if (!useBrotli || !(type in brotliTypes))
+                    return undefined; // default loader
+                return (async function () {
+                    const response = await fetch(defaultUri + '.br', { cache: 'no-cache' });
+                    if (!response.ok)
+                        throw new Error(response.statusText);
+                    const compressed = new Int8Array(await response.arrayBuffer());
+                    const decompressed = BrotliDecode(compressed);
+                    return new Response(decompressed, { headers: { 'content-type': brotliTypes[type] } });
+                })();
+            }
+        });
+    </script>
+
+    <!-- KNI's WebGL / DOM / audio interop scripts. -->
+    <script src="_content/nkast.Wasm.JSInterop/js/JSObject.10.0.3.js"></script>
+    <script src="_content/nkast.Wasm.Dom/js/Window.10.0.3.js"></script>
+    <script src="_content/nkast.Wasm.Dom/js/Document.10.0.3.js"></script>
+    <script src="_content/nkast.Wasm.Dom/js/Navigator.10.0.3.js"></script>
+    <script src="_content/nkast.Wasm.Dom/js/Gamepad.10.0.3.js"></script>
+    <script src="_content/nkast.Wasm.Dom/js/Media.10.0.3.js"></script>
+    <script src="_content/nkast.Wasm.XHR/js/XHR.10.0.3.js"></script>
+    <script src="_content/nkast.Wasm.Canvas/js/Canvas.10.0.3.js"></script>
+    <script src="_content/nkast.Wasm.Canvas/js/CanvasGLContext.10.0.3.js"></script>
+    <script src="_content/nkast.Wasm.Audio/js/Audio.10.0.3.js"></script>
+    <script src="_content/nkast.Wasm.XR/js/XR.10.0.3.js"></script>
+
+    <script>
+        // Game loop: the browser calls us every display frame and we tick the C# game.
+        function tickJS() {
+            window.theInstance.invokeMethod('TickDotNet');
+            window.requestAnimationFrame(tickJS);
+        }
+
+        // Keep the canvas's pixel size matched to its on-screen size.
+        function resizeCanvas() {
+            const canvas = document.getElementById('theCanvas');
+            const holder = document.getElementById('canvasHolder');
+            if (!canvas || !holder) return;
+            canvas.width = holder.clientWidth;
+            canvas.height = holder.clientHeight;
+        }
+
+        window.initRenderJS = (instance) => {
+            window.theInstance = instance;
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+            document.getElementById('theCanvas').addEventListener('contextmenu', e => e.preventDefault());
+            window.requestAnimationFrame(tickJS);
+        };
+
+        // Stop Space/arrow keys and the mouse wheel scrolling the page (e.g. when embedded).
+        window.addEventListener('keydown', function (event) {
+            if ([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].indexOf(event.key) > -1)
+                event.preventDefault();
+        });
+        window.addEventListener('wheel', e => e.preventDefault(), { passive: false });
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,138 @@
+/* Global styles. Component-specific styles live next to each .razor file. */
+
+:root {
+    --dc-yellow: #f4c430;
+    --dc-ink: #d8eef2;
+    --dc-deep: #04121a;
+    --dc-water: #124860;
+}
+
+html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--dc-deep);
+    color: var(--dc-ink);
+    font-family: "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif;
+}
+
+/* ---------- Loading screen (shown while WebAssembly downloads) ---------- */
+
+#loading {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(ellipse at 50% 0%, #1b5d78 0%, var(--dc-water) 25%, var(--dc-deep) 80%);
+}
+
+.loading-box {
+    width: min(420px, 80vw);
+    text-align: center;
+}
+
+.loading-logo {
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: clamp(1.6rem, 5vw, 2.6rem);
+    font-weight: bold;
+    letter-spacing: 0.3em;
+    color: var(--dc-yellow);
+}
+
+.loading-tag {
+    margin: 0.4rem 0 1.6rem;
+    font-size: 0.85rem;
+    opacity: 0.7;
+}
+
+.loading-bar {
+    height: 10px;
+    border: 1px solid rgba(216, 238, 242, 0.4);
+    border-radius: 5px;
+    overflow: hidden;
+    background: rgba(0, 0, 0, 0.35);
+}
+
+.loading-fill {
+    height: 100%;
+    width: var(--blazor-load-percentage, 0%);
+    background: linear-gradient(90deg, #2fa39a, var(--dc-yellow));
+    transition: width 0.2s ease-out;
+}
+
+.loading-text {
+    margin-top: 0.6rem;
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: 0.8rem;
+    opacity: 0.75;
+}
+
+.loading-text::after {
+    content: " " var(--blazor-load-percentage-text, "");
+}
+
+/* ---------- Game canvas + UI layer ---------- */
+
+#canvasHolder {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    background: #000;
+}
+
+#theCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+/* Blazor overlay sits above the canvas. Clicks pass through to the game
+   unless a UI element opts back in with pointer-events: auto. */
+.ui-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 10;
+}
+
+.not-found {
+    padding: 2rem;
+}
+
+.not-found a {
+    color: var(--dc-yellow);
+}
+
+/* ---------- Blazor error bar ---------- */
+
+#blazor-error-ui {
+    display: none;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    padding: 0.6rem 1.25rem;
+    background: #5a1414;
+    color: #fff;
+    z-index: 1000;
+    box-sizing: border-box;
+}
+
+#blazor-error-ui a {
+    color: var(--dc-yellow);
+    margin-left: 1rem;
+}
+
+#blazor-error-ui .dismiss {
+    cursor: pointer;
+    position: absolute;
+    right: 0.75rem;
+    top: 0.5rem;
+}
