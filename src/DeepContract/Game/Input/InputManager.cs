@@ -35,6 +35,12 @@ namespace DeepContract.Game.Input
         private int _wheel, _prevWheel;
         private float _prevStickY, _prevStickX;
 
+        // Touch: what the on-screen controls report (see touch-controls.js).
+        private const float TouchRadiansPerPixel = 0.0048f;
+        private const int TouchUp = 1, TouchDown = 2, TouchUse = 4, TouchInteract = 8, TouchDrop = 16, TouchTorch = 32, TouchPause = 128, TouchSprint = 256;
+        private readonly double[] _touch = new double[6];
+        private bool _touchSeen, _touchShown;
+
         public InputDevice ActiveDevice { get; private set; } = InputDevice.Unknown;
         public bool PointerLocked { get; private set; }
 
@@ -69,6 +75,15 @@ namespace DeepContract.Game.Input
         /// <summary>-1/+1 when cycling slots with the D-pad, else 0.</summary>
         public int SlotCycle;
 
+        /// <summary>Shows the on-screen controls while a touch player is swimming.</summary>
+        public void ShowTouchControls(bool show)
+        {
+            show &= ActiveDevice == InputDevice.Touch;
+            if (show == _touchShown) return;
+            _touchShown = show;
+            TouchBridge.SetActive(show);
+        }
+
         public void SetInitialDevice(InputDevice device)
         {
             if (ActiveDevice == InputDevice.Unknown) ActiveDevice = device;
@@ -93,6 +108,10 @@ namespace DeepContract.Game.Input
             PointerLocked = BrowserInput.IsPointerLocked();
 
             DetectDevice(mouseActive || mdx != 0f || mdy != 0f, touched);
+            if (touched) _touchSeen = true;
+            if (_touchSeen) TouchBridge.Read(_touch);
+            else Array.Clear(_touch);
+            int touchHeld = (int)_touch[4], touchPressed = (int)_touch[5];
 
             // Only ask for pointer lock while actually playing with a mouse.
             BrowserInput.SetWantPointerLock(gameplayActive && ActiveDevice == InputDevice.KeyboardMouse);
@@ -105,6 +124,7 @@ namespace DeepContract.Game.Input
             ConfirmPressed = Pressed(Keys.Enter) || Pressed(Keys.E) || Pressed(Keys.Space)
                 || (_pad.IsConnected && (PadPressed(Buttons.A) || PadPressed(Buttons.Start)));
             ReadMenu();
+            PausePressed |= (touchPressed & TouchPause) != 0;
             UsePressed = UseHeld = false;
             if (!gameplayActive) return;
 
@@ -167,6 +187,24 @@ namespace DeepContract.Game.Input
                 float speed = StickLookSpeed * settings.GamepadSensitivity * dt;
                 Look.X += Curve(rs.X) * speed;
                 Look.Y += Curve(rs.Y) * speed * invert;
+            }
+
+            // --- Touch ---
+            if (_touchSeen)
+            {
+                Move.X += (float)_touch[0];
+                Move.Z += (float)_touch[1];
+                if ((touchHeld & TouchUp) != 0) Move.Y += 1f;
+                if ((touchHeld & TouchDown) != 0) Move.Y -= 1f;
+                Sprint |= (touchHeld & TouchSprint) != 0;
+                UseHeld |= (touchHeld & TouchUse) != 0;
+                UsePressed |= (touchPressed & TouchUse) != 0;
+                InteractPressed |= (touchPressed & TouchInteract) != 0;
+                DropPressed |= (touchPressed & TouchDrop) != 0;
+                TorchPressed |= (touchPressed & TouchTorch) != 0;
+                float k = TouchRadiansPerPixel * settings.MouseSensitivity;
+                Look.X += (float)_touch[2] * k;
+                Look.Y -= (float)_touch[3] * k * invert;
             }
 
             Move.X = MathHelper.Clamp(Move.X, -1f, 1f);

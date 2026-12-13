@@ -66,6 +66,7 @@
                 if (p && p.catch) p.catch(() => { });
             } catch { }
         },
+        isHidden() { return document.hidden; },
         takeTouched() { const v = state.touched; state.touched = false; return v; },
         takeMouseActivity() { const v = state.mouseActive; state.mouseActive = false; return v; },
         setRenderScale(scale) {
@@ -91,6 +92,12 @@
         if (e.pointerType === 'touch' || e.pointerType === 'pen') state.touched = true;
         else if (e.target === canvas()) state.mouseActive = true;
     }, { passive: true });
+
+    // KNI's own touch handling (on window) cancels touchend, which stops the browser from
+    // turning a tap into a click on the menus. The game reads touch through its own
+    // on-screen controls (touch-controls.js), so keep touch events from reaching it.
+    for (const t of ['touchstart', 'touchmove', 'touchend', 'touchcancel'])
+        document.addEventListener(t, (e) => e.stopPropagation(), { passive: true });
 
     // Pointer Lock may only be requested from a user gesture, so do it on click.
     document.addEventListener('click', (e) => {

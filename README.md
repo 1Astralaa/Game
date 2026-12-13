@@ -6,7 +6,18 @@ You're a contract diver for a cheerful, faceless deep-sea salvage Company. Swim 
 
 Written in **C#** with **KNI** (a MonoGame/XNA-compatible framework) compiled to **WebAssembly + WebGL**. All art is generated in code. Hosted free on **GitHub Pages**.
 
-> **Status: Milestone 7 of 8.** You can swim around a procedurally generated dive site: a shallow reef, a kelp forest, wrecks you can swim inside, a cliff and the abyss. There's the Company boat, a torch with a battery, and fog and darkness that deepen with depth. Your air runs out: surface or find an air vent before you drown. Salvage is scattered everywhere. Carry it back (heavy things slow you down and cost air), hand it in to meet your quota, and spend the money at the boat terminal on better gear. Five kinds of creature live down there, and the shop sells flares, noise-makers, a stun harpoon and a sonar pinger to deal with them. The whole run loop is in: a title screen, 12-hour shifts, three days per contract, a performance review, harder contracts at new dive sites, getting let go, saved runs and a best-runs table. **Co-op is in: up to 4 divers in one run, joined with a room code, no accounts or servers.** Polish, audio and performance work come next.
+> **Status: complete (all 8 milestones).** Single player and co-op for up to 4, on keyboard and mouse, controller or touch screen.
+
+**What's in it**
+
+- **A dive site built from a seed:** a shallow reef, a kelp forest, wrecks you can swim inside, a cliff and the abyss. Fog, darkness and caustics change with depth.
+- **Air is the clock:** surface or find a vent before you drown. Sprinting, depth, weight and fear all burn it faster.
+- **Salvage and the shop:** carry salvage back to meet the Company's quota, then spend the money at the boat terminal on tanks, a suit, a scooter, a winch basket and tools.
+- **Five creatures,** each beaten a different way, plus flares, noise-makers, a stun harpoon and sonar to deal with them.
+- **The run:** 12-hour shifts and 3-day contracts. A sarcastic performance review, then harder contracts at new sites until you're let go. Saved runs and a best-runs table.
+- **Co-op for 1–4 players** with a room code: no accounts, no game server.
+- **Sound** synthesised live in the browser: ambience, breathing, a heartbeat, alarms, creature calls and the Company's favourite "ka-ching".
+- **Performance:** Low / Medium / High quality, plus optional automatic resolution to hold 60 FPS.
 
 **Play it:** `https://<username>.github.io/<repo-name>/` (for this repo: https://1astralaa.github.io/Game/)
 
@@ -14,7 +25,9 @@ Written in **C#** with **KNI** (a MonoGame/XNA-compatible framework) compiled to
 
 ## Running it locally
 
-**You need:** the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (the current long-term-support release). No extra workloads are needed; the WebAssembly bits are downloaded from NuGet automatically.
+**You need:** the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (the current long-term-support release). The WebAssembly bits are downloaded from NuGet automatically.
+
+Optional: `dotnet workload install wasm-tools` makes a smaller release build, by relinking the WebAssembly runtime. The deploy workflow does this.
 
 ```bash
 dotnet run --project src/DeepContract
@@ -43,13 +56,13 @@ The workflow in `.github/workflows/deploy.yml` builds and deploys the game on ev
 **One-time setup:** in your GitHub repo, go to **Settings → Pages → Build and deployment → Source** and choose **GitHub Actions**.
 
 What the workflow does:
-1. Installs .NET 10 and runs `dotnet publish -c Release` (trimmed, with pre-compressed Brotli files).
+1. Installs .NET 10 and the `wasm-tools` workload, then runs `dotnet publish -c Release`. The output is trimmed, relinked and pre-compressed with Brotli.
 2. Rewrites `<base href="/">` in `index.html` to `/<repo-name>/` so files load from the project URL.
 3. Adds an empty `.nojekyll` file so GitHub Pages serves the `_framework` folder.
 4. Copies `index.html` to `404.html` as a fallback.
 5. Uploads and deploys with the official `actions/upload-pages-artifact` and `actions/deploy-pages` actions.
 
-GitHub Pages can't serve Brotli-compressed files with the right headers, so the page downloads the small `.br` files and decompresses them in the browser. The download is about 2.5 MB instead of about 7 MB. To skip this when debugging, add `?nobr` to the URL.
+GitHub Pages can't serve Brotli-compressed files with the right headers, so the page downloads the small `.br` files and decompresses them in the browser. The whole game is about 2.2 MB to download. To skip this when debugging, add `?nobr` to the URL.
 
 ---
 
@@ -74,9 +87,24 @@ On first launch the game asks which device you're playing on. After that it swit
 | Terminal | W/S or arrows, Enter to buy, E to close | D-pad, A to buy, B to close |
 | Cycle graphics quality (Low / Medium / High) | F2 | Back / View |
 | Carry on after dying | E or Enter | A |
-| Co-op, after dying: switch which crewmate you watch | ← / → or left click | D-pad left / right or RT |
+| Co-op, after dying: switch which crewmate you watch | ← / → or click the "watching" banner | D-pad left / right |
 
-Touch controls (phones and tablets) are planned for a later milestone. For now, touch players see a note asking them to use a keyboard or controller.
+**Touch (phones and tablets).** Play in landscape; the game asks you to turn the phone sideways. The ⛶ button goes full screen.
+
+| Action | Touch |
+|---|---|
+| Swim | Put your left thumb down anywhere on the left side and drag (a stick appears where you touch) |
+| Sprint | Push the stick past its edge (the ring turns yellow) |
+| Look | Drag with your right thumb anywhere on the right side |
+| Ascend / descend | ▲ / ▼ (hold) |
+| Use the item in your hand | USE (hold for the scooter) |
+| Interact / drop / torch | E / DROP / TORCH |
+| Inventory slots | Tap a slot at the bottom of the screen |
+| Pause | ❚❚ |
+| Menus, terminal, death screen | Tap |
+| Co-op, after dying: switch who you watch | Tap the "watching" banner |
+
+Look speed follows **Settings → Mouse sensitivity**.
 
 **Testing tips** (paste these into the browser's developer console, F12):
 
@@ -97,6 +125,8 @@ Touch controls (phones and tablets) are planned for a later milestone. For now, 
 | Show the run state (phase, day, hour, quota...) | `DotNet.invokeMethod('DeepContract', 'DebugRun')` |
 | Don't pause when the pointer isn't locked | `DotNet.invokeMethod('DeepContract', 'DebugNoPause', true)` |
 | Co-op: your role, slot and where each crewmate is | `DotNet.invokeMethod('DeepContract', 'DebugCrew')` |
+| Memory allocated inside the game loop since the last call | `DotNet.invokeMethod('DeepContract', 'DebugAlloc')` |
+| Audio state and current loudness | `dcAudio.status()`, `dcAudio.level()` |
 
 The boat is at x = 0 and the seabed falls away towards +x.
 
@@ -174,7 +204,7 @@ Starting money is $150. Prices, values and the quota are all in `Game/Company/Sh
 - **Saving:** the run is saved in your browser at the start of each day (money, upgrades, tools, which salvage you've already taken). Quitting mid-day loses that day's progress.
 - **Best runs:** finished runs go into a top-10 table by money earned. The termination letter tells you if you placed.
 - **Pause:** Esc (or Start on a controller). On a keyboard and mouse the game also pauses whenever it loses the pointer. The world stops while paused.
-- **Settings** (saved automatically): graphics quality, mouse and controller sensitivity, invert look, field of view, what death does in single player, a performance read-out, and the control device.
+- **Settings** (saved automatically): graphics quality, master / effects / ambience volume, mouse and controller sensitivity, invert look, field of view, what death does in single player, "keep frame rate smooth" (auto resolution), a performance read-out, and the control device.
 
 ---
 
@@ -197,6 +227,30 @@ The creature numbers (speeds, senses, damage) live in `Game/Creatures/CreatureTy
 
 ---
 
+## Sound
+
+There are no audio files. Every sound is synthesised live with the browser's Web Audio API, from oscillators, filtered noise and envelopes (`wwwroot/js/audio-bridge.js`).
+
+- **Ambience:** waves and wind at the surface. Underwater, a rumble and hum that deepen as you go down, with everything muffled more the deeper you are.
+- **You:** a regulator hiss and a stream of bubbles with every breath (faster when you sprint or panic, silent while you hold your breath). A heartbeat when you're scared or short of air. A beeping gauge below 25% air.
+- **The world:** each creature has its own call and attack sound, positioned left/right and fading with distance. The Leviathan is a sub-bass you feel before you see it. Flares, harpoons, sonar, the winch, the boat's horn (17:00 and departure) and the Company's "ka-ching" when salvage is handed in, including your crewmates' salvage in co-op.
+- **Volumes:** Settings → Master / Effects / Ambience. Sound fades out when the tab is hidden.
+- Browsers only start audio after a click, tap or key press. A controller-only player hears nothing until they press a key or click once.
+
+The C# side (`Game/Audio/GameAudio.cs`) mostly watches the game state for changes. So the same code makes the sounds in single player and for every diver in co-op.
+
+---
+
+## Performance
+
+- **Target: 60 FPS.** The game loop allocates no memory per frame: `DebugAlloc` reports about 0–20 bytes per frame while diving. So the garbage collector never causes stutter. On a desktop CPU a frame of game logic and draw calls takes about 3–6 ms.
+- **Quality levels** (F2 / Back, or Settings): Low, Medium and High change draw distance, particle counts, light shafts and render resolution (0.75×, 1×, 1.5×).
+- **Keep frame rate smooth** (on by default): if the frame rate stays under 50, the render resolution drops a step (down to 55%). It climbs back when there's headroom. Turn on "Show performance stats" to see FPS, CPU time and the resolution in use.
+- **Download:** about 2.2 MB, cached by the browser after the first visit.
+- Everything is generated at startup (world, meshes, shaders), which takes a second or two on the "Charting the seabed…" screen.
+
+---
+
 ## Project layout
 
 ```
@@ -211,12 +265,14 @@ src/DeepContract/
     World/       seeded noise, seabed, props (rock, coral, kelp), wrecks, colliders, the boat
     Rendering/   camera, meshes, atmosphere, particles, renderer
       Shaders/   GLSL shaders, packed into KNI effects at startup (no content pipeline)
+    Audio/       what you hear: watches game state, positions sounds, feeds the synthesiser
     Creatures/   the shared creature brain and senses, the five creatures, their meshes and renderer, noise, flares and noise-makers
     Net/         co-op: the JS bridge, binary messages, the protocol, crewmates and their remote "prey" proxies
   UI/            Blazor (HTML/CSS) components drawn over the game canvas
   Pages/         the page that hosts the canvas and runs the game loop
   wwwroot/       index.html, CSS, data files
-    js/          input-bridge.js (pointer lock, touch detection); net-bridge.js (rooms and messages);
+    js/          input-bridge.js (pointer lock, device detection); touch-controls.js (on-screen stick and buttons);
+                 audio-bridge.js (the synthesiser); net-bridge.js (rooms and messages);
                  trystero-nostr.js (bundled Trystero, MIT); KNI support scripts
 .github/workflows/deploy.yml   build + deploy to GitHub Pages
 ```
@@ -267,4 +323,16 @@ Friends can also join in the middle of a shift. They start at the boat.
 ## Known limitations
 
 - Needs a browser with WebGL and WebAssembly (any recent Chrome, Edge, Firefox or Safari).
-- The first load downloads about 2.5 MB. After that the browser caches it.
+- Co-op uses peer-to-peer WebRTC. Some strict networks (school, office, some mobile data) block it. If joining fails, try another network.
+- The co-op host must keep the game open: the dive runs in their browser.
+- Touch controls need landscape. Very small phones are cramped.
+- Controller-only players need one click or key press before sound starts (a browser rule).
+
+---
+
+## Credits and licences
+
+- Game code: this repository.
+- [KNI](https://github.com/kniEngine/kni) (MonoGame/XNA-compatible framework) and [.NET](https://github.com/dotnet/runtime): open source, see their repositories for licence terms.
+- [Trystero](https://github.com/dmotz/trystero) 0.27.0 and its `@noble` dependencies, bundled in `wwwroot/js/trystero-nostr.js`: MIT licence (the notice is kept at the top of the file).
+- No third-party art or audio: every model, texture and sound is generated in code.

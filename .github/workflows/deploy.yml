@@ -27,7 +27,12 @@ jobs:
         with:
           dotnet-version: '10.0.x' # latest .NET 10 patch (LTS)
 
-      - name: Publish (Release, trimmed, pre-compressed)
+      # Lets the publish relink the WebAssembly runtime without the parts the game doesn't
+      # use: about half a megabyte less to download.
+      - name: Install the WebAssembly build tools
+        run: dotnet workload install wasm-tools
+
+      - name: Publish (Release, trimmed, relinked, pre-compressed)
         run: >
           dotnet publish src/DeepContract/DeepContract.csproj
           -c Release -o publish

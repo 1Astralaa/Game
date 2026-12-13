@@ -75,7 +75,12 @@
             ? "The dive runs on your machine, so everyone goes back to the title screen. The run is saved at the start of each day."
             : "Anything in your hands drops where you are. The crew carries on without you.";
 
-    private string Keys => GameState.ActiveDevice == InputDevice.Gamepad ? "A choose · B back · Start resumes" : "Click Resume (or press Enter) to take the mouse back";
+    private string Keys => GameState.ActiveDevice switch
+    {
+        InputDevice.Gamepad => "A choose · B back · Start resumes",
+        InputDevice.Touch => "Tap Resume to carry on",
+        _ => "Click Resume (or press Enter) to take the mouse back",
+    };
 
     protected override void OnNav(NavKey key)
     {

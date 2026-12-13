@@ -95,6 +95,8 @@ namespace DeepContract.Game.Core
         public float Fps;
         /// <summary>Average milliseconds of game CPU work per frame.</summary>
         public float CpuFrameMs;
+        /// <summary>Render resolution actually in use (quality level times auto resolution).</summary>
+        public float RenderScale = 1f;
         public int ChunksDrawn;
 
         // ---- Diver ----
@@ -270,6 +272,10 @@ namespace DeepContract.Game.Core
         public bool Spectating;
         /// <summary>Slot being watched (-1 = nobody left alive).</summary>
         public int SpectateSlot = -1;
+        /// <summary>The spectate banner was tapped / clicked: watch the next diver.</summary>
+        public bool SpectateNext;
+        /// <summary>An inventory slot tapped on the HUD (touch), or -1.</summary>
+        public int SlotRequest = -1;
 
         /// <summary>Shows a short Company message on the HUD.</summary>
         public void ShowToast(string text, bool urgent = false)

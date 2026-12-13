@@ -29,6 +29,9 @@ namespace DeepContract.Game.Input
         [JSImport("globalThis.dcInput.takeMouseActivity")]
         internal static partial bool TakeMouseActivity();
 
+        [JSImport("globalThis.dcInput.isHidden")]
+        internal static partial bool IsHidden();
+
         [JSImport("globalThis.dcInput.setRenderScale")]
         internal static partial void SetRenderScale(double scale);
     }

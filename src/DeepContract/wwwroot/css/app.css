@@ -374,3 +374,110 @@ html, body {
 }
 .name-tag .dist { margin-left: 6px; opacity: 0.6; font-size: 0.7rem; }
 .paper .hint.waiting { font-size: 0.9rem; opacity: 0.8; margin-top: 14px; font-style: italic; }
+
+/* ---------- Touch controls (phones and tablets) ---------- */
+#touch-ui {
+    position: fixed;
+    inset: 0;
+    z-index: 5; /* under the Blazor UI layer, whose menus take touches first */
+    display: none;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    font-family: "Consolas", "Courier New", monospace;
+}
+#touch-ui.active { display: block; }
+#touch-ui .t-stick {
+    position: absolute;
+    width: 116px;
+    height: 116px;
+    margin: -58px 0 0 -58px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.25);
+    background: rgba(4, 16, 24, 0.25);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s;
+}
+#touch-ui .t-stick.on { opacity: 1; }
+#touch-ui .t-stick.sprint { border-color: var(--dc-yellow); }
+#touch-ui .t-knob {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    background: rgba(216, 238, 242, 0.5);
+    transform: translate(-50%, -50%);
+}
+#touch-ui .t-btn {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 0.8rem;
+    letter-spacing: 0.05em;
+    background: rgba(4, 16, 24, 0.45);
+    border: 2px solid rgba(216, 238, 242, 0.35);
+}
+#touch-ui .t-btn.on { background: rgba(244, 196, 48, 0.35); border-color: var(--dc-yellow); }
+#touch-ui .t-use { right: 24px; bottom: 120px; width: 78px; height: 78px; font-size: 1rem; border-color: rgba(244, 196, 48, 0.6); }
+#touch-ui .t-interact { right: 116px; bottom: 150px; font-size: 1.2rem; }
+#touch-ui .t-drop { right: 116px; bottom: 82px; font-size: 0.7rem; }
+#touch-ui .t-torch { right: 186px; bottom: 116px; font-size: 0.65rem; }
+#touch-ui .t-up { right: 24px; bottom: 270px; }
+#touch-ui .t-down { right: 24px; bottom: 206px; width: 58px; height: 58px; }
+#touch-ui .t-pause { right: 290px; top: 12px; width: 44px; height: 44px; border-radius: 8px; }
+#touch-ui .t-full { right: 342px; top: 12px; width: 44px; height: 44px; border-radius: 8px; font-size: 1.1rem; }
+#touch-ui .t-help {
+    position: absolute;
+    left: 50%;
+    bottom: 8px;
+    transform: translateX(-50%);
+    font-size: 0.7rem;
+    opacity: 0.55;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+/* Small landscape screens (phones): shrink the HUD and menus to fit. */
+@media (max-height: 520px) {
+    .ui-layer { zoom: 0.62; }
+    #touch-ui .t-btn { transform: scale(0.85); }
+    #touch-ui .t-up { bottom: 272px; }
+    #touch-ui .t-down { bottom: 212px; }
+    #touch-ui .t-pause, #touch-ui .t-full { top: 6px; left: auto; margin-left: 0; }
+    #touch-ui .t-pause { right: 168px; }
+    #touch-ui .t-full { right: 218px; }
+    #touch-ui .t-help { display: none; }
+}
+@media (min-height: 521px) and (max-height: 760px) and (pointer: coarse) {
+    .ui-layer { zoom: 0.8; }
+}
+
+/* Phones held upright: ask for landscape. */
+.rotate-note { display: none; }
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 900px) {
+    .rotate-note {
+        display: flex;
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 30px;
+        background: #04121a;
+        color: #d8eef2;
+        font-family: "Consolas", "Courier New", monospace;
+        font-size: 1.1rem;
+        line-height: 1.6;
+    }
+}
+.help .credits { font-size: 0.72rem; opacity: 0.55; margin: 0 0 6px; }

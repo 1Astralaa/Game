@@ -852,7 +852,16 @@
     background: rgba(4, 16, 24, 0.7);
     border-top: 2px solid #40d9cc;
     font-family: "Consolas", "Courier New", monospace;
-    pointer-events: none;
+    pointer-events: auto;
+    cursor: pointer;
 }
 .spectate .who { letter-spacing: 0.2em; font-size: 1rem; }
 .spectate .how { font-size: 0.75rem; opacity: 0.75; margin-top: 3px; }
+
+/* Touch: inventory slots can be tapped. */
+.slot.tap { pointer-events: auto; cursor: pointer; }
+
+/* Phones: drop the depth gauge (the number stays) to make room for the touch buttons. */
+@media (max-height: 520px) {
+    .depth-gauge, .depth-panel .small { display: none; }
+}

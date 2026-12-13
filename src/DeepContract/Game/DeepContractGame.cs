@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using DeepContract.Game.Audio;
 using DeepContract.Game.Company;
 using DeepContract.Game.Core;
 using DeepContract.Game.Creatures;
@@ -40,6 +41,7 @@ namespace DeepContract.Game
         private readonly Torch _torch = new Torch();
         private readonly SalvageSystem _salvage = new SalvageSystem();
         private readonly CreatureDirector _creatures = new CreatureDirector();
+        private GameAudio _audio;
         private DiverPrey _prey;
 
         private GameWorld _world;
@@ -165,6 +167,7 @@ namespace DeepContract.Game
             _currentState = state;
             _currentGame = this;
             _recentlyReleased = RecentlyReleased;
+            _audio = new GameAudio(state);
             _graphics = new GraphicsDeviceManager(this)
             {
                 GraphicsProfile = GraphicsProfile.HiDef,
@@ -244,6 +247,8 @@ namespace DeepContract.Game
             bool gameplay = !_state.NeedsDeviceChoice && alive && !terminal && !_padPaused && !coopPaused;
             _input.Update(dt, settings, gameplay);
             if (_input.PausePressed && alive && !terminal) _padPaused = !_padPaused;
+            if (_state.SlotRequest >= 0) { if (gameplay) _input.SlotPressed = _state.SlotRequest; _state.SlotRequest = -1; }
+            _input.ShowTouchControls(_state.Phase == GamePhase.Diving && !terminal && !_padPaused && !IsPaused && (alive || _spectating));
             ApplyDebugRequests();
             bool paused = IsPaused;
             _state.Paused = paused;
@@ -621,9 +626,39 @@ namespace DeepContract.Game
 
         private void ApplyRenderScale(float scale)
         {
+            if (_state.Settings.AutoResolution) scale *= _autoScale;
+            scale = MathF.Round(scale * 20f) / 20f;
+            _state.RenderScale = scale;
             if (scale == _appliedRenderScale) return;
             _appliedRenderScale = scale;
             BrowserInput.SetRenderScale(scale);
+        }
+
+        // Auto resolution: render a little smaller when the frame rate sags, recover when it's back.
+        private float _autoScale = 1f;
+        private int _slowWindows, _fastWindows;
+
+        private void AdaptResolution(float fps)
+        {
+            bool busy = _state.IsRunning && _state.Phase == GamePhase.Diving && !_state.Paused;
+            if (!_state.Settings.AutoResolution || !busy || BrowserInput.IsHidden())
+            {
+                _slowWindows = _fastWindows = 0;
+                return;
+            }
+            if (fps < 50f) { _slowWindows++; _fastWindows = 0; }
+            else if (fps >= 57f) { _fastWindows++; _slowWindows = 0; }
+            else { _slowWindows = 0; _fastWindows = 0; }
+            if (_slowWindows >= 3 && _autoScale > 0.55f)
+            {
+                _autoScale = MathF.Max(0.55f, _autoScale - 0.1f);
+                _slowWindows = 0;
+            }
+            else if (_fastWindows >= 8 && _autoScale < 1f)
+            {
+                _autoScale = MathF.Min(1f, _autoScale + 0.05f);
+                _fastWindows = 0;
+            }
         }
 
         private void Publish(GameTime gameTime)
@@ -634,6 +669,7 @@ namespace DeepContract.Game
             if (_fpsTimer >= 0.5)
             {
                 _state.Fps = (float)(_fpsFrames / _fpsTimer);
+                AdaptResolution(_state.Fps);
                 _state.CpuFrameMs = (float)(_cpuAccumMs / _fpsFrames);
                 _cpuAccumMs = 0;
                 _fpsFrames = 0;
@@ -684,6 +720,7 @@ namespace DeepContract.Game
             _state.CreaturesDrawn = _renderer.CreaturesDrawn;
             PublishCreatures();
             PublishCrew();
+            _audio.Update(MathF.Min((float)gameTime.ElapsedGameTime.TotalSeconds, 0.1f), _camera, _creatures);
         }
 
         private void PublishCreatures()

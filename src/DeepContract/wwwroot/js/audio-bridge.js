@@ -1,0 +1,521 @@
+// DEEP CONTRACT: procedural audio. Every sound is synthesised with the Web Audio API at
+// runtime (oscillators, filtered noise, envelopes): there are no sound files.
+//
+// The C# side (Game/Audio/GameAudio.cs) calls, through [JSImport]:
+//   dcAudio.frame(view)            once per frame: depth, air, pulse, fear... (a Float64 view)
+//   dcAudio.play(id, vol, pan, pitch, muffle)   a one-shot sound effect
+//   dcAudio.setVolumes(master, effects, ambience)
+// Browsers only allow audio after a click or key press, so the context starts on the first one.
+(function () {
+    'use strict';
+
+    // Frame slots (keep in step with GameAudio.cs).
+    const F_IN_GAME = 0, F_UNDERWATER = 1, F_DEPTH = 2, F_SPEED = 3, F_SPRINT = 4, F_AIR = 5,
+        F_OUT_OF_AIR = 6, F_PULSE = 7, F_FEAR = 8, F_LEVI = 9, F_SWARM = 10, F_SCOOTER = 11,
+        F_VENT = 12, F_DEAD = 13, F_DUCK = 14, F_GRABBED = 15, F_COUNT = 16;
+
+    // Sound ids (keep in step with SfxId in Sfx.cs).
+    const S = {
+        UiMove: 0, UiSelect: 1, UiBack: 2, Memo: 3, MemoUrgent: 4, Torch: 5, PickUp: 6, Drop: 7,
+        Deposit: 8, Buy: 9, Denied: 10, Winch: 11, Flare: 12, NoiseMaker: 13, Harpoon: 14,
+        HarpoonHit: 15, Sonar: 16, Hurt: 17, Grab: 18, BreakFree: 19, Death: 20, Horn: 21,
+        Splash: 22, Gasp: 23, Canister: 24, Bell: 25, JawCry: 26, JawSnap: 27, Skitter: 28,
+        Creak: 29, Click: 30, LeviMoan: 31, LeviRoar: 32, Stun: 33, Bubbles: 34, Terminal: 35,
+    };
+    const UI_SOUNDS = new Set([S.UiMove, S.UiSelect, S.UiBack, S.Memo, S.MemoUrgent, S.Terminal, S.Denied, S.Buy]);
+
+    const f = new Float64Array(F_COUNT);
+    const vol = { master: 0.8, effects: 1, ambience: 0.8 };
+    let ctx = null;
+    let meter = null, out, master, ui, sfx, water, amb, noiseBuf, brownBuf;
+    const layers = {};
+    let nextBreath = 0, nextBeat = 0, nextAlarm = 0, nextVentBubble = 0;
+    let lastFrame = 0, hidden = false;
+
+    // ---------- Setup ----------
+
+    function ensure() {
+        if (ctx) return true;
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return false;
+        try { ctx = new AC({ latencyHint: 'interactive' }); } catch { return false; }
+
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.25;
+        comp.connect(ctx.destination);
+        out = ctx.createGain(); out.gain.value = 0; out.connect(comp);       // fades in, mutes when hidden
+        meter = ctx.createAnalyser(); meter.fftSize = 2048; comp.connect(meter);
+        master = ctx.createGain(); master.connect(out);
+        ui = ctx.createGain(); ui.connect(master);
+        water = ctx.createBiquadFilter(); water.type = 'lowpass'; water.frequency.value = 18000; water.Q.value = 0.5;
+        water.connect(master);
+        sfx = ctx.createGain(); sfx.connect(water);
+        amb = ctx.createGain(); amb.connect(master);
+
+        noiseBuf = makeNoise(false);
+        brownBuf = makeNoise(true);
+        buildAmbience();
+        applyVolumes();
+        out.gain.setTargetAtTime(1, ctx.currentTime, 0.4);
+        return true;
+    }
+
+    function makeNoise(brown) {
+        const len = ctx.sampleRate * 3;
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        let last = 0;
+        for (let i = 0; i < len; i++) {
+            const w = Math.random() * 2 - 1;
+            if (brown) { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; } else d[i] = w;
+        }
+        return buf;
+    }
+
+    function loopNoise(brown) {
+        const s = ctx.createBufferSource();
+        s.buffer = brown ? brownBuf : noiseBuf;
+        s.loop = true;
+        s.loopStart = Math.random();
+        s.start(0, Math.random() * 2);
+        return s;
+    }
+
+    function filter(type, freq, q) {
+        const fl = ctx.createBiquadFilter();
+        fl.type = type; fl.frequency.value = freq; if (q !== undefined) fl.Q.value = q;
+        return fl;
+    }
+
+    function gain(v) { const g = ctx.createGain(); g.gain.value = v; return g; }
+
+    function osc(type, freq) { const o = ctx.createOscillator(); o.type = type; o.frequency.value = freq; o.start(); return o; }
+
+    /** A slow wobble added onto an AudioParam. */
+    function lfo(param, rate, depth) {
+        const o = osc('sine', rate), g = gain(depth);
+        o.connect(g); g.connect(param);
+    }
+
+    function buildAmbience() {
+        // The deep: brown-noise rumble plus a low hum that grows with depth.
+        const deep = gain(0);
+        const rumble = loopNoise(true), rf = filter('lowpass', 260, 0.7);
+        lfo(rf.frequency, 0.07, 90);
+        rumble.connect(rf); rf.connect(deep);
+        const hum = gain(0);
+        for (const hz of [41, 41.7, 61.5]) { const o = osc('sine', hz); o.connect(hum); }
+        hum.connect(deep);
+        deep.connect(amb);
+        layers.deep = deep; layers.hum = hum;
+
+        // Surface: waves swelling and breaking, a little wind.
+        const surf = gain(0);
+        const wave = loopNoise(false), wf = filter('bandpass', 520, 0.6), wg = gain(0.5);
+        lfo(wg.gain, 0.11, 0.35);
+        lfo(wf.frequency, 0.05, 220);
+        wave.connect(wf); wf.connect(wg); wg.connect(surf);
+        const wind = loopNoise(false), windf = filter('highpass', 2500, 0.5), windg = gain(0.05);
+        lfo(windg.gain, 0.23, 0.03);
+        wind.connect(windf); windf.connect(windg); windg.connect(surf);
+        surf.connect(amb);
+        layers.surf = surf;
+
+        // Water rushing past while swimming.
+        const swish = gain(0), sw = loopNoise(false), swf = filter('bandpass', 700, 0.8);
+        sw.connect(swf); swf.connect(swish); swish.connect(sfx);
+        layers.swish = swish; layers.swishFilter = swf;
+
+        // Dread: a dissonant pad that creeps in with fear.
+        const dread = gain(0), df = filter('lowpass', 700);
+        for (const hz of [55, 58.3, 82.4]) { const o = osc('triangle', hz); o.connect(df); }
+        const high = osc('sine', 1244); lfo(high.frequency, 5.5, 9);
+        const hg = gain(0.05); high.connect(hg); hg.connect(df);
+        df.connect(dread); dread.connect(amb);
+        layers.dread = dread;
+
+        // The Leviathan: a sub-bass presence you feel before you see.
+        const levi = gain(0), lf = filter('lowpass', 110, 1.5);
+        for (const hz of [27.5, 30.9, 36.7]) { const o = osc('sawtooth', hz); o.connect(lf); }
+        lfo(lf.frequency, 0.13, 40);
+        lf.connect(levi); levi.connect(amb);
+        layers.levi = levi;
+
+        // Reef shivers: a swarm of tiny clicking mouths.
+        const swarm = gain(0), sn = loopNoise(false), sf = filter('bandpass', 3200, 6), sam = gain(0.5);
+        const am = osc('square', 31); const amg = gain(0.5); am.connect(amg); amg.connect(sam.gain);
+        sn.connect(sf); sf.connect(sam); sam.connect(swarm); swarm.connect(sfx);
+        layers.swarm = swarm;
+
+        // Scooter motor.
+        const scooter = gain(0), mo = osc('sawtooth', 92), mf = filter('lowpass', 520, 2);
+        lfo(mo.frequency, 9, 3);
+        mo.connect(mf); mf.connect(scooter); scooter.connect(sfx);
+        layers.scooter = scooter;
+
+        // Vent: a steady roar of rising bubbles.
+        const vent = gain(0), vn = loopNoise(false), vf = filter('bandpass', 380, 1.2);
+        vn.connect(vf); vf.connect(vent); vent.connect(sfx);
+        layers.vent = vent;
+    }
+
+    function applyVolumes() {
+        if (!ctx) return;
+        const t = ctx.currentTime;
+        master.gain.setTargetAtTime(vol.master, t, 0.05);
+        sfx.gain.setTargetAtTime(vol.effects, t, 0.05);
+        ui.gain.setTargetAtTime(vol.effects * 0.8, t, 0.05);
+        amb.gain.setTargetAtTime(vol.ambience, t, 0.05);
+    }
+
+    // ---------- Building blocks for one-shots ----------
+
+    /** An oscillator sweeping f0 -> f1 with an attack/decay envelope. */
+    function tone(dest, t, type, f0, f1, dur, g, attack) {
+        const o = ctx.createOscillator(), e = ctx.createGain();
+        o.type = type;
+        o.frequency.setValueAtTime(f0, t);
+        if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + dur);
+        const a = attack || 0.005;
+        e.gain.setValueAtTime(0.0001, t);
+        e.gain.exponentialRampToValueAtTime(g, t + a);
+        e.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(e); e.connect(dest);
+        o.start(t); o.stop(t + dur + 0.05);
+    }
+
+    /** Filtered noise with an envelope; the filter can sweep f0 -> f1. */
+    function hiss(dest, t, type, f0, f1, q, dur, g, attack, brown) {
+        const s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), e = ctx.createGain();
+        s.buffer = brown ? brownBuf : noiseBuf;
+        fl.type = type; fl.Q.value = q;
+        fl.frequency.setValueAtTime(f0, t);
+        if (f1 !== f0) fl.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+        const a = attack || 0.005;
+        e.gain.setValueAtTime(0.0001, t);
+        e.gain.exponentialRampToValueAtTime(g, t + a);
+        e.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        s.connect(fl); fl.connect(e); e.connect(dest);
+        s.start(t, Math.random() * 2); s.stop(t + dur + 0.05);
+    }
+
+    function bubbles(dest, t, count, spread, g) {
+        for (let i = 0; i < count; i++) {
+            const at = t + Math.random() * spread, f0 = 260 + Math.random() * 700;
+            tone(dest, at, 'sine', f0, f0 * (1.6 + Math.random()), 0.03 + Math.random() * 0.04, g * (0.4 + Math.random() * 0.6), 0.003);
+        }
+    }
+
+    // ---------- One-shot sounds ----------
+
+    function play(id, v, pan, pitch, muffle) {
+        if (!ensure() || hidden) return;
+        if (ctx.state === 'suspended') return;
+        v = Math.max(0, Math.min(2, v || 1));
+        if (v < 0.01) return;
+        pitch = pitch || 1;
+        const t = ctx.currentTime + 0.005;
+        let dest;
+        if (UI_SOUNDS.has(id)) dest = ui;
+        else {
+            dest = sfx;
+            if (muffle > 0.02) {
+                const m = filter('lowpass', 9000 * Math.pow(0.07, Math.min(1, muffle)), 0.7);
+                m.connect(dest); dest = m;
+                setTimeout(() => m.disconnect(), 6000);
+            }
+        }
+        if (pan) {
+            const p = ctx.createStereoPanner();
+            p.pan.value = Math.max(-1, Math.min(1, pan));
+            p.connect(dest); dest = p;
+            setTimeout(() => p.disconnect(), 6000);
+        }
+        const g = gain(v); g.connect(dest); dest = g;
+        setTimeout(() => g.disconnect(), 6000);
+        const P = pitch;
+
+        switch (id) {
+            case S.UiMove: tone(dest, t, 'sine', 900 * P, 900 * P, 0.045, 0.12); break;
+            case S.UiSelect: tone(dest, t, 'sine', 660, 660, 0.06, 0.16); tone(dest, t + 0.06, 'sine', 990, 990, 0.09, 0.16); break;
+            case S.UiBack: tone(dest, t, 'sine', 600, 360, 0.1, 0.14); break;
+            case S.Terminal: tone(dest, t, 'square', 1760 * P, 1760 * P, 0.03, 0.05); break;
+            case S.Memo:
+                tone(dest, t, 'square', 1046, 1046, 0.06, 0.05);
+                tone(dest, t + 0.08, 'square', 1318, 1318, 0.09, 0.05);
+                break;
+            case S.MemoUrgent:
+                for (let i = 0; i < 3; i++) tone(dest, t + i * 0.12, 'square', 622, 622, 0.08, 0.08);
+                break;
+            case S.Denied: tone(dest, t, 'square', 190, 190, 0.11, 0.08); tone(dest, t + 0.14, 'square', 150, 150, 0.16, 0.08); break;
+            case S.Torch:
+                hiss(dest, t, 'highpass', 3500, 3500, 0.7, 0.02, 0.35);
+                tone(dest, t, 'square', 2400, 1800, 0.015, 0.08);
+                break;
+            case S.PickUp:
+                hiss(dest, t, 'bandpass', 1400, 500, 1.2, 0.18, 0.3, 0.02);
+                tone(dest, t + 0.03, 'triangle', 420, 640, 0.09, 0.12);
+                break;
+            case S.Drop:
+                tone(dest, t, 'sine', 320, 140, 0.16, 0.25);
+                bubbles(dest, t + 0.05, 5, 0.3, 0.08);
+                break;
+            case S.Deposit:
+                // Ka-ching: the Company's favourite sound.
+                hiss(dest, t, 'highpass', 5000, 5000, 0.5, 0.08, 0.15);
+                tone(dest, t, 'square', 1568, 1568, 0.06, 0.08);
+                tone(dest, t + 0.07, 'triangle', 2093, 2093, 0.55, 0.22);
+                tone(dest, t + 0.07, 'sine', 4186, 4186, 0.35, 0.05);
+                break;
+            case S.Buy:
+                tone(dest, t, 'triangle', 880, 880, 0.07, 0.15);
+                tone(dest, t + 0.07, 'triangle', 1320, 1320, 0.12, 0.15);
+                hiss(dest, t + 0.05, 'highpass', 5000, 5000, 0.5, 0.06, 0.1);
+                break;
+            case S.Winch:
+                tone(dest, t, 'sawtooth', 70, 120, 1.3, 0.12, 0.1);
+                for (let i = 0; i < 14; i++) hiss(dest, t + i * 0.085, 'bandpass', 2200, 2200, 3, 0.03, 0.18);
+                break;
+            case S.Flare:
+                tone(dest, t, 'sine', 900, 200, 0.06, 0.3);
+                hiss(dest, t + 0.03, 'highpass', 2600, 1800, 0.6, 1.6, 0.28, 0.05);
+                break;
+            case S.NoiseMaker:
+                for (let i = 0; i < 8; i++) tone(dest, t + i * 0.08, 'triangle', i % 2 ? 1900 : 1450, i % 2 ? 1700 : 1300, 0.06, 0.18);
+                break;
+            case S.Harpoon:
+                hiss(dest, t, 'bandpass', 900, 300, 1.5, 0.15, 0.6);
+                tone(dest, t, 'sine', 200, 55, 0.18, 0.5);
+                bubbles(dest, t + 0.05, 8, 0.4, 0.07);
+                break;
+            case S.HarpoonHit:
+                tone(dest, t, 'sine', 140, 45, 0.22, 0.55);
+                hiss(dest, t, 'lowpass', 900, 300, 0.8, 0.15, 0.3);
+                break;
+            case S.Sonar:
+                tone(dest, t, 'sine', 1480, 1450, 1.3, 0.3, 0.01);
+                tone(dest, t + 0.42, 'sine', 1480, 1450, 0.9, 0.09, 0.01);
+                tone(dest, t + 0.84, 'sine', 1480, 1450, 0.7, 0.03, 0.01);
+                break;
+            case S.Hurt:
+                tone(dest, t, 'sine', 95, 38, 0.32, 0.9);
+                hiss(dest, t, 'lowpass', 700, 200, 0.7, 0.25, 0.5, 0.005, true);
+                break;
+            case S.Grab:
+                hiss(dest, t, 'bandpass', 300, 900, 5, 0.45, 0.5, 0.03);
+                tone(dest, t, 'sawtooth', 70, 55, 0.5, 0.15, 0.05);
+                break;
+            case S.BreakFree:
+                hiss(dest, t, 'bandpass', 1800, 300, 1.5, 0.3, 0.35);
+                bubbles(dest, t, 10, 0.4, 0.08);
+                break;
+            case S.Death:
+                tone(dest, t, 'sine', 220, 36, 2.6, 0.45, 0.02);
+                hiss(dest, t, 'lowpass', 600, 80, 0.7, 3, 0.5, 0.05, true);
+                bubbles(dest, t, 26, 1.4, 0.1);
+                break;
+            case S.Horn:
+                // Ship's horn: two detuned saws through a soft filter.
+                for (const hz of [110, 138.6, 110.6]) {
+                    const o = ctx.createOscillator(), fl = filter('lowpass', 900, 0.8), e = ctx.createGain();
+                    o.type = 'sawtooth'; o.frequency.value = hz * P;
+                    e.gain.setValueAtTime(0.0001, t);
+                    e.gain.exponentialRampToValueAtTime(0.09, t + 0.15);
+                    e.gain.setValueAtTime(0.09, t + 1.6);
+                    e.gain.exponentialRampToValueAtTime(0.0001, t + 2.2);
+                    o.connect(fl); fl.connect(e); e.connect(dest);
+                    o.start(t); o.stop(t + 2.3);
+                }
+                break;
+            case S.Splash:
+                hiss(dest, t, 'bandpass', 1400, 400, 0.8, 0.6, 0.45, 0.01);
+                bubbles(dest, t + 0.1, 14, 0.6, 0.08);
+                break;
+            case S.Gasp:
+                hiss(dest, t, 'bandpass', 900, 2600, 1.5, 0.4, 0.4, 0.05);
+                break;
+            case S.Canister:
+                hiss(dest, t, 'highpass', 4500, 3000, 0.7, 0.9, 0.3, 0.02);
+                break;
+            case S.Bell:
+                tone(dest, t, 'sine', 784, 784, 1.6, 0.18, 0.005);
+                tone(dest, t, 'sine', 1568, 1568, 1.0, 0.06, 0.005);
+                tone(dest, t, 'sine', 2350, 2350, 0.5, 0.03, 0.005);
+                break;
+            case S.JawCry: {
+                // A wailing call, wobbling as it falls.
+                const o = ctx.createOscillator(), fl = filter('lowpass', 1100, 3), e = ctx.createGain();
+                o.type = 'sawtooth';
+                o.frequency.setValueAtTime(330 * P, t);
+                o.frequency.exponentialRampToValueAtTime(170 * P, t + 1.3);
+                const vib = ctx.createOscillator(), vg = gain(14 * P); vib.frequency.value = 7; vib.connect(vg); vg.connect(o.frequency);
+                e.gain.setValueAtTime(0.0001, t);
+                e.gain.exponentialRampToValueAtTime(0.22, t + 0.15);
+                e.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
+                o.connect(fl); fl.connect(e); e.connect(dest);
+                o.start(t); vib.start(t); o.stop(t + 1.5); vib.stop(t + 1.5);
+                break;
+            }
+            case S.JawSnap:
+                hiss(dest, t, 'highpass', 2500, 2500, 0.7, 0.04, 0.5);
+                tone(dest, t, 'square', 220 * P, 60 * P, 0.12, 0.3);
+                break;
+            case S.Skitter:
+                for (let i = 0; i < 18; i++) hiss(dest, t + Math.random() * 0.6, 'bandpass', 3000 + Math.random() * 2500, 3000, 8, 0.02, 0.25);
+                break;
+            case S.Creak: {
+                const o = ctx.createOscillator(), fl = filter('bandpass', 420, 12), e = ctx.createGain();
+                o.type = 'sawtooth';
+                o.frequency.setValueAtTime(38 * P, t);
+                o.frequency.linearRampToValueAtTime(65 * P, t + 0.5);
+                o.frequency.linearRampToValueAtTime(30 * P, t + 1.0);
+                fl.frequency.setValueAtTime(300, t);
+                fl.frequency.exponentialRampToValueAtTime(900, t + 1.0);
+                e.gain.setValueAtTime(0.0001, t);
+                e.gain.exponentialRampToValueAtTime(0.5, t + 0.1);
+                e.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
+                o.connect(fl); fl.connect(e); e.connect(dest);
+                o.start(t); o.stop(t + 1.2);
+                break;
+            }
+            case S.Click:
+                for (let i = 0; i < 3; i++) hiss(dest, t + i * 0.09 + Math.random() * 0.02, 'bandpass', 2600 * P, 2600 * P, 6, 0.025, 0.4);
+                break;
+            case S.LeviMoan: {
+                const fl = filter('lowpass', 260, 2), e = ctx.createGain();
+                for (const hz of [46, 48.5, 92]) {
+                    const o = ctx.createOscillator();
+                    o.type = hz > 80 ? 'sine' : 'sawtooth';
+                    o.frequency.setValueAtTime(hz * P, t);
+                    o.frequency.exponentialRampToValueAtTime(hz * 0.7 * P, t + 4);
+                    o.connect(fl); o.start(t); o.stop(t + 4.2);
+                }
+                e.gain.setValueAtTime(0.0001, t);
+                e.gain.exponentialRampToValueAtTime(0.8, t + 1.2);
+                e.gain.exponentialRampToValueAtTime(0.0001, t + 4.1);
+                fl.connect(e); e.connect(dest);
+                break;
+            }
+            case S.LeviRoar:
+                hiss(dest, t, 'lowpass', 500, 120, 1, 2.2, 0.9, 0.1, true);
+                tone(dest, t, 'sawtooth', 70, 28, 2.0, 0.5, 0.1);
+                break;
+            case S.Stun:
+                tone(dest, t, 'sine', 1300, 280, 0.3, 0.2);
+                hiss(dest, t, 'bandpass', 1500, 600, 2, 0.2, 0.2);
+                break;
+            case S.Bubbles:
+                bubbles(dest, t, 12, 0.5, 0.1);
+                break;
+        }
+    }
+
+    // ---------- The continuous layer, driven each frame ----------
+
+    function frame(view) {
+        if (!ensure()) return;
+        if (view && view.copyTo) view.copyTo(f); else if (view) f.set(view.slice ? view.slice() : view);
+        if (ctx.state !== 'running') return;
+        const t = ctx.currentTime;
+        lastFrame = t;
+        const inGame = f[F_IN_GAME] > 0.5, under = inGame && f[F_UNDERWATER] > 0.5;
+        const dead = f[F_DEAD] > 0.5, duck = f[F_DUCK];
+        const depth = f[F_DEPTH], depth01 = Math.min(1, depth / 160);
+        const k = 0.25; // smoothing time
+
+        // Underwater everything is muffled, more so the deeper you go (and when you're drowning).
+        let cutoff = under ? 1500 - 700 * depth01 : 18000;
+        if (f[F_OUT_OF_AIR] > 0.5) cutoff *= 0.55;
+        water.frequency.setTargetAtTime(cutoff, t, 0.15);
+
+        const life = dead ? 0.6 : 1;
+        const d = 1 - 0.6 * duck;
+        set(layers.surf, (!inGame ? 0.25 : under ? 0 : 0.4) * d, t, 0.6);
+        set(layers.deep, (under ? 0.09 + 0.16 * depth01 : 0) * d * life, t, 0.6);
+        set(layers.hum, 0.02 + 0.06 * depth01, t, 1);
+        set(layers.swish, under && !dead ? Math.min(0.25, f[F_SPEED] * 0.035) * d : 0, t, k);
+        layers.swishFilter.frequency.setTargetAtTime(500 + f[F_SPEED] * 120, t, k);
+        set(layers.dread, inGame ? Math.min(0.15, f[F_FEAR] * 0.2) * d : 0, t, 1.2);
+        set(layers.levi, inGame ? Math.pow(f[F_LEVI], 1.5) * 0.35 * d : 0, t, 0.8);
+        set(layers.swarm, inGame && f[F_SWARM] > 0.5 ? 0.35 : 0, t, 0.1);
+        set(layers.scooter, under && f[F_SCOOTER] > 0.5 ? 0.12 : 0, t, 0.08);
+        set(layers.vent, under && f[F_VENT] > 0.5 ? 0.22 : 0, t, 0.4);
+
+        if (!inGame || dead || duck > 0.5) { nextBreath = t + 0.5; return; }
+
+        // Breathing through the regulator: a hiss in, a stream of bubbles out.
+        // Faster when sprinting or scared; nothing while holding your breath.
+        if (under && f[F_OUT_OF_AIR] < 0.5) {
+            if (t >= nextBreath) {
+                const bpm = 13 + f[F_SPRINT] * 7 + f[F_FEAR] * 10;
+                const period = 60 / bpm;
+                const inhale = period * 0.38, exhale = period * 0.45;
+                hiss(sfx, t, 'bandpass', 1700, 2300, 1.4, inhale, 0.07, inhale * 0.4);
+                hiss(sfx, t + inhale + 0.1, 'lowpass', 500, 300, 0.8, exhale, 0.08, 0.08, true);
+                bubbles(sfx, t + inhale + 0.1, Math.round(9 + f[F_SPRINT] * 5), exhale, 0.05);
+                nextBreath = t + period;
+            }
+        } else nextBreath = Math.max(nextBreath, t + 0.6);
+
+        // Heartbeat when scared or short of air.
+        const air = f[F_AIR], stress = Math.max(f[F_FEAR], air < 0.3 ? (0.3 - air) * 3 : 0, f[F_OUT_OF_AIR] > 0.5 ? 1 : 0, f[F_GRABBED]);
+        if (stress > 0.25 && t >= nextBeat) {
+            const g = 0.15 + 0.3 * Math.min(1, stress);
+            tone(amb, t, 'sine', 70, 38, 0.14, g);
+            tone(amb, t + 0.2, 'sine', 60, 34, 0.12, g * 0.6);
+            nextBeat = t + 60 / Math.max(50, f[F_PULSE]);
+        } else if (stress <= 0.25) nextBeat = Math.max(nextBeat, t);
+
+        // Low-air alarm on the gauge.
+        if (under && air < 0.25) {
+            if (t >= nextAlarm) {
+                const urgent = air < 0.1 || f[F_OUT_OF_AIR] > 0.5;
+                tone(ui, t, 'square', 1250, 1250, 0.07, 0.06);
+                if (urgent) tone(ui, t + 0.12, 'square', 1250, 1250, 0.07, 0.06);
+                nextAlarm = t + (urgent ? 0.7 : 1.4);
+            }
+        }
+
+        // Vents: big bubbles gulping past.
+        if (under && f[F_VENT] > 0.5 && t >= nextVentBubble) {
+            bubbles(sfx, t, 4, 0.3, 0.12);
+            nextVentBubble = t + 0.25 + Math.random() * 0.4;
+        }
+    }
+
+    function set(node, v, t, tc) { node.gain.setTargetAtTime(v, t, tc); }
+
+    // ---------- Wiring ----------
+
+    function unlock() {
+        if (!ensure()) return;
+        if (ctx.state === 'suspended') ctx.resume().catch(() => { });
+    }
+    for (const ev of ['pointerdown', 'keydown', 'touchend']) document.addEventListener(ev, unlock, { passive: true });
+
+    document.addEventListener('visibilitychange', () => {
+        hidden = document.hidden;
+        if (!ctx) return;
+        out.gain.setTargetAtTime(hidden ? 0 : 1, ctx.currentTime, 0.1);
+    });
+
+    window.dcAudio = {
+        frame,
+        play,
+        setVolumes(m, e, a) {
+            vol.master = m; vol.effects = e; vol.ambience = a;
+            applyVolumes();
+        },
+        // Testing aid: is the audio graph running?
+        status() { return ctx ? ctx.state : 'none'; },
+        // Testing aid: loudness of what's playing right now (RMS, 0..1).
+        level() {
+            if (!meter) return 0;
+            const d = new Float32Array(meter.fftSize);
+            meter.getFloatTimeDomainData(d);
+            let sum = 0;
+            for (let i = 0; i < d.length; i++) sum += d[i] * d[i];
+            return Math.sqrt(sum / d.length);
+        },
+    };
+})();

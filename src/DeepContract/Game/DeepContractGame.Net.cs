@@ -1255,7 +1255,8 @@ namespace DeepContract.Game
         {
             _state.Spectating = _spectating;
             if (!_spectating) { _state.SpectateSlot = -1; return; }
-            int dir = _input.MenuRight || _input.UsePressed ? 1 : _input.MenuLeft ? -1 : 0;
+            int dir = _input.MenuRight || _input.UsePressed || _state.SpectateNext ? 1 : _input.MenuLeft ? -1 : 0;
+            _state.SpectateNext = false;
             bool valid = _spectateSlot >= 0 && Watchable(_spectateSlot);
             if (!valid || dir != 0)
             {

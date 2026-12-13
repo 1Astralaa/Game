@@ -19,7 +19,7 @@ else if (GameState.InShift)
         <span class="title">DEEP CONTRACT</span>
         @if (GameState.Settings.ShowPerformance)
         {
-            <span class="sub">build @GameState.BuildId · @GameState.Fps.ToString("0") fps · cpu @GameState.CpuFrameMs.ToString("0.0") ms · @GameState.Settings.Quality</span>
+            <span class="sub">build @GameState.BuildId · @GameState.Fps.ToString("0") fps · cpu @GameState.CpuFrameMs.ToString("0.0") ms · @GameState.Settings.Quality · res @GameState.RenderScale.ToString("0.00")×</span>
         }
     </div>
 
@@ -52,11 +52,11 @@ else if (GameState.InShift)
 
     @if (GameState.Spectating)
     {
-        <div class="spectate">
+        <div class="spectate" @onclick="() => GameState.SpectateNext = true">
             @if (GameState.SpectateSlot >= 0)
             {
                 <div class="who">WATCHING <b style="color:@NetConst.SlotCss[GameState.SpectateSlot]">@GameState.CrewName[GameState.SpectateSlot]</b></div>
-                <div class="how">@(GameState.ActiveDevice == InputDevice.Gamepad ? "D-pad ◀ ▶ or RT to switch diver" : "← / → or click to switch diver")</div>
+                <div class="how">@(GameState.ActiveDevice == InputDevice.Gamepad ? "D-pad ◀ ▶ to switch diver" : GameState.ActiveDevice == InputDevice.Touch ? "Tap here to switch diver" : "← / → or click here to switch diver")</div>
             }
             else
             {
@@ -162,7 +162,9 @@ else if (GameState.InShift)
             <div class="slots">
                 @for (int i = 0; i < GameStateService.SlotCount; i++)
                 {
-                    <div class="slot @(i == GameState.ActiveSlot ? "active" : "") @(GameState.SlotName[i] == null ? "empty" : "") @(GameState.SlotIsTarget[i] ? "target" : "")">
+                    int slot = i;
+                    <div class="slot @(i == GameState.ActiveSlot ? "active" : "") @(GameState.SlotName[i] == null ? "empty" : "") @(GameState.SlotIsTarget[i] ? "target" : "") @(GameState.ActiveDevice == InputDevice.Touch ? "tap" : "")"
+                         @onclick="() => GameState.SlotRequest = slot">
                         <span class="num">@(i + 1)</span>
                         @if (GameState.SlotName[i] != null)
                         {
@@ -247,14 +249,6 @@ else if (GameState.InShift)
             </div>
         }
 
-        @if (GameState.ActiveDevice == InputDevice.Touch)
-        {
-            <div class="touch-note">
-                Touch controls are coming in a later update.<br />
-                For now, please dive with a keyboard &amp; mouse or a controller.
-            </div>
-        }
-
         @if (!GameState.TerminalOpen && !GameState.Paused)
         {
             <div class="hints">@Hints(GameState.ActiveDevice)</div>
@@ -329,7 +323,7 @@ else if (GameState.InShift)
     private static string Hints(InputDevice d) => d switch
     {
         InputDevice.Gamepad => "L-stick swim · R-stick look · A up · B down · LT sprint · Y torch · X interact · RB drop · RT use · D-pad slots · Start pause",
-        InputDevice.Touch => "",
+        InputDevice.Touch => "Tap a slot to hold it · ❚❚ pause · ⛶ full screen",
         _ => "WASD swim · Mouse look · Space up · C down · Shift sprint · F torch · E interact · Q drop · Click use · 1–4 slots · F2 quality · Esc pause",
     };
 

@@ -41,6 +41,7 @@ namespace DeepContract.Game.Creatures
         {
             int slot = Oldest(Flares);
             Flares[slot] = new Flare { Position = from, Velocity = velocity, TimeLeft = FlareSeconds };
+            Audio.Sfx.PlayAt(Audio.SfxId.Flare, from, 1f, 50f);
         }
 
         public void DropNoiseMaker(Vector3 at)
@@ -49,6 +50,7 @@ namespace DeepContract.Game.Creatures
             for (int i = 0; i < NoiseMakers.Length; i++)
                 if (NoiseMakers[i].TimeLeft < NoiseMakers[slot].TimeLeft) slot = i;
             NoiseMakers[slot] = new NoiseMaker { Position = at, TimeLeft = NoiseMakerSeconds };
+            Audio.Sfx.PlayAt(Audio.SfxId.NoiseMaker, at, 1f, 70f);
         }
 
         private static int Oldest(Flare[] arr)
