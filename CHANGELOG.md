@@ -2,6 +2,10 @@
 
 What changed in each update of DEEP CONTRACT, newest first. The same list is in the game: title screen → **What's new**. (It lives in `src/DeepContract/Game/Core/Changelog.cs`; keep the two in step.)
 
+## v0.14.1: Solid steps (2026-12-14)
+
+- **Fixed falling through the boat:** jumping on the dive platform or the stern steps could carry you into the side of a step, and you'd fall through the boat and keep sinking while the game still thought you were standing on deck. The steps and decks are now solid all the way down: you slide along them instead. If you ever do end up inside the boat, you're put back on top or dropped safely into the water.
+
 ## v0.14: Charted waters (2026-12-14)
 
 - **A map:** M (D-pad up, or MAP on touch screens) opens a survey chart around you, north up, coloured by depth with contour lines. It marks you, the boat, your crew, and the wrecks and air vents you've found. Z (D-pad down) zooms: 240 m, 600 m or 1.5 km across.

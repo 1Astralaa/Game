@@ -296,8 +296,18 @@ namespace DeepContract.Game.Player
                 if (_local.Z < -limit) { _local.Z = -limit; _localVel.Z = MathF.Max(_localVel.Z, 0f); }
             }
 
-            // Floor: deck, steps or platform under your feet, or nothing (over the side).
+            // The boat's decks, steps and platform are solid all the way down: you can't walk or jump
+            // into the side of a step or the deck edge and drop through it. Slide along it instead.
             feet = _local.Y - EyeHeight;
+            float reach = MathF.Max(feet, before.Y - EyeHeight) + StepUp;
+            if (SolidTopAt(_local.X, _local.Z) > reach)
+            {
+                if (SolidTopAt(before.X, _local.Z) <= reach) { _local.X = before.X; _localVel.X = 0f; }
+                else if (SolidTopAt(_local.X, before.Z) <= reach) { _local.Z = before.Z; _localVel.Z = 0f; }
+                else { _local.X = before.X; _local.Z = before.Z; _localVel.X = 0f; _localVel.Z = 0f; }
+            }
+
+            // Floor: deck, steps or platform under your feet, or nothing (over the side).
             bool wasGrounded = _grounded;
             if (Boat.FloorAt(_local.X, _local.Z, MathF.Max(feet, before.Y - EyeHeight) + StepUp, out float floor))
             {
@@ -324,17 +334,36 @@ namespace DeepContract.Game.Player
                 StepDistance += d;
             }
 
+            // Safety net: if you still end up inside the boat, put you back on top of it if it's
+            // only a little way up, or drop you into the sea. Never keep walking below the boat.
+            float top = SolidTopAt(_local.X, _local.Z);
+            feet = _local.Y - EyeHeight;
+            if (top > float.MinValue && feet < top - 0.02f && feet > top - 0.6f)
+            {
+                _local.Y = top + EyeHeight;
+                _localVel.Y = MathF.Max(_localVel.Y, 0f);
+                feet = top;
+                if (_localVel.Y <= 0f) _grounded = true;
+            }
+
             Position = Vector3.Transform(_local, boat.World);
             Velocity = Vector3.TransformNormal(_localVel, boat.World);
 
-            // Nothing under you and below the platform: you've gone over into the sea.
-            bool overWater = !Boat.FloorAt(_local.X, _local.Z, 99f, out float anyFloor) || anyFloor < feet - 3f;
-            if (!_grounded && overWater)
+            // Nothing under you, or you've slipped under the boat or below the waterline:
+            // you've gone over into the sea.
+            bool overWater = top == float.MinValue || top < feet - 3f;
+            bool under = top > float.MinValue && feet < top - 0.6f;
+            if ((!_grounded && overWater) || under || feet < Boat.PlatformTop - 0.8f)
             {
                 OnBoat = false;
+                _grounded = false;
                 _airborne = true;
             }
         }
+
+        /// <summary>The top of whatever part of the boat is under (x, z) in boat space, or MinValue.</summary>
+        private static float SolidTopAt(float x, float z) =>
+            Boat.FloorAt(x, z, 99f, out float top) ? top : float.MinValue;
 
         private static void PushOutXZ(BoundingBox box, ref Vector3 p, ref Vector3 v)
         {
