@@ -73,9 +73,12 @@ namespace DeepContract.Game.Company
         public const string Grabbed = "Something has your leg. MASH interact to break free.";
         public const string BrokeFree = "You tore free.";
         public const string Clawed = "Hull Crawler! Light scares it off.";
-        /// <summary>The quota was met early, so it went up.</summary>
-        public static string QuotaRevised(int from, int to) =>
-            $"QUOTA REVISED: you met it early, so the Company has raised it from ${from} to ${to}. Congratulations on your new target.";
+        public const string RayStung = "Silt Ray! Watch for eyes in the sand, and swim higher over open ground.";
+        public const string EelBit = "Glass Eel! It's blind and hunts by sound. Keep still and it loses you.";
+        public const string BellStung = "Drift Bell threads! Get clear, and keep your torch off them.";
+        /// <summary>The quota is met with days to go: everything more is overtime.</summary>
+        public static string Overtime(int sofar) =>
+            $"Quota met. Everything you hand in from now on still pays, and a third of it again as overtime at the review (${sofar} so far).";
 
         public const string GraceOver = "The water's waking up. Mind the wildlife.";
         public const string LeviathanNear = "Something very large is nearby. Stay quiet.";

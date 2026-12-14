@@ -214,6 +214,7 @@ namespace DeepContract.Game.Audio
                 case CreatureKind.KelpStrangler: Sfx.PlayAt(SfxId.Creak, at, 0.7f, 35f); break;
                 case CreatureKind.HullCrawler: Sfx.PlayAt(SfxId.Click, at, 1f, 40f); break;
                 case CreatureKind.Leviathan: Sfx.PlayAt(SfxId.LeviMoan, at, 1f, 200f); break;
+                case CreatureKind.GlassEel: Sfx.PlayAt(SfxId.Click, at, 0.8f, 45f, 0.55f); break;
             }
         }
 
@@ -226,6 +227,9 @@ namespace DeepContract.Game.Audio
                 case CreatureKind.KelpStrangler: Sfx.PlayAt(SfxId.Creak, at, 1f, 40f, 0.8f); break;
                 case CreatureKind.HullCrawler: Sfx.PlayAt(SfxId.JawSnap, at, 0.9f, 40f, 1.6f); break;
                 case CreatureKind.Leviathan: Sfx.PlayAt(SfxId.LeviRoar, at, 1f, 200f); break;
+                case CreatureKind.SiltRay: Sfx.PlayAt(SfxId.Skitter, at, 1f, 35f, 0.6f); break;
+                case CreatureKind.GlassEel: Sfx.PlayAt(SfxId.JawSnap, at, 0.9f, 40f, 1.3f); break;
+                case CreatureKind.DriftBell: Sfx.PlayAt(SfxId.Creak, at, 0.4f, 20f, 1.9f); break;
             }
         }
 
@@ -237,6 +241,7 @@ namespace DeepContract.Game.Audio
                 case CreatureKind.HullCrawler: Sfx.PlayAt(SfxId.Click, at, 0.5f, 30f, 0.8f); break;
                 case CreatureKind.KelpStrangler: Sfx.PlayAt(SfxId.Creak, at, 0.35f, 25f, 1.2f); break;
                 case CreatureKind.Leviathan: Sfx.PlayAt(SfxId.LeviMoan, at, 0.6f, 220f, 0.9f); break;
+                case CreatureKind.GlassEel: Sfx.PlayAt(SfxId.Click, at, 0.35f, 40f, 0.45f); break;
             }
         }
 

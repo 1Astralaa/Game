@@ -9,14 +9,10 @@
     @if (GameState.BoatMarkVisible && !GameState.MapOpen)
     {
         <div class="boat-mark @(GameState.BoatMarkEdge ? "edge" : "")" style="left:@P(GameState.BoatMarkX);top:@P(GameState.BoatMarkY)">
-            @if (GameState.BoatMarkEdge)
-            {
-                <span class="arrow" style="transform:rotate(@(D(GameState.BoatMarkAngle))deg)">▲</span>
-            }
-            else
-            {
-                <span class="diamond"></span>
-            }
+            <span class="mark-icon">
+                <span class="diamond" style="opacity:@F(1f - GameState.BoatMarkEdgeAmount)"></span>
+                <span class="arrow" style="opacity:@F(GameState.BoatMarkEdgeAmount);transform:rotate(@(D(GameState.BoatMarkAngle))deg)">▲</span>
+            </span>
             <span class="label">BOAT <span class="dist">@Dist(GameState.BoatMarkDist)</span></span>
         </div>
     }
@@ -36,13 +32,14 @@
     private System.Threading.Timer _timer;
 
     private static string P(float v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "%";
+    private static string F(float v) => Math.Clamp(v, 0f, 1f).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
     private static string D(float v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
     private static string Dist(int m) => m >= 1000 ? (m / 1000f).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " km" : m + " m";
     private static string Fade(int dist) => (dist < 40 ? 1f : Math.Max(0.35f, 1f - (dist - 40) / 120f)).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
 
     protected override void OnInitialized()
     {
-        _timer = new System.Threading.Timer(_ => { if (GameState.InShift) InvokeAsync(StateHasChanged); }, null, 50, 50);
+        _timer = new System.Threading.Timer(_ => { if (GameState.InShift) InvokeAsync(StateHasChanged); }, null, 33, 33);
     }
 
     public void Dispose() => _timer?.Dispose();

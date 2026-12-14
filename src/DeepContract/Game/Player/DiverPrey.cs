@@ -65,7 +65,13 @@ namespace DeepContract.Game.Player
             _oxygen.Scare(0.5f);
             _diver.Velocity += shove;
             LastHurtAt = _time;
-            Toast(by?.Def.Kind == CreatureKind.HullCrawler ? Memos.Clawed : Memos.Bitten);
+            Toast(by?.Def.Kind switch
+            {
+                CreatureKind.HullCrawler => Memos.Clawed,
+                CreatureKind.SiltRay => Memos.RayStung,
+                CreatureKind.GlassEel => Memos.EelBit,
+                _ => Memos.Bitten,
+            });
         }
 
         public void Drain(Creature by, float airLoss)
@@ -73,7 +79,7 @@ namespace DeepContract.Game.Player
             if (_oxygen.Dead) return;
             _oxygen.Damage(airLoss);
             LastDrainAt = _time;
-            Toast(Memos.Swarmed);
+            Toast(by?.Def.Kind == CreatureKind.DriftBell ? Memos.BellStung : Memos.Swarmed);
         }
 
         public void Scare(float amount) => _oxygen.Scare(amount);

@@ -99,6 +99,8 @@ namespace DeepContract.Game.Loot
             S("idol", "Ancient Idol", ItemShape.Idol, 200, 480, 7f, new Vector3(0.25f, 0.55f, 0.25f), new Color(70, 110, 90), new Color(200, 60, 60), ZoneMask.Abyss, 0.7f),
             S("sealed_case", "Pressure-Sealed Case", ItemShape.Box, 200, 320, 8f, new Vector3(0.55f, 0.22f, 0.38f), new Color(150, 156, 164), new Color(244, 196, 48), ZoneMask.Cliff | ZoneMask.Abyss, 1f),
             S("pearl", "Abyssal Pearl", ItemShape.Blob, 350, 600, 2f, new Vector3(0.2f, 0.2f, 0.2f), new Color(220, 226, 236), new Color(180, 200, 240), ZoneMask.Abyss, 0.4f),
+            // ---- Only far from the boat: a lost Company cargo pod whose beacon still pings ----
+            S("cargo_pod", "Lost Cargo Pod", ItemShape.Box, 320, 520, 16f, new Vector3(0.75f, 0.45f, 0.5f), new Color(244, 196, 48), new Color(40, 42, 48), ZoneMask.None, 0f),
             S("old_barrel", "Barrel of Something", ItemShape.Barrel, 70, 160, 22f, new Vector3(0.55f, 0.8f, 0.55f), new Color(90, 96, 60), new Color(200, 180, 40), ZoneMask.Wreck | ZoneMask.Cliff, 0.6f),
 
             // ---- Tools (bought at the terminal) ----
@@ -115,6 +117,10 @@ namespace DeepContract.Game.Loot
         {
             for (int i = 0; i < All.Length; i++) All[i].Index = i;
         }
+
+        /// <summary>The lost cargo pods placed far out (see <c>ItemManager</c>).</summary>
+        public static ItemDef CargoPod => _cargo ??= Get("cargo_pod");
+        private static ItemDef _cargo;
 
         public static ItemDef Get(string id)
         {

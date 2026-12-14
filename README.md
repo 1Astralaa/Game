@@ -13,11 +13,11 @@ Written in **C#** with **KNI** (a MonoGame/XNA-compatible framework) compiled to
 - **An endless sea built from a seed:** there's no edge to the map. Heading east from the boat, the seabed drops through a shallow reef, a kelp forest, a wreck plain, a cliff and an abyss that never ends. West stays shallow reef. Wrecks you can swim inside, air vents, salvage and creatures keep appearing as you explore, so your air supply is the only limit. Fog, darkness and caustics change with depth.
 - **Air is the clock:** surface or find a vent before you drown. Sprinting, depth, weight and fear all burn it faster.
 - **Salvage and the shop:** carry salvage back to meet the Company's quota, then spend the money at the boat terminal on tanks, a suit, a scooter, a winch basket and tools.
-- **Five creatures,** each beaten a different way, plus flares, noise-makers, a stun harpoon and sonar to deal with them.
+- **Eight creatures,** each beaten a different way, plus flares, noise-makers, a stun harpoon and sonar to deal with them.
 - **The run:** 12-hour shifts and 3-day contracts. A sarcastic performance review, then harder contracts at new sites until you're let go. Saved runs and a best-runs table.
 - **Co-op for 1–4 players** with a room code: no accounts, no game server.
 - **The boat:** the *Quarterly Outlook*, a 28 m Company dive-support vessel. Every shift starts on its deck. Walk down to the dive platform at the stern and step off to dive, or jump in through one of the gates in the side rails. Climb back aboard by swimming into the back of the platform or into one of the four yellow ladders on the sides (two each side). A yellow **BOAT** marker on screen shows where it is and how far, even from far away.
-- **The map:** M (D-pad up, or the MAP button on touch screens) opens a survey chart around you, north up, coloured by depth with contour lines. It marks you, the boat, your crew, and every wreck and air vent you've come across. Z (D-pad down) zooms between 240 m, 600 m and 1.5 km across. The world keeps going while it's open.
+- **The map:** M (D-pad up, or the MAP button on touch screens) opens a survey chart around you, north up, coloured by depth with contour lines. It marks you, the boat, your crew, every wreck and air vent you've come across, and the beacons of lost cargo pods. Z (D-pad down) zooms between 240 m, 600 m and 1.5 km across. The world keeps going while it's open.
 - **Sound** synthesised live in the browser: an uneasy title theme, ambience, breathing, a heartbeat, alarms, creature calls and the Company's favourite "ka-ching".
 - **Performance:** Low / Medium / High quality, plus optional automatic resolution to hold 60 FPS.
 
@@ -164,10 +164,11 @@ All the oxygen numbers live in `Game/Oxygen/OxygenTuning.cs` and `DiveGear.cs`. 
 
 ## Salvage, the quota and the shop
 
-- **Salvage** lies all over the seabed, across 20 kinds, worth more the deeper you go and the further from the boat you find it: full price within 60 m, rising to 2.5 times at about 660 m. Within 90 m of the boat the seabed has been picked over, so there's less of it there. It's drawn larger than life (at least 2×, never under 70 cm) so you can spot it in murky water. The best pieces are inside the **wrecks** (up to 14 in a big one, 8 in a small one). Each wreck has a hole torn in its side and gaps in the deck to get in through. Every item carries a small blinking yellow Company tag so you can spot it in the dark.
+- **Salvage** lies all over the seabed, across 20 kinds, worth more the deeper you go and the further from the boat you find it: full price within 50 m, rising to 3 times at 650 m and beyond (the contract panel shows **Value here ×N** for where you are). Within 130 m of the boat the seabed has been picked over, so there's less of it there. It's drawn larger than life (at least 2×, never under 70 cm) so you can spot it in murky water. The best pieces are inside the **wrecks** (up to 14 in a big one, 8 in a small one, and up to 5 more in wrecks far from the boat). Each wreck has a hole torn in its side and gaps in the deck to get in through. Every item carries a small blinking yellow Company tag so you can spot it in the dark.
+- **Lost cargo pods:** far out (200 m and more from the boat) most stretches of seabed hold a lost Company cargo pod, worth $320–520 before the distance bonus (so often $700–1,500). Its beacon is picked up from 150 m away: the Company tells you, and it shows on the map as an orange ◆. Up close it has a big red-orange strobing tag.
 - **Your hands** hold 4 items. A **tool belt** from the shop adds one or two slots off to the side that hold only tools (flares, harpoon, sonar...), so your hands stay free for salvage. Tools you buy or pick up go on the belt first. Each has a value and a weight. Weight slows your swimming (to 68% with an 18 kg ship's bell), drags you downwards and makes you breathe faster.
 - **Handing in:** go to the yellow-and-black hatch on the dive platform at the boat's stern (from the water or from the platform) and press E. You're paid immediately, and the value counts towards your **quota**.
-- **The contract:** reach the quota ($600 for contract #1) within 3 days. Meet it with days to spare and, at the end of that day, the Company **raises it**: to what you've handed in plus 40% of the original quota for each day left (rounded up to $50). So meeting $600 on day 1 with $650 makes it $1,150; meeting it on day 2 adds 40%. Every day counts. There's also a **target item** (contract #1: a Ship's Bell, inside one of the wrecks) worth a bonus. See "The run" below for days and reviews.
+- **The contract:** reach the quota ($600 for contract #1) within 3 days. Once it's met, everything you hand in still pays, and a third of anything above the quota is paid again as an **overtime bonus** at the review. Each new contract starts again from **$0 handed in**, with a quota a bit higher than the last: $600, $825, $1,075, $1,350, $1,650... (+$225, then $25 more on top each time). Your credits and gear carry over. There's also a **target item** (contract #1: a Ship's Bell, inside one of the wrecks) worth a bonus. See "The run" below for days and reviews.
 - **The terminal** is the yellow kiosk with a green screen on the work deck, against the back of the deckhouse on the left (port) side. Walk up to it and press E. It's always the same size on screen, whatever you select.
 
 | Shop item | Price | What it does |
@@ -205,7 +206,7 @@ Starting money is $150. Prices, values and the quota are all in `Game/Company/Sh
 - **Clocking out early:** the last row of the terminal ends the day straight away (select it twice to confirm).
 - **End of day:** anything in your hands is handed in automatically, the winch basket is winched up and paid for, air vents refill, and you get a shift report.
 - **After day 3: the performance review.**
-  - Quota met: you get a rating, a sarcastic comment and an overtime bonus (a fifth of anything above quota). Then you get a harder contract at a **new dive site**: a higher quota (+45% each time), a new target item and more creatures. From contract #3 you need two of the target item.
+  - Quota met: you get a rating, a sarcastic comment and an overtime bonus (a third of anything above quota). Then you get a harder contract at a **new dive site**: handed in goes back to $0, the quota goes up a bit ($600, $825, $1,075...), a new target item and more creatures. From contract #3 you need two of the target item.
   - Quota missed: you're let go and the run ends.
 - **Saving:** the run is saved in your browser at the start of each day (money, upgrades, tools, which salvage you've already taken). Quitting mid-day loses that day's progress.
 - **Best runs:** finished runs go into a top-10 table by money earned. The termination letter tells you if you placed.
@@ -225,6 +226,8 @@ Every creature runs the same small "brain": a state machine (idle → patrol →
 - **Hearing:** you make noise when you swim, more when you sprint, carry heavy salvage or ride the scooter. Harpoon shots and sonar pings are loud.
 - **Light:** some creatures hate your torch beam or flares.
 
+There are lots of them: Reef Shivers, Kelp Stranglers and Hull Crawlers (often two to a wreck) are more common than they used to be, and the three newest kinds fill the water in between.
+
 Two house rules apply to all of them:
 - **A quiet start:** for the first 3 minutes of every shift nothing hunts, so you can get your bearings. The Company tells you when that's over.
 - **Nothing camps the boat:** a creature that spends 2 minutes within about 30 m of the boat gives up, swims about 60 m away and makes its home out there.
@@ -236,6 +239,9 @@ Two house rules apply to all of them:
 | **Kelp Strangler** | Disguised as a dark kelp clump in the kelp forest | A tendril grabs your leg and reels you in, squeezing out air | Mash E / X to tear free, or harpoon it. Sneak past with the torch off and moving slowly |
 | **Hull Crawler** | Inside every wreck | Hates light. With your torch off it follows you through the dark and claws (−20 s of air) | Keep the torch on and point it at the crawler: it scuttles away. Flares work too |
 | **Leviathan** | The drop-off and the abyss (more than one, the further out you go) | Very long and nearly blind: it hunts by sound, and swallows you whole | You can't stun it or scare it off. Go quiet, or throw a noise-maker somewhere else. The screen shakes when it's close |
+| **Silt Ray** | Buried in open sand on the reef and the wreck plain, at least 40 m from the boat | Swim low over it (within about 3 m) and it bursts out of the sand and lashes you with its tail (−18 s of air), then glides off and buries itself somewhere else | Look for two small glints on the sand, and swim a little higher over open ground. The harpoon stuns it |
+| **Glass Eel** | Mid-water over the drop-off and the abyss, and now and then on the wreck plain | A long, see-through eel with a faint glowing spine. Blind: it hunts by sound only, chases anything it hears and bites (−22 s of air). The HUD warns "IT CAN HEAR YOU · STOP MOVING" | Keep still and it loses you in a couple of seconds. Light and flares do nothing; a noise-maker draws it off. The harpoon stuns it |
+| **Drift Bell** | Groups of 3–5 glowing jellyfish over the kelp, the wreck plain and the drop-off | Its trailing threads sting while you're tangled in them (−4 s of air every second). It drifts towards torchlight shining on it | Swim around the group, and keep your torch off them. The harpoon knocks one out for a while |
 
 The creature numbers (speeds, senses, damage) live in `Game/Creatures/CreatureTypes.cs`.
 

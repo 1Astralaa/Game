@@ -23,16 +23,20 @@ namespace DeepContract.Game.Loot
         private const int IdsPerRegion = 192;
 
         /// <summary>Within this distance of the boat the seabed has been picked over: less loose salvage.</summary>
-        private const float NearBoatRadius = 90f;
+        private const float NearBoatRadius = 130f;
+
+        /// <summary>Regions whose middle is at least this far from the boat may hold a lost cargo pod.</summary>
+        public const float CargoMinDistance = 200f;
+        private const float CargoChance = 0.75f;
 
         /// <summary>
-        /// Salvage is worth more the further it is from the boat: full price out to 60 m,
-        /// then rising steadily to 2.5 times at about 660 m and beyond. Exploring pays.
+        /// Salvage is worth more the further it is from the boat: full price out to 50 m,
+        /// then rising steadily to 3 times at 650 m and beyond. Exploring pays.
         /// </summary>
         public static float DistanceBonus(Vector3 p)
         {
             float d = MathF.Sqrt(p.X * p.X + p.Z * p.Z);
-            return 1f + Math.Clamp((d - 60f) / 400f, 0f, 1.5f);
+            return 1f + Math.Clamp((d - 50f) / 300f, 0f, 2f);
         }
         private const int TargetIdOffset = 176;
 
@@ -143,7 +147,10 @@ namespace DeepContract.Game.Loot
             {
                 var spots = wreck.LootSpots;
                 if (spots.Count == 0) continue;
-                int count = Math.Min(wreck.IsSmall ? PerSmallWreck : PerWreck, spots.Count);
+                // Wrecks further out haven't been picked over: more in them.
+                float wreckDist = MathF.Sqrt(wreck.Position.X * wreck.Position.X + wreck.Position.Z * wreck.Position.Z);
+                int further = Math.Min(5, (int)(wreckDist / 120f));
+                int count = Math.Min((wreck.IsSmall ? PerSmallWreck : PerWreck) + further, spots.Count);
                 int start = rng.RangeInt(0, spots.Count);
                 bool target = _targetWrecks.Contains(wreck);
                 for (int i = 0; i < count && n < TargetIdOffset; i++)
@@ -166,6 +173,23 @@ namespace DeepContract.Game.Loot
                     y = world.Seabed.HeightAt(at.X, at.Z);
                 }
                 Spawn(baseId + TargetIdOffset + t, _target, ref rng, new Vector3(at.X, y, at.Z));
+            }
+
+            // Far out, now and then: a lost Company cargo pod. Its beacon shows on the map from a long way off.
+            {
+                var cargoRng = SeededRandom.For(_seed ^ 0xCA460, rx, rz, 5);
+                float cx = x0 + WorldLayout.RegionSize * 0.5f, cz = z0 + WorldLayout.RegionSize * 0.5f;
+                if (MathF.Sqrt(cx * cx + cz * cz) >= CargoMinDistance && cargoRng.NextFloat() < CargoChance)
+                {
+                    for (int tries = 0; tries < 8; tries++)
+                    {
+                        float x = x0 + cargoRng.Range(12f, WorldLayout.RegionSize - 12f), z = z0 + cargoRng.Range(12f, WorldLayout.RegionSize - 12f);
+                        Vector3 p = new Vector3(x, world.Seabed.HeightAt(x, z), z);
+                        if (world.InWreck(p, 3f)) continue;
+                        Spawn(baseId + IdsPerRegion - 1, ItemCatalog.CargoPod, ref cargoRng, p);
+                        break;
+                    }
+                }
             }
             return true;
         }

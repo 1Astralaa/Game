@@ -47,7 +47,7 @@ namespace DeepContract.Game.Creatures
             for (int i = 0; i < all.Count; i++)
             {
                 Creature c = all[i];
-                float radius = c is Leviathan l ? l.BodyLength * 0.6f : c is KelpStrangler ? 6f : c is ReefShiver ? 5f : 3f;
+                float radius = c is Leviathan l ? l.BodyLength * 0.6f : c is KelpStrangler ? 6f : c is ReefShiver ? 5f : c is GlassEel ? 5f : 3f;
                 Vector3 centre = c is Leviathan lv ? lv.Spine[Leviathan.Segments / 2] : c.Position;
                 if (Vector3.DistanceSquared(centre, env.CamPos) > (maxDist + radius) * (maxDist + radius)) continue;
                 if (!frustum.Intersects(new BoundingSphere(centre, radius))) continue;

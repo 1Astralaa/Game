@@ -2,6 +2,27 @@
 
 What changed in each update of DEEP CONTRACT, newest first. The same list is in the game: title screen → **What's new**. (It lives in `src/DeepContract/Game/Core/Changelog.cs`; keep the two in step.)
 
+## v0.15: Deeper trouble (2026-12-14)
+
+- **Three new creatures:**
+  - **Silt Ray:** lies buried in open sand with only its eyes showing. Swim low over it and it bursts out and lashes you with its tail. Watch for glints on the sand, and swim a little higher over open ground.
+  - **Glass Eel:** a long, see-through eel in the deep water past the wrecks. It's blind and hunts by sound: keep still and it loses you. A noise-maker draws it off.
+  - **Drift Bells:** groups of glowing jellyfish over the kelp and the wreck plain. Their threads sting, and they drift towards your torchlight.
+- **More creatures everywhere:** more Reef Shivers and Kelp Stranglers, and often two Hull Crawlers to a wreck.
+- **The quota works like a proper cycle:** no more raising it mid-contract. Each contract starts again from $0 handed in, and the next quota is a bit higher than the last ($600, $825, $1,075, $1,350...). Anything above the quota pays a third again as overtime at the review.
+- **Exploring pays much more:**
+  - salvage is worth up to 3 times as much far out (it was 2.5 times), and the bonus starts sooner;
+  - the contract panel shows **Value here ×N** for where you are;
+  - there's less salvage near the boat, and more in far-off wrecks;
+  - far from the boat, **lost cargo pods** are worth a lot. Their beacons show on the map from 150 m away.
+- **Smoother BOAT marker:** it glides around the screen instead of jumping, the arrow turns smoothly, and the diamond and arrow fade into each other.
+- **A cleaner HUD:**
+  - frosted, rounded panels with soft shadows;
+  - clearer hand slots with key-cap numbers, and the one in use lifts and glows;
+  - eased bars and memo-style Company messages;
+  - the controls line shortens to the essentials after the first minute of each shift.
+- **"IT CAN HEAR YOU"** now also warns you when a Glass Eel is on your trail.
+
 ## v0.14.2: Crew fix (2026-12-14)
 
 - **Fixed co-op flickering between the pause menu and the game:** in co-op, the game stopped asking for the mouse whenever the pause menu was up. So the moment you got the mouse back, it let go of it again, and the screen flipped between the pause menu and the dive. Now clicking **Resume** takes you straight back into the dive and you stay there.

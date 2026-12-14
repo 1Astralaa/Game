@@ -43,6 +43,9 @@
                             case MapMarkKind.Vent:
                                 <span class="icon">◦</span>
                                 break;
+                            case MapMarkKind.Cargo:
+                                <span class="icon">◆</span>
+                                break;
                             default:
                                 <span class="icon">●</span>
                                 break;
@@ -61,6 +64,7 @@
                 <span><b class="k boat">⛴</b> boat</span>
                 <span><b class="k wreck">✕</b> wreck found</span>
                 <span><b class="k vent">◦</b> air vent found</span>
+                <span><b class="k cargo">◆</b> cargo beacon</span>
                 @if (GameState.Coop)
                 {
                     <span><b class="k crew">●</b> crew</span>
@@ -87,6 +91,7 @@
         MapMarkKind.Boat => "boat",
         MapMarkKind.Crew => "crew",
         MapMarkKind.Wreck => "wreck",
+        MapMarkKind.Cargo => "cargo",
         _ => "vent",
     };
 

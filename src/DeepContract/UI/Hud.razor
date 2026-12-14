@@ -76,6 +76,7 @@ else if (GameState.InShift)
             <div class="bar"><div class="fill @(GameState.Deposited >= GameState.Quota ? "met" : "")" style="width:@Pct(Math.Min(100f, GameState.Quota > 0 ? GameState.Deposited * 100f / GameState.Quota : 0f))"></div></div>
             <div class="row"><span>Target</span><span class="@(GameState.TargetsDeposited >= GameState.TargetsRequired ? "met" : "")">@GameState.TargetName @GameState.TargetsDeposited/@GameState.TargetsRequired</span></div>
             <div class="row"><span>Credits</span><span class="credits">$@GameState.Credits</span></div>
+            <div class="row" title="Salvage is worth more the further from the boat you find it"><span>Value here</span><span class="bonus @(ValueBonus >= 1.5f ? "high" : ValueBonus > 1.05f ? "up" : "")">×@ValueBonus.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)</span></div>
             @if (GameState.BasketOwned)
             {
                 <div class="row"><span>Basket</span><span>@GameState.BasketStatus@(GameState.BasketItems > 0 ? $" · {GameState.BasketItems} · ${GameState.BasketValue}" : "")</span></div>
@@ -276,12 +277,21 @@ else if (GameState.InShift)
 
         @if (!GameState.TerminalOpen && !GameState.Paused)
         {
-            <div class="hints">@Hints(GameState.ActiveDevice, GameState.OnBoat)</div>
+            @if (GameState.OnBoat || GameState.ShiftElapsed < HintSeconds)
+            {
+                <div class="hints">@Hints(GameState.ActiveDevice, GameState.OnBoat)</div>
+            }
+            else
+            {
+                <div class="hints short">@ShortHints(GameState.ActiveDevice)</div>
+            }
         }
     }
 }
 
 @code {
+    private float ValueBonus => DeepContract.Game.Loot.ItemManager.DistanceBonus(GameState.DiverPosition);
+
     private const float CompassHalf = 75f;
     /// <summary>Furthest the boat marker sits from centre, kept clear of the strip's faded edges.</summary>
     private const float BoatEdge = 56f;
@@ -355,6 +365,16 @@ else if (GameState.InShift)
         InputDevice.Gamepad => "L-stick swim · R-stick look · A up · B down · LT sprint · Y torch · X interact · RB drop · RT use · D-pad ←/→ slots · D-pad ↑ map · Start pause",
         InputDevice.Touch => "Tap a slot to hold it · MAP for the map · ❚❚ pause · ⛶ full screen",
         _ => "WASD swim · Mouse look · Space up · C down · Shift sprint · F torch · E interact · Q drop · Click use · 1–4 slots (5–6 belt) · M map · F2 quality · Esc pause",
+    };
+
+    /// <summary>The full controls line shows on the boat and for the first minute of a shift; after that, just the essentials.</summary>
+    private const float HintSeconds = 60f;
+
+    private static string ShortHints(InputDevice d) => d switch
+    {
+        InputDevice.Gamepad => "D-pad ↑ map · Y torch · Start pause & controls",
+        InputDevice.Touch => "MAP for the map · ❚❚ pause",
+        _ => "M map · F torch · Esc pause & controls",
     };
 
     private static string SonarClass(int kind) => kind switch

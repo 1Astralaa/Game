@@ -108,17 +108,17 @@ namespace DeepContract.Game.Creatures
             }
 
             // Shiver swarms on the reef and in the kelp, not right under the boat.
-            for (int k = 0; k < 6 + extra; k++)
+            for (int k = 0; k < 9 + extra; k++)
             {
                 float x = x0 + rng.Range(6f, WorldLayout.RegionSize - 6f), z = z0 + rng.Range(6f, WorldLayout.RegionSize - 6f);
                 float roll = rng.NextFloat();
                 Zone zone = WorldLayout.ZoneAt(x, z);
-                if (zone > Zone.Kelp || roll > 0.5f || x * x + z * z < 45f * 45f) continue;
+                if (zone > Zone.Kelp || roll > 0.6f || x * x + z * z < 45f * 45f) continue;
                 All.Add(new ReefShiver(Ground(world, x, z, 4f), n++));
             }
 
             // Kelp Stranglers in the kelp forest, not inside a wreck.
-            for (int k = 0; k < 22 + extra * 2; k++)
+            for (int k = 0; k < 28 + extra * 2; k++)
             {
                 float x = x0 + rng.Range(4f, WorldLayout.RegionSize - 4f), z = z0 + rng.Range(4f, WorldLayout.RegionSize - 4f);
                 float roll = rng.NextFloat();
@@ -129,8 +129,14 @@ namespace DeepContract.Game.Creatures
                 All.Add(new KelpStrangler(root, n++));
             }
 
-            // A Hull Crawler in every wreck.
-            foreach (var w in region.Wrecks) All.Add(new HullCrawler(w, n++));
+            // A Hull Crawler in every wreck, and often a second one.
+            foreach (var w in region.Wrecks)
+            {
+                All.Add(new HullCrawler(w, n++));
+                if (rng.NextFloat() < 0.45f) All.Add(new HullCrawler(w, n++));
+            }
+
+            PlaceNewcomers(world, rx, rz, x0, z0, extra, ref n);
 
             // And now and then, the thing in the abyss.
             {
@@ -143,6 +149,54 @@ namespace DeepContract.Game.Creatures
                     var levi = new Leviathan(home, n++);
                     All.Add(levi);
                     Leviathan ??= levi;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Silt Rays on open sand, Glass Eels in the deep water past the wrecks, and groups of
+        /// Drift Bells over the kelp and the wreck plain. (Their own random stream, so adding them
+        /// didn't move anything placed above.)
+        /// </summary>
+        private void PlaceNewcomers(GameWorld world, int rx, int rz, float x0, float z0, int extra, ref int n)
+        {
+            var rng = SeededRandom.For(_seed ^ 0x5EA5, rx, rz, 13);
+            float size = WorldLayout.RegionSize;
+
+            for (int k = 0; k < 7 + extra; k++)
+            {
+                float x = x0 + rng.Range(5f, size - 5f), z = z0 + rng.Range(5f, size - 5f);
+                float roll = rng.NextFloat();
+                Zone zone = WorldLayout.ZoneAt(x, z);
+                if ((zone != Zone.Reef && zone != Zone.Wreck) || roll > 0.55f || x * x + z * z < 40f * 40f) continue;
+                Vector3 at = Ground(world, x, z, 0.1f);
+                if (world.InWreck(at, 5f)) continue;
+                All.Add(new SiltRay(at, n++));
+            }
+
+            for (int k = 0; k < 4 + extra; k++)
+            {
+                float x = x0 + rng.Range(10f, size - 10f), z = z0 + rng.Range(10f, size - 10f);
+                float roll = rng.NextFloat();
+                Zone zone = WorldLayout.ZoneAt(x, z);
+                bool deep = zone == Zone.Cliff || zone == Zone.Abyss;
+                if (!(deep && roll < 0.7f) && !(zone == Zone.Wreck && roll < 0.2f)) continue;
+                float ground = world.Seabed.HeightAt(x, z);
+                All.Add(new GlassEel(new Vector3(x, MathF.Min(ground + rng.Range(5f, 14f), -4f), z), n++));
+            }
+
+            for (int k = 0; k < 3 + extra; k++)
+            {
+                float x = x0 + rng.Range(10f, size - 10f), z = z0 + rng.Range(10f, size - 10f);
+                float roll = rng.NextFloat();
+                int count = 3 + (int)(rng.NextFloat() * 3f);
+                Zone zone = WorldLayout.ZoneAt(x, z);
+                if ((zone != Zone.Kelp && zone != Zone.Wreck && zone != Zone.Cliff) || roll > 0.55f || x * x + z * z < 50f * 50f) continue;
+                for (int i = 0; i < count; i++)
+                {
+                    float bx = x + rng.Range(-4f, 4f), bz = z + rng.Range(-4f, 4f);
+                    float ground = world.Seabed.HeightAt(bx, bz);
+                    All.Add(new DriftBell(new Vector3(bx, MathF.Min(ground + rng.Range(4f, 10f), -3f), bz), n++));
                 }
             }
         }
@@ -234,6 +288,12 @@ namespace DeepContract.Game.Creatures
                     for (int i = 0; i < j.Length; i += 2)
                         if (RaySphere(from, dir, j[i], c.Def.HitRadius, out float tl) && tl < bestT) { bestT = tl; best = c; }
                 }
+                else if (c is GlassEel eel)
+                {
+                    Vector3[] j = eel.Spine;
+                    for (int i = 0; i < j.Length; i += 2)
+                        if (RaySphere(from, dir, j[i], c.Def.HitRadius, out float te) && te < bestT) { bestT = te; best = c; }
+                }
                 else if (c is ReefShiver)
                 {
                     if (RaySphere(from, dir, c.Position, c.Def.HitRadius, out float ts) && ts < bestT) { bestT = ts; best = c; }
@@ -294,7 +354,7 @@ namespace DeepContract.Game.Creatures
                 WorldItem it = list[i];
                 if (it.State != ItemState.InWorld || !it.Def.IsSalvage) continue;
                 if (Vector3.DistanceSquared(it.Position, origin) > rSq) continue;
-                Add(it.Center, it.Def == target ? SonarKind.Target : SonarKind.Salvage);
+                Add(it.Center, it.Def == target || it.Def == ItemCatalog.CargoPod ? SonarKind.Target : SonarKind.Salvage);
             }
 
             void Add(Vector3 p, SonarKind k)
