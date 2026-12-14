@@ -28,6 +28,9 @@ namespace DeepContract.Game.Creatures
             SetState(CreatureState.Patrol);
         }
 
+        /// <summary>Out over the drop or the abyss (with some slack either way).</summary>
+        public static bool InTerritory(float x, float z, float margin) => WorldLayout.ProfileX(x, z) >= TerritoryX + margin;
+
         public float BodyLength => Segments * SegmentSpacing;
         public Vector3 Head => Position;
         public Vector3[] Spine => _spine.Joints;
@@ -43,10 +46,17 @@ namespace DeepContract.Game.Creatures
 
         private void PlanRoute()
         {
+            // Waypoints around its home, always out over the drop or the abyss.
             for (int i = 0; i < _waypoints.Length; i++)
             {
-                float x = Rng.Range(TerritoryX + 20f, WorldLayout.MaxX - 20f);
-                float z = Rng.Range(WorldLayout.MinZ + 25f, WorldLayout.MaxZ - 25f);
+                float x = Home.X, z = Home.Z;
+                for (int attempt = 0; attempt < 8; attempt++)
+                {
+                    float a = Rng.Angle(), r = Rng.Range(20f, 130f);
+                    x = Home.X + MathF.Cos(a) * r;
+                    z = Home.Z + MathF.Sin(a) * r;
+                    if (InTerritory(x, z, 20f)) break;
+                }
                 float ground = W.World.Seabed.HeightAt(x, z);
                 _waypoints[i] = new Vector3(x, MathF.Min(ground + Rng.Range(10f, 35f), -60f), z);
             }
@@ -58,12 +68,12 @@ namespace DeepContract.Game.Creatures
 
             // Listening: noises in the water and divers' own movement.
             float heard = W.Noise.Loudest(Position, Def.HearingRange, out Vector3 noiseAt);
-            if (noiseAt.X < TerritoryX - 15f) heard = 0f;
+            if (!InTerritory(noiseAt.X, noiseAt.Z, -15f)) heard = 0f;
             Prey loudest = null;
             float loudestK = 0f;
             foreach (var p in W.Prey)
             {
-                if (!p.Alive || p.Surfaced || p.Position.X < TerritoryX - 15f) continue;
+                if (!p.Alive || p.Surfaced || !InTerritory(p.Position.X, p.Position.Z, -15f)) continue;
                 float d = Vector3.Distance(p.Position, Position);
                 float k = p.Noise * Def.HearingRange / MathF.Max(d, 1f);
                 if (d < Def.SightRange && p.TorchPower > 0.3f) k = MathF.Max(k, 2f); // bumped into you
@@ -104,7 +114,7 @@ namespace DeepContract.Game.Creatures
 
                 case CreatureState.Chase:
                 {
-                    if (Target == null || !Target.Alive || Target.Surfaced || Target.Position.X < TerritoryX - 25f)
+                    if (Target == null || !Target.Alive || Target.Surfaced || !InTerritory(Target.Position.X, Target.Position.Z, -25f))
                     {
                         SetState(CreatureState.Patrol);
                         break;
@@ -136,7 +146,9 @@ namespace DeepContract.Game.Creatures
         protected override void Integrate(float dt)
         {
             base.Integrate(dt);
-            if (Position.X < TerritoryX - 30f) { Position.X = TerritoryX - 30f; if (Velocity.X < 0f) Velocity.X = 0f; }
+            // Never comes up out of the deep: pushed back east past the edge of its territory.
+            float px = WorldLayout.ProfileX(Position.X, Position.Z);
+            if (px < TerritoryX - 30f) { Position.X += TerritoryX - 30f - px; if (Velocity.X < 0f) Velocity.X = 0f; }
             if (Position.Y > -30f) { Position.Y = -30f; if (Velocity.Y > 0f) Velocity.Y = 0f; }
         }
 

@@ -64,6 +64,10 @@
                 <HelpPanel OnBack="ToMain" />
                 break;
 
+            case Screen.FirstRun:
+                <HelpPanel FirstRun="true" OnBack="FinishFirstRunHelp" />
+                break;
+
             case Screen.Runs:
                 <BestRunsPanel OnBack="ToMain" />
                 break;
@@ -74,7 +78,9 @@
 }
 
 @code {
-    private enum Screen { Main, ConfirmNew, Coop, Settings, Help, Runs }
+    private enum Screen { Main, ConfirmNew, Coop, Settings, Help, Runs, FirstRun }
+    /// <summary>What to do once the first-run How to play is closed.</summary>
+    private string _afterHelp;
     private Screen _screen;
     private int _focus;
     private SettingsPanel _settings;
@@ -120,6 +126,10 @@
             case Screen.Settings:
                 if (_settings != null && _settings.Nav(key)) ToMain();
                 break;
+            case Screen.FirstRun:
+                if (key == NavKey.Select) FinishFirstRunHelp();
+                else if (key == NavKey.Back) ToMain();
+                break;
             default:
                 if (key == NavKey.Back || key == NavKey.Select) ToMain();
                 break;
@@ -134,9 +144,12 @@
             case "Continue": GameState.Command = "continue"; break;
             case "New run":
                 if (GameState.HasSave) { _screen = Screen.ConfirmNew; _focus = 1; }
-                else GameState.Command = "new-run";
+                else StartRun("new-run");
                 break;
-            case "Play with friends": _screen = Screen.Coop; break;
+            case "Play with friends":
+                if (!GameState.Settings.SeenHowToPlay) { _afterHelp = "coop"; _screen = Screen.FirstRun; }
+                else _screen = Screen.Coop;
+                break;
             case "Settings": _screen = Screen.Settings; break;
             case "How to play": _screen = Screen.Help; break;
             case "Best runs": _screen = Screen.Runs; break;
@@ -145,8 +158,27 @@
 
     private void Confirm(bool yes)
     {
-        if (yes) GameState.Command = "new-run";
         ToMain();
+        if (yes) StartRun("new-run");
+    }
+
+    /// <summary>Starts a run, showing How to play first if this player has never seen it.</summary>
+    private void StartRun(string command)
+    {
+        if (GameState.Settings.SeenHowToPlay) { GameState.Command = command; return; }
+        _afterHelp = command;
+        _screen = Screen.FirstRun;
+    }
+
+    private void FinishFirstRunHelp()
+    {
+        GameState.Settings.SeenHowToPlay = true;
+        GameState.SaveSettings();
+        string next = _afterHelp;
+        _afterHelp = null;
+        ToMain();
+        if (next == "coop") _screen = Screen.Coop;
+        else if (next != null) GameState.Command = next;
     }
 
     private void ClearNotice() => GameState.MenuNotice = "";

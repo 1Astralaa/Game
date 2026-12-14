@@ -134,9 +134,6 @@ namespace DeepContract.Game.Player
             world.Colliders.Resolve(ref Position, Radius, ref Velocity);
             world.Boat.Resolve(ref Position, Radius, ref Velocity);
 
-            const float margin = 4f;
-            Position.X = MathHelper.Clamp(Position.X, WorldLayout.MinX + margin, WorldLayout.MaxX - margin);
-            Position.Z = MathHelper.Clamp(Position.Z, WorldLayout.MinZ + margin, WorldLayout.MaxZ - margin);
 
             // --- Swim sway for the camera ---
             float speed = Velocity.Length();

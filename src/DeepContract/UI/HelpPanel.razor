@@ -3,12 +3,13 @@
 @* How to play: the job, the rules and the controls. *@
 
 <div class="dc-panel help">
-    <div class="dc-head">HOW TO PLAY</div>
+    <div class="dc-head">@(FirstRun ? "BEFORE YOUR FIRST SHIFT" : "HOW TO PLAY")</div>
     <div class="help-cols">
         <div>
             <p><b>The job.</b> Dive from the Company boat, find salvage (look for the blinking yellow tags) and hand it in at the stern hatch, or send it up in the winch basket. Meet the <b>quota</b> before the contract's 3 days run out. Bring the <b>target item</b> for a bonus.</p>
             <p><b>The day.</b> Each shift runs 06:00 to 18:00 (about 10 minutes). The boat leaves at 18:00: be floating next to it. You can clock out early at the terminal.</p>
             <p><b>Air.</b> Your tank drains faster when you sprint, go deep, carry weight or panic. Surface or hover in an air vent's bubbles to refill. Bubbles that glow in the dark are not air.</p>
+            <p><b>The sea.</b> It has no edge. Your air does. The further you swim from the boat, the longer the trip back.</p>
             <p><b>Creatures.</b> Your torch makes you visible; noise makes you audible. Flares scare most things, the harpoon stuns, and the thing in the abyss only listens.</p>
             <p><b>Co-op.</b> Up to 4 divers share one quota and one wallet. The host runs the dive; if you die, you watch your crew until morning.</p>
             <p><b>The review.</b> Meet the quota and you get a harder contract at a new site. Miss it and you're let go. Die, and that's usually the end of the run too.</p>
@@ -28,9 +29,11 @@
         </table>
     </div>
     <p class="credits">Made with KNI (BlazorGL) and .NET. Co-op uses Trystero (MIT). Every model, texture and sound is generated in code.</p>
-    <div class="dc-row sel" @onclick="() => OnBack.InvokeAsync()"><span class="cursor">&gt;</span><span class="label">Back</span></div>
+    <div class="dc-row sel" @onclick="() => OnBack.InvokeAsync()"><span class="cursor">&gt;</span><span class="label">@(FirstRun ? "Start diving" : "Back")</span></div>
 </div>
 
 @code {
     [Parameter] public EventCallback OnBack { get; set; }
+    /// <summary>Shown before someone's first run: the button starts it instead of going back.</summary>
+    [Parameter] public bool FirstRun { get; set; }
 }

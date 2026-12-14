@@ -43,64 +43,134 @@ namespace DeepContract.Game.Creatures
         public float PingTime = -100f;
         public Vector3 PingOrigin;
 
-        public void Spawn(int seed, GameWorld world, Prey[] prey, int contract = 1)
+        /// <summary>Regions whose creatures have been placed, in order (co-op crew follow the host's list).</summary>
+        public readonly List<long> Regions = new List<long>(32);
+        private readonly HashSet<long> _regionSet = new HashSet<long>();
+        private int _seed;
+        private int _contract = 1;
+
+        /// <summary>Creatures further than this from every diver doze (no thinking, not sent to the crew).</summary>
+        public const float AwakeRange = 230f;
+
+        /// <summary>
+        /// A new day (or site): clears the water. Creatures are placed region by region as
+        /// divers come near (see <see cref="ActivateRegion"/>), from the seed, so every co-op
+        /// peer places the same ones in the same order.
+        /// </summary>
+        public void Reset(int seed, GameWorld world, Prey[] prey, int contract = 1)
         {
             All.Clear();
+            Regions.Clear();
+            _regionSet.Clear();
             Noise.Clear();
             Distractions.Clear();
+            Leviathan = null;
             W.World = world;
             W.Noise = Noise;
             W.Distractions = Distractions;
             W.Prey = prey;
-            var rng = new SeededRandom(seed ^ 0x7E57);
-            int n = 0;
+            _seed = seed;
+            _contract = contract;
+        }
+
+        public bool HasRegion(long key) => _regionSet.Contains(key);
+
+        /// <summary>Places a region's creatures (once). Busier on later contracts.</summary>
+        public void ActivateRegion(int rx, int rz)
+        {
+            long key = WorldLayout.Key(rx, rz);
+            if (!_regionSet.Add(key)) return;
+            Regions.Add(key);
+            GameWorld world = W.World;
+            Region region = world.RegionAt(rx, rz);
+            var rng = SeededRandom.For(_seed ^ 0x7E57, rx, rz, 11);
+            int n = Noise_Seed(rx, rz);
+            int extra = Math.Min(_contract - 1, 3);
+            float x0 = rx * WorldLayout.RegionSize, z0 = rz * WorldLayout.RegionSize;
 
             // A Lanternjaw beside every lure vent.
-            foreach (var v in world.Vents.Vents)
+            foreach (var v in region.Vents)
             {
                 if (!v.IsLure) continue;
                 Vector3 lair = Ground(world, v.Position.X + rng.Range(-1f, 1f) * 2.6f, v.Position.Z + rng.Range(-1f, 1f) * 2.6f, 0.4f);
                 if (Vector3.Distance(lair, v.Position) < 1.5f) lair = Ground(world, v.Position.X + 2.4f, v.Position.Z, 0.4f);
-                All.Add(new Lanternjaw(v, lair, seed + n++));
+                All.Add(new Lanternjaw(v, lair, n++));
             }
 
-            // Shiver swarms: two on the reef (away from the boat), one in the kelp.
-            // Later contracts are busier: an extra swarm and strangler per contract (capped).
-            int extra = Math.Min(contract - 1, 3);
-            float[] swarmX = { rng.Range(16f, 36f), rng.Range(-60f, -30f), rng.Range(60f, 100f), rng.Range(40f, 120f), rng.Range(-40f, 30f), rng.Range(70f, 140f) };
-            for (int s = 0; s < 3 + extra; s++)
+            // Shiver swarms on the reef and in the kelp, not right under the boat.
+            for (int k = 0; k < 6 + extra; k++)
             {
-                float x = swarmX[s];
-                float z = rng.Range(-70f, 70f);
-                All.Add(new ReefShiver(Ground(world, x, z, 4f), seed + n++));
+                float x = x0 + rng.Range(6f, WorldLayout.RegionSize - 6f), z = z0 + rng.Range(6f, WorldLayout.RegionSize - 6f);
+                float roll = rng.NextFloat();
+                Zone zone = WorldLayout.ZoneAt(x, z);
+                if (zone > Zone.Kelp || roll > 0.5f || x * x + z * z < 18f * 18f) continue;
+                All.Add(new ReefShiver(Ground(world, x, z, 4f), n++));
             }
 
-            // Kelp Stranglers in the kelp forest, not inside the wreck.
-            for (int i = 0, tries = 0; i < 7 + extra && tries < 200; tries++)
+            // Kelp Stranglers in the kelp forest, not inside a wreck.
+            for (int k = 0; k < 15 + extra * 2; k++)
             {
-                float x = rng.Range(WorldLayout.KelpStartX + 12f, WorldLayout.WreckStartX - 6f), z = rng.Range(-90f, 90f);
+                float x = x0 + rng.Range(4f, WorldLayout.RegionSize - 4f), z = z0 + rng.Range(4f, WorldLayout.RegionSize - 4f);
+                float roll = rng.NextFloat();
+                if (WorldLayout.ZoneAt(x, z) != Zone.Kelp || roll > 0.68f) continue;
+                if (WorldLayout.ProfileX(x, z) < WorldLayout.KelpStartX + 10f) continue;
                 Vector3 root = Ground(world, x, z, 0f);
                 if (world.InWreck(root, 4f)) continue;
-                All.Add(new KelpStrangler(root, seed + n++));
-                i++;
+                All.Add(new KelpStrangler(root, n++));
             }
 
-            // A Hull Crawler in each of the big wrecks.
-            for (int i = 1; i < world.Wrecks.Count; i++)
-                All.Add(new HullCrawler(world.Wrecks[i], seed + n++));
+            // A Hull Crawler in each big wreck.
+            foreach (var w in region.Wrecks)
+                if (!w.IsSmall) All.Add(new HullCrawler(w, n++));
 
-            // And the thing in the abyss.
-            Vector3 home = new Vector3(340f, 0f, rng.Range(-40f, 40f));
-            home.Y = world.Seabed.HeightAt(home.X, home.Z) + 25f;
-            Leviathan = new Leviathan(home, seed + n++);
-            All.Add(Leviathan);
+            // And now and then, the thing in the abyss.
+            {
+                float x = x0 + rng.Range(16f, WorldLayout.RegionSize - 16f), z = z0 + rng.Range(16f, WorldLayout.RegionSize - 16f);
+                float roll = rng.NextFloat();
+                if (WorldLayout.ProfileX(x, z) > Leviathan.TerritoryX + 70f && roll < 0.45f)
+                {
+                    Vector3 home = new Vector3(x, 0f, z);
+                    home.Y = world.Seabed.HeightAt(x, z) + 25f;
+                    var levi = new Leviathan(home, n++);
+                    All.Add(levi);
+                    Leviathan ??= levi;
+                }
+            }
+        }
+
+        private int Noise_Seed(int rx, int rz) => World.Noise.HashInt(rx, rz, 0x7E57, _seed);
+
+        /// <summary>The Leviathan nearest a point (there can be several out in the abyss), or null.</summary>
+        public Leviathan NearestLeviathan(Vector3 p)
+        {
+            Leviathan best = null;
+            float bestSq = float.MaxValue;
+            for (int i = 0; i < All.Count; i++)
+            {
+                if (All[i] is not Leviathan l) continue;
+                float d = Vector3.DistanceSquared(l.Head, p);
+                if (d < bestSq) { bestSq = d; best = l; }
+            }
+            return best;
         }
 
         private static Vector3 Ground(GameWorld world, float x, float z, float above)
+            => new Vector3(x, world.Seabed.HeightAt(x, z) + above, z);
+
+        /// <summary>True if a creature is close enough to any living diver to be worth running.</summary>
+        public bool IsAwake(Creature c)
         {
-            x = MathHelper.Clamp(x, WorldLayout.MinX + 10f, WorldLayout.MaxX - 10f);
-            z = MathHelper.Clamp(z, WorldLayout.MinZ + 10f, WorldLayout.MaxZ - 10f);
-            return new Vector3(x, world.Seabed.HeightAt(x, z) + above, z);
+            if (c.Target != null) return true;
+            Prey[] prey = W.Prey;
+            if (prey == null) return true;
+            Vector3 p = c.Position;
+            for (int i = 0; i < prey.Length; i++)
+            {
+                Prey q = prey[i];
+                if (q == null || !q.Alive) continue;
+                if (Vector3.DistanceSquared(q.Position, p) < AwakeRange * AwakeRange) return true;
+            }
+            return false;
         }
 
         public void Update(float dt, float time)
@@ -108,7 +178,8 @@ namespace DeepContract.Game.Creatures
             W.Time = time;
             Noise.Update(dt);
             Distractions.Update(dt, W.World.Seabed, Noise);
-            for (int i = 0; i < All.Count; i++) All[i].Update(dt, W);
+            for (int i = 0; i < All.Count; i++)
+                if (IsAwake(All[i])) All[i].Update(dt, W);
         }
 
         /// <summary>Co-op crew member: creatures follow the host's snapshots instead of thinking.</summary>
@@ -117,7 +188,8 @@ namespace DeepContract.Game.Creatures
             W.Time = time;
             Noise.Update(dt);
             Distractions.Update(dt, W.World.Seabed, Noise);
-            for (int i = 0; i < All.Count; i++) All[i].UpdatePuppet(dt, W);
+            for (int i = 0; i < All.Count; i++)
+                if (IsAwake(All[i])) All[i].UpdatePuppet(dt, W);
         }
 
         public int IndexOf(Creature c) => c == null ? -1 : All.IndexOf(c);

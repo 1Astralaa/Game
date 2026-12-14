@@ -122,13 +122,23 @@ namespace DeepContract.Game.Rendering
         public void AddBoxFromTo(Vector3 min, Vector3 max, Color color) => AddBox((min + max) * 0.5f, max - min, color);
 
         /// <summary>Uploads the mesh into static GPU buffers.</summary>
+        // Reused upload buffers: terrain chunks are built while you swim, so building one
+        // shouldn't leave megabytes of garbage behind.
+        private VertexPositionNormalColor[] _vertexScratch = Array.Empty<VertexPositionNormalColor>();
+        private ushort[] _indexScratch = Array.Empty<ushort>();
+
         public Mesh Build(GraphicsDevice device)
         {
-            var vb = new VertexBuffer(device, VertexPositionNormalColor.VertexDeclaration, _vertices.Count, BufferUsage.WriteOnly);
-            vb.SetData(_vertices.ToArray());
-            var ib = new IndexBuffer(device, IndexElementSize.SixteenBits, _indices.Count, BufferUsage.WriteOnly);
-            ib.SetData(_indices.ToArray());
-            return new Mesh(vb, ib, _indices.Count / 3);
+            int vc = _vertices.Count, ic = _indices.Count;
+            if (_vertexScratch.Length < vc) _vertexScratch = new VertexPositionNormalColor[Math.Max(vc, _vertexScratch.Length * 2)];
+            if (_indexScratch.Length < ic) _indexScratch = new ushort[Math.Max(ic, _indexScratch.Length * 2)];
+            _vertices.CopyTo(_vertexScratch);
+            _indices.CopyTo(_indexScratch);
+            var vb = new VertexBuffer(device, VertexPositionNormalColor.VertexDeclaration, vc, BufferUsage.WriteOnly);
+            vb.SetData(_vertexScratch, 0, vc);
+            var ib = new IndexBuffer(device, IndexElementSize.SixteenBits, ic, BufferUsage.WriteOnly);
+            ib.SetData(_indexScratch, 0, ic);
+            return new Mesh(vb, ib, ic / 3);
         }
 
         public static Color Shade(Color c, float k) =>

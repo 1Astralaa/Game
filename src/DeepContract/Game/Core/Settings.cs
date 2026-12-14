@@ -33,6 +33,8 @@ namespace DeepContract.Game.Core
         public float AmbienceVolume { get; set; } = 0.8f;
         /// <summary>Lower the render resolution when the frame rate drops (and raise it back).</summary>
         public bool AutoResolution { get; set; } = true;
+        /// <summary>Set once the player has been shown How to play at the start of their first run.</summary>
+        public bool SeenHowToPlay { get; set; }
     }
 
     /// <summary>Numbers behind each quality level.</summary>

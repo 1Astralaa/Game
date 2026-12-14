@@ -60,53 +60,78 @@ namespace DeepContract.Game.World
     }
 
     /// <summary>
-    /// Uniform grid of sphere and box colliders so a collision query only checks nearby ones.
-    /// Built once at world generation; queries allocate nothing.
+    /// Sparse grid of sphere and box colliders so a collision query only checks nearby
+    /// ones. The sea has no edge, so cells are kept in a dictionary; colliders are added
+    /// as chunks and wrecks are built and removed again (by owner) when they unload.
+    /// Queries allocate nothing.
     /// </summary>
     public sealed class ColliderGrid
     {
         private const float CellSize = 16f;
-        private readonly int _cellsX, _cellsZ;
-        private readonly List<SphereCollider>[] _cells;
-        private readonly List<BoxCollider>[] _boxCells;
+
+        private struct SphereEntry { public SphereCollider C; public int Owner; }
+        private struct BoxEntry { public BoxCollider C; public int Owner; }
+
+        private sealed class Cell
+        {
+            public readonly List<SphereEntry> Spheres = new List<SphereEntry>(8);
+            public readonly List<BoxEntry> Boxes = new List<BoxEntry>(0);
+        }
+
+        private readonly Dictionary<long, Cell> _cells = new Dictionary<long, Cell>(1024);
 
         public int Count { get; private set; }
 
-        public ColliderGrid()
-        {
-            _cellsX = (int)MathF.Ceiling((WorldLayout.MaxX - WorldLayout.MinX) / CellSize);
-            _cellsZ = (int)MathF.Ceiling((WorldLayout.MaxZ - WorldLayout.MinZ) / CellSize);
-            _cells = new List<SphereCollider>[_cellsX * _cellsZ];
-            _boxCells = new List<BoxCollider>[_cellsX * _cellsZ];
-        }
+        /// <summary>Who the next colliders belong to (a chunk or wreck id; 0 = forever).</summary>
+        public int Owner;
 
         public void Add(BoxCollider c)
         {
             // Register by bounding sphere, padded so a diver next to the cell edge still finds it.
             float r = c.BoundingRadius + 1f;
-            int x0 = CellX(c.Center.X - r), x1 = CellX(c.Center.X + r);
-            int z0 = CellZ(c.Center.Z - r), z1 = CellZ(c.Center.Z + r);
+            int x0 = CellOf(c.Center.X - r), x1 = CellOf(c.Center.X + r);
+            int z0 = CellOf(c.Center.Z - r), z1 = CellOf(c.Center.Z + r);
             for (int z = z0; z <= z1; z++)
                 for (int x = x0; x <= x1; x++)
-                {
-                    int i = z * _cellsX + x;
-                    (_boxCells[i] ??= new List<BoxCollider>()).Add(c);
-                }
+                    GetOrAdd(x, z).Boxes.Add(new BoxEntry { C = c, Owner = Owner });
             Count++;
         }
 
         public void Add(SphereCollider c)
         {
             // Register in every cell the sphere overlaps.
-            int x0 = CellX(c.Center.X - c.Radius), x1 = CellX(c.Center.X + c.Radius);
-            int z0 = CellZ(c.Center.Z - c.Radius), z1 = CellZ(c.Center.Z + c.Radius);
+            int x0 = CellOf(c.Center.X - c.Radius), x1 = CellOf(c.Center.X + c.Radius);
+            int z0 = CellOf(c.Center.Z - c.Radius), z1 = CellOf(c.Center.Z + c.Radius);
             for (int z = z0; z <= z1; z++)
                 for (int x = x0; x <= x1; x++)
-                {
-                    int i = z * _cellsX + x;
-                    (_cells[i] ??= new List<SphereCollider>()).Add(c);
-                }
+                    GetOrAdd(x, z).Spheres.Add(new SphereEntry { C = c, Owner = Owner });
             Count++;
+        }
+
+        /// <summary>Removes everything an owner added inside an area (its bounds, plus a margin).</summary>
+        public void RemoveOwner(int owner, BoundingBox area)
+        {
+            int x0 = CellOf(area.Min.X - 8f), x1 = CellOf(area.Max.X + 8f);
+            int z0 = CellOf(area.Min.Z - 8f), z1 = CellOf(area.Max.Z + 8f);
+            for (int z = z0; z <= z1; z++)
+            {
+                for (int x = x0; x <= x1; x++)
+                {
+                    if (!_cells.TryGetValue(WorldLayout.Key(x, z), out Cell cell)) continue;
+                    var s = cell.Spheres;
+                    for (int i = s.Count - 1; i >= 0; i--)
+                        if (s[i].Owner == owner) { s[i] = s[s.Count - 1]; s.RemoveAt(s.Count - 1); }
+                    var b = cell.Boxes;
+                    for (int i = b.Count - 1; i >= 0; i--)
+                        if (b[i].Owner == owner) { b[i] = b[b.Count - 1]; b.RemoveAt(b.Count - 1); }
+                }
+            }
+        }
+
+        public void Clear()
+        {
+            _cells.Clear();
+            Count = 0;
         }
 
         /// <summary>
@@ -115,29 +140,25 @@ namespace DeepContract.Game.World
         /// </summary>
         public bool Resolve(ref Vector3 position, float radius, ref Vector3 velocity)
         {
-            int cell = CellZ(position.Z) * _cellsX + CellX(position.X);
+            if (!_cells.TryGetValue(WorldLayout.Key(CellOf(position.X), CellOf(position.Z)), out Cell cell)) return false;
             bool hit = false;
-            var boxes = _boxCells[cell];
-            if (boxes != null)
+            var boxes = cell.Boxes;
+            for (int i = 0; i < boxes.Count; i++)
             {
-                for (int i = 0; i < boxes.Count; i++)
-                {
-                    Vector3 push = boxes[i].Push(position, radius);
-                    float lenSq = push.LengthSquared();
-                    if (lenSq < 1e-12f) continue;
-                    position += push;
-                    Vector3 n = push / MathF.Sqrt(lenSq);
-                    float into = Vector3.Dot(velocity, n);
-                    if (into < 0f) velocity -= n * into;
-                    hit = true;
-                }
+                Vector3 push = boxes[i].C.Push(position, radius);
+                float lenSq = push.LengthSquared();
+                if (lenSq < 1e-12f) continue;
+                position += push;
+                Vector3 n = push / MathF.Sqrt(lenSq);
+                float into = Vector3.Dot(velocity, n);
+                if (into < 0f) velocity -= n * into;
+                hit = true;
             }
 
-            var list = _cells[cell];
-            if (list == null) return hit;
+            var list = cell.Spheres;
             for (int i = 0; i < list.Count; i++)
             {
-                SphereCollider c = list[i];
+                SphereCollider c = list[i].C;
                 Vector3 d = position - c.Center;
                 float minDist = c.Radius + radius;
                 float distSq = d.LengthSquared();
@@ -152,7 +173,13 @@ namespace DeepContract.Game.World
             return hit;
         }
 
-        private int CellX(float x) => Math.Clamp((int)((x - WorldLayout.MinX) / CellSize), 0, _cellsX - 1);
-        private int CellZ(float z) => Math.Clamp((int)((z - WorldLayout.MinZ) / CellSize), 0, _cellsZ - 1);
+        private Cell GetOrAdd(int x, int z)
+        {
+            long key = WorldLayout.Key(x, z);
+            if (!_cells.TryGetValue(key, out Cell cell)) { cell = new Cell(); _cells[key] = cell; }
+            return cell;
+        }
+
+        private static int CellOf(float v) => (int)MathF.Floor(v / CellSize);
     }
 }

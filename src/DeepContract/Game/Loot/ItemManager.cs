@@ -6,95 +6,167 @@ using DeepContract.Game.World;
 namespace DeepContract.Game.Loot
 {
     /// <summary>
-    /// Owns every item in the dive site: spawns salvage from the seed, lets dropped
-    /// items sink back to the seabed, and hands out new tool instances. Host-side
-    /// state, so co-op can sync it later by item id.
+    /// Owns every item in the dive site: spawns salvage region by region as divers reach
+    /// new water, lets dropped items sink back to the seabed, and hands out new tool
+    /// instances. Host-side state; co-op crew members get the list by item id.
     /// </summary>
     public sealed class ItemManager
     {
-        /// <summary>Loose salvage per zone (outside wrecks).</summary>
-        private static readonly int[] LoosePerZone = { 12, 12, 8, 6, 9 };
-        private const int PerWreck = 5;
+        /// <summary>Chance per sample point of loose salvage, by zone (Reef, Kelp, Wreck, Cliff, Abyss).</summary>
+        private static readonly float[] LooseDensity = { 0.58f, 0.42f, 0.3f, 0.6f, 0.34f };
+        private const int LooseSamples = 44;
+        private const int PerWreck = 7;
+        private const int PerSmallWreck = 4;
         private const float SinkSpeed = 1.6f;
+        /// <summary>Region salvage ids start here (tools count up from 1, far below).</summary>
+        private const int RegionIdBase = 0x01000000;
+        private const int IdsPerRegion = 64;
+        private const int TargetIdOffset = 48;
 
-        public readonly List<WorldItem> Items = new List<WorldItem>(128);
+        public readonly List<WorldItem> Items = new List<WorldItem>(256);
         public readonly Basket Basket = new Basket();
         private int _nextId = 1;
 
+        private int _seed;
+        private ItemDef _target;
+        private readonly HashSet<long> _regionsDone = new HashSet<long>();
+        private readonly HashSet<int> _collected = new HashSet<int>();
+        /// <summary>Wrecks holding a contract target.</summary>
+        private readonly HashSet<Wreck> _targetWrecks = new HashSet<Wreck>();
+        /// <summary>Contract targets lying loose: where, and their index (for the id).</summary>
+        private readonly List<Vector3> _looseTargets = new List<Vector3>();
+
+        public bool HasRegion(int rx, int rz) => _regionsDone.Contains(WorldLayout.Key(rx, rz));
+
+        /// <summary>Regions that have had their salvage placed.</summary>
+        public int RegionCount => _regionsDone.Count;
+
         /// <summary>
-        /// Scatters salvage over the site. Contract targets are guaranteed: wreck targets
-        /// go inside the wrecks, the rest lie loose in the deepest zone they belong to.
-        /// Ids are handed out in a fixed order, so the same seed gives the same ids (saves
-        /// rely on this).
+        /// A new dive site: forgets the old salvage and decides where the contract targets
+        /// go (wreck targets in the nearest big wrecks, the rest loose in the deepest zone
+        /// they belong to, not far from the boat). Salvage itself appears as regions are
+        /// reached (see <see cref="ActivateRegion"/>). Ids depend only on the seed and the
+        /// region, so the same site always gives the same ids (saves rely on this).
         /// </summary>
-        public void Generate(int seed, GameWorld world, ItemDef contractTarget, int targetCount)
+        public void NewSite(int seed, GameWorld world, ItemDef contractTarget, int targetCount)
         {
             Items.Clear();
             _nextId = 1;
+            _seed = seed;
+            _target = contractTarget;
+            _regionsDone.Clear();
+            _collected.Clear();
+            _targetWrecks.Clear();
+            _looseTargets.Clear();
+            if (contractTarget == null || targetCount <= 0) return;
+
             var rng = new SeededRandom(seed ^ 0x1007);
-            float[] starts = { -40f, WorldLayout.KelpStartX, WorldLayout.WreckStartX, WorldLayout.CliffStartX, WorldLayout.AbyssStartX };
-            float[] ends = { WorldLayout.KelpStartX, WorldLayout.WreckStartX, WorldLayout.CliffStartX, WorldLayout.AbyssStartX, WorldLayout.MaxX - 10f };
-
-            // Loose salvage on the seabed.
-            for (int z = 0; z < LoosePerZone.Length; z++)
+            int left = targetCount;
+            if ((contractTarget.Zones & ZoneMask.InWrecks) != 0)
             {
-                for (int n = 0; n < LoosePerZone[z]; n++)
-                {
-                    ItemDef def = PickDef(ref rng, (Zone)z, inWreck: false);
-                    if (def == null) continue;
-                    float x = 0f, zz = 0f;
-                    for (int attempt = 0; attempt < 10; attempt++)
-                    {
-                        x = rng.Range(starts[z] + 3f, ends[z] - 3f);
-                        zz = rng.Range(-80f, 80f);
-                        if (MathF.Abs(x) < 10f && MathF.Abs(zz) < 8f) continue;
-                        if (!InAnyWreck(world, new Vector3(x, world.Seabed.HeightAt(x, zz), zz))) break;
-                    }
-                    Spawn(def, ref rng, new Vector3(x, world.Seabed.HeightAt(x, zz), zz));
-                }
+                // The nearest big wrecks to the boat.
+                var found = new List<Wreck>();
+                for (int rz = -2; rz <= 1; rz++)
+                    for (int rx = -1; rx <= 3; rx++)
+                        foreach (var w in world.LayoutWrecks(rx, rz))
+                            if (!w.IsSmall) found.Add(w);
+                found.Sort((a, b) => (a.Position.X * a.Position.X + a.Position.Z * a.Position.Z)
+                    .CompareTo(b.Position.X * b.Position.X + b.Position.Z * b.Position.Z));
+                for (int i = 0; i < found.Count && left > 0; i++, left--) _targetWrecks.Add(found[i]);
             }
 
-            // Inside the wrecks. The contract target goes in first so it's guaranteed.
-            bool wreckTarget = contractTarget != null && (contractTarget.Zones & ZoneMask.InWrecks) != 0;
-            int targetsLeft = wreckTarget ? targetCount : 0;
-            for (int w = 0; w < world.Wrecks.Count; w++)
-            {
-                Wreck wreck = world.Wrecks[w];
-                var spots = wreck.LootSpots;
-                int count = Math.Min(PerWreck + (w == 0 ? -2 : 0), spots.Count);
-                int start = rng.RangeInt(0, Math.Max(1, spots.Count));
-                for (int n = 0; n < count; n++)
-                {
-                    Vector3 local = spots[(start + n * 3) % spots.Count];
-                    ItemDef def;
-                    if (targetsLeft > 0 && w > 0 && n == 0) { def = contractTarget; targetsLeft--; }
-                    else def = PickDef(ref rng, WorldLayout.ZoneAt(wreck.Position.X), inWreck: true);
-                    if (def == null) continue;
-                    Spawn(def, ref rng, wreck.ToWorld(local));
-                }
-            }
-
-            if (contractTarget != null && !wreckTarget)
-                PlaceLooseTargets(ref rng, world, contractTarget, targetCount, starts, ends);
-        }
-
-        /// <summary>Loose contract targets, spread out in their deepest zone.</summary>
-        private void PlaceLooseTargets(ref SeededRandom rng, GameWorld world, ItemDef target, int count, float[] starts, float[] ends)
-        {
-            int zone = 0;
+            // Loose ones (or wreck targets that found no wreck): spread out in their zone.
+            int zone = (contractTarget.Zones & ZoneMask.InWrecks) != 0 ? (int)Zone.Wreck : 0;
             for (int z = 0; z < 5; z++)
-                if ((target.Zones & (ZoneMask)(1 << z)) != 0) zone = z;
-            for (int n = 0; n < count; n++)
+                if ((contractTarget.Zones & (ZoneMask)(1 << z)) != 0) zone = z;
+            for (int n = 0; n < left; n++)
             {
                 float x = 0f, zz = 0f;
-                for (int attempt = 0; attempt < 10; attempt++)
+                for (int attempt = 0; attempt < 60; attempt++)
                 {
-                    x = rng.Range(starts[zone] + 5f, ends[zone] - 5f);
+                    x = rng.Range(-60f, 420f);
                     zz = rng.Range(-70f, 70f);
-                    if (!InAnyWreck(world, new Vector3(x, world.Seabed.HeightAt(x, zz), zz))) break;
+                    if ((int)WorldLayout.ZoneAt(x, zz) == zone && WorldLayout.ProfileX(x, zz) < 400f) break;
                 }
-                Spawn(target, ref rng, new Vector3(x, world.Seabed.HeightAt(x, zz), zz));
+                _looseTargets.Add(new Vector3(x, 0f, zz));
             }
+        }
+
+        /// <summary>
+        /// Places a region's salvage the first time anyone gets near it: loose finds on the
+        /// seabed, more inside its wrecks, and any contract targets planned there. Items
+        /// already handed in (from a save) come back as handed in. Returns true if new
+        /// items appeared.
+        /// </summary>
+        public bool ActivateRegion(GameWorld world, int rx, int rz)
+        {
+            if (!_regionsDone.Add(WorldLayout.Key(rx, rz))) return false;
+            Region region = world.RegionAt(rx, rz);
+            var rng = SeededRandom.For(_seed ^ 0x1007, rx, rz, 9);
+            int baseId = RegionIdBase + RegionSerial(rx, rz) * IdsPerRegion;
+            int n = 0;
+            float x0 = rx * WorldLayout.RegionSize, z0 = rz * WorldLayout.RegionSize;
+
+            // Loose salvage on the seabed.
+            for (int k = 0; k < LooseSamples && n < TargetIdOffset - 16; k++)
+            {
+                float x = x0 + rng.Range(2f, WorldLayout.RegionSize - 2f);
+                float z = z0 + rng.Range(2f, WorldLayout.RegionSize - 2f);
+                float roll = rng.NextFloat();
+                Zone zone = WorldLayout.ZoneAt(x, z);
+                if (roll > LooseDensity[(int)zone]) continue;
+                if (MathF.Abs(x) < 10f && MathF.Abs(z) < 8f) continue;
+                Vector3 p = new Vector3(x, world.Seabed.HeightAt(x, z), z);
+                if (world.InWreck(p, 1.5f)) continue;
+                ItemDef def = PickDef(ref rng, zone, inWreck: false);
+                if (def != null) Spawn(baseId + n++, def, ref rng, p);
+            }
+
+            // Inside the wrecks. A contract target goes in first so it's guaranteed.
+            foreach (var wreck in region.Wrecks)
+            {
+                var spots = wreck.LootSpots;
+                if (spots.Count == 0) continue;
+                int count = Math.Min(wreck.IsSmall ? PerSmallWreck : PerWreck, spots.Count);
+                int start = rng.RangeInt(0, spots.Count);
+                bool target = _targetWrecks.Contains(wreck);
+                for (int i = 0; i < count && n < TargetIdOffset; i++)
+                {
+                    Vector3 local = spots[(start + i * 3) % spots.Count];
+                    ItemDef def = target && i == 0 ? _target : PickDef(ref rng, WorldLayout.ZoneAt(wreck.Position.X, wreck.Position.Z), inWreck: true);
+                    if (def != null) Spawn(baseId + n++, def, ref rng, wreck.ToWorld(local));
+                }
+            }
+
+            // Loose contract targets planned in this region.
+            for (int t = 0; t < _looseTargets.Count; t++)
+            {
+                Vector3 at = _looseTargets[t];
+                if (WorldLayout.RegionOf(at.X) != rx || WorldLayout.RegionOf(at.Z) != rz) continue;
+                float y = world.Seabed.HeightAt(at.X, at.Z);
+                for (int nudge = 0; nudge < 6 && world.InWreck(new Vector3(at.X, y, at.Z), 1.5f); nudge++)
+                {
+                    at.Z += 6f;
+                    y = world.Seabed.HeightAt(at.X, at.Z);
+                }
+                Spawn(baseId + TargetIdOffset + t, _target, ref rng, new Vector3(at.X, y, at.Z));
+            }
+            return true;
+        }
+
+        /// <summary>A number unique to each region within ±1000 regions (128 km) of the boat.</summary>
+        private static int RegionSerial(int rx, int rz)
+        {
+            int a = Math.Clamp(rx + 1024, 0, 2047), b = Math.Clamp(rz + 1024, 0, 2047);
+            return a * 2048 + b;
+        }
+
+        /// <summary>Restoring a save: these items were already handed in (now, or once their region appears).</summary>
+        public void MarkCollected(List<int> ids)
+        {
+            foreach (int id in ids) _collected.Add(id);
+            foreach (var it in Items)
+                if (_collected.Contains(it.Id)) it.State = ItemState.Deposited;
         }
 
         /// <summary>Brings a carried tool along to a new dive site (new id, same item).</summary>
@@ -102,13 +174,6 @@ namespace DeepContract.Game.Loot
         {
             tool.Id = _nextId++;
             Items.Add(tool);
-        }
-
-        private static bool InAnyWreck(GameWorld world, Vector3 p)
-        {
-            for (int i = 0; i < world.Wrecks.Count; i++)
-                if (world.Wrecks[i].Contains(p, 1.5f)) return true;
-            return false;
         }
 
         private static ItemDef PickDef(ref SeededRandom rng, Zone zone, bool inWreck)
@@ -136,14 +201,14 @@ namespace DeepContract.Game.Loot
             return (d.Zones & zone) != 0;
         }
 
-        private WorldItem Spawn(ItemDef def, ref SeededRandom rng, Vector3 position)
+        private WorldItem Spawn(int id, ItemDef def, ref SeededRandom rng, Vector3 position)
         {
             var item = new WorldItem
             {
-                Id = _nextId++,
+                Id = id,
                 Def = def,
                 Value = rng.RangeInt(def.MinValue, def.MaxValue + 1),
-                State = ItemState.InWorld,
+                State = _collected.Contains(id) ? ItemState.Deposited : ItemState.InWorld,
                 Position = position,
                 Yaw = rng.Angle(),
                 Tilt = rng.Range(-0.15f, 0.15f),
@@ -181,30 +246,13 @@ namespace DeepContract.Game.Loot
                 if (it.State != ItemState.InWorld || it.Resting) continue;
                 it.FallSpeed = MathF.Max(-SinkSpeed, it.FallSpeed - 2.5f * dt);
                 it.Position.Y += it.FallSpeed * dt;
-                float floor = FloorBelow(world, it.Position);
+                float floor = world.FloorBelow(it.Position);
                 if (it.Position.Y <= floor)
                 {
                     it.Position.Y = floor;
                     it.Resting = true;
                 }
             }
-        }
-
-        /// <summary>The seabed, or a wreck's floor if the point is inside one.</summary>
-        private static float FloorBelow(GameWorld world, Vector3 p)
-        {
-            float floor = world.Seabed.HeightAt(p.X, p.Z);
-            for (int i = 0; i < world.Wrecks.Count; i++)
-            {
-                Wreck w = world.Wrecks[i];
-                if (!w.Contains(p, -0.3f)) continue;
-                // Floor surface under this point, in world space.
-                Matrix inv = Matrix.Invert(w.World);
-                Vector3 l = Vector3.Transform(p, inv);
-                Vector3 onFloor = w.ToWorld(new Vector3(l.X, Wreck.FloorTop, l.Z));
-                if (onFloor.Y < p.Y + 0.05f) floor = MathF.Max(floor, onFloor.Y);
-            }
-            return floor;
         }
     }
 }

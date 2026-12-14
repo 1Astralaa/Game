@@ -65,8 +65,6 @@ namespace DeepContract.Game.Loot
             _torch = torch;
         }
 
-        public void Generate(int seed, GameWorld world) =>
-            Items.Generate(seed, world, Run.Contract.Target, Run.Contract.TargetsRequired);
 
         /// <summary>Runs every frame. <paramref name="active"/> is false while dead or in a menu.</summary>
         public void Update(float dt, bool active, InputManager input, DiverController diver, Camera camera, GameWorld world)
@@ -575,7 +573,7 @@ namespace DeepContract.Game.Loot
             bool basketOwned = Items.Basket.Unlocked;
             Items.Basket.Lock();
 
-            Items.Generate(seed, world, Run.Contract.Target, Run.Contract.TargetsRequired);
+            Items.NewSite(seed, world, Run.Contract.Target, Run.Contract.TargetsRequired);
             foreach (var it in carried)
             {
                 Items.Adopt(it);
@@ -599,11 +597,7 @@ namespace DeepContract.Game.Loot
         }
 
         /// <summary>Restoring a save: these items were already handed in.</summary>
-        public void MarkCollected(System.Collections.Generic.List<int> ids)
-        {
-            foreach (var it in Items.Items)
-                if (ids.Contains(it.Id)) it.State = ItemState.Deposited;
-        }
+        public void MarkCollected(System.Collections.Generic.List<int> ids) => Items.MarkCollected(ids);
 
         // ---------- Shop ----------
 

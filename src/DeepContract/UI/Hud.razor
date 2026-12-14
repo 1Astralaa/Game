@@ -19,7 +19,7 @@ else if (GameState.InShift)
         <span class="title">DEEP CONTRACT</span>
         @if (GameState.Settings.ShowPerformance)
         {
-            <span class="sub">build @GameState.BuildId · @GameState.Fps.ToString("0") fps · cpu @GameState.CpuFrameMs.ToString("0.0") ms · @GameState.Settings.Quality · res @GameState.RenderScale.ToString("0.00")×</span>
+            <span class="sub">build @GameState.BuildId · @GameState.Fps.ToString("0") fps · cpu @GameState.CpuFrameMs.ToString("0.0") ms (peak @GameState.CpuPeakMs.ToString("0")) · @GameState.Settings.Quality · res @GameState.RenderScale.ToString("0.00")×</span>
         }
     </div>
 

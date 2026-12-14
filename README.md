@@ -10,7 +10,7 @@ Written in **C#** with **KNI** (a MonoGame/XNA-compatible framework) compiled to
 
 **What's in it**
 
-- **A dive site built from a seed:** a shallow reef, a kelp forest, wrecks you can swim inside, a cliff and the abyss. Fog, darkness and caustics change with depth.
+- **An endless sea built from a seed:** there's no edge to the map. Heading east from the boat, the seabed drops through a shallow reef, a kelp forest, a wreck plain, a cliff and an abyss that never ends. West stays shallow reef. Wrecks you can swim inside, air vents, salvage and creatures keep appearing as you explore, so your air supply is the only limit. Fog, darkness and caustics change with depth.
 - **Air is the clock:** surface or find a vent before you drown. Sprinting, depth, weight and fear all burn it faster.
 - **Salvage and the shop:** carry salvage back to meet the Company's quota, then spend the money at the boat terminal on tanks, a suit, a scooter, a winch basket and tools.
 - **Five creatures,** each beaten a different way, plus flares, noise-makers, a stun harpoon and sonar to deal with them.
@@ -115,7 +115,7 @@ Look speed follows **Settings → Mouse sensitivity**.
 | Set your air to N seconds | `DotNet.invokeMethod('DeepContract', 'DebugOxygen', 5)` |
 | List air vents (x, y, z, air/lure, reserve) | `DotNet.invokeMethod('DeepContract', 'DebugVents')` |
 | List salvage on the seabed (id, name, x, y, z, value) | `DotNet.invokeMethod('DeepContract', 'DebugItems')` |
-| List wrecks (name, x, y, z) | `DotNet.invokeMethod('DeepContract', 'DebugWrecks')` |
+| List wrecks found so far (name, x, y, z) | `DotNet.invokeMethod('DeepContract', 'DebugWrecks')` |
 | Add credits for the shop | `DotNet.invokeMethod('DeepContract', 'DebugCredits', 1000)` |
 | List creatures (kind, x, y, z, state) | `DotNet.invokeMethod('DeepContract', 'DebugCreatures')` |
 | Put a tool in your hands (`flares`, `noise_maker`, `harpoon`, `sonar`, `canister`, `scooter`) | `DotNet.invokeMethod('DeepContract', 'DebugTool', 'harpoon')` |
@@ -193,7 +193,7 @@ Starting money is $150. Prices, values and the quota are all in `Game/Company/Sh
 
 ## The run
 
-- **Title screen:** Continue (if you have a saved run), New run, Settings, How to play, Best runs.
+- **Title screen:** Continue (if you have a saved run), New run, Settings, How to play, Best runs. The first time someone starts a run (or opens "Play with friends"), How to play comes up first, with a "Start diving" button.
 - **A day** is a 12-hour shift, 06:00 to 18:00, which takes 10 real minutes. The clock is in the contract panel (top left). The Company warns you at 16:00 and 17:30, and from 17:00 a red banner counts down to departure.
 - **The boat leaves at 18:00.** If you're floating at the surface within 15 m of it, the day ends normally. If not, you're left behind, which counts as a death.
 - **Clocking out early:** the last row of the terminal ends the day straight away (select it twice to confirm).
@@ -221,7 +221,7 @@ Every creature runs the same small "brain": a state machine (idle → patrol →
 | **Reef Shiver** swarm | The reef and the kelp | Drawn to your torch and to noise. Swirls round your head nibbling the hoses (−3 s of air every second) | Torch off, keep still, swim away. A flare or loud noise scatters it |
 | **Kelp Strangler** | Disguised as a dark kelp clump in the kelp forest | A tendril grabs your leg and reels you in, squeezing out air | Mash E / X to tear free, or harpoon it. Sneak past with the torch off and moving slowly |
 | **Hull Crawler** | Inside the three big wrecks | Hates light. With your torch off it follows you through the dark and claws (−20 s of air) | Keep the torch on and point it at the crawler: it scuttles away. Flares work too |
-| **Leviathan** | The drop-off and the abyss | Very long and nearly blind: it hunts by sound, and swallows you whole | You can't stun it or scare it off. Go quiet, or throw a noise-maker somewhere else. The screen shakes when it's close |
+| **Leviathan** | The drop-off and the abyss (more than one, the further out you go) | Very long and nearly blind: it hunts by sound, and swallows you whole | You can't stun it or scare it off. Go quiet, or throw a noise-maker somewhere else. The screen shakes when it's close |
 
 The creature numbers (speeds, senses, damage) live in `Game/Creatures/CreatureTypes.cs`.
 
@@ -243,11 +243,11 @@ The C# side (`Game/Audio/GameAudio.cs`) mostly watches the game state for change
 
 ## Performance
 
-- **Target: 60 FPS.** The game loop allocates no memory per frame: `DebugAlloc` reports about 0–20 bytes per frame while diving. So the garbage collector never causes stutter. On a desktop CPU a frame of game logic and draw calls takes about 3–6 ms.
+- **Target: 60 FPS.** Once the nearby seabed is built, the game loop allocates almost no memory per frame (`DebugAlloc` reports a few bytes per frame while you stay in explored water). So the garbage collector never causes stutter. On a desktop CPU a frame of game logic and draw calls takes about 3–6 ms.
 - **Quality levels** (F2 / Back, or Settings): Low, Medium and High change draw distance, particle counts, light shafts and render resolution (0.75×, 1×, 1.5×).
-- **Keep frame rate smooth** (on by default): if the frame rate stays under 50, the render resolution drops a step (down to 55%). It climbs back when there's headroom. Turn on "Show performance stats" to see FPS, CPU time and the resolution in use.
+- **Keep frame rate smooth** (on by default): if the frame rate stays under 50, the render resolution drops a step (down to 55%). It climbs back when there's headroom. Turn on "Show performance stats" to see FPS, CPU time (with the slowest frame of the last half second) and the resolution in use.
 - **Download:** about 2.2 MB, cached by the browser after the first visit.
-- Everything is generated at startup (world, meshes, shaders), which takes a second or two on the "Charting the seabed…" screen.
+- **Streaming world:** the seabed around the camera is built a little at a time (at most about 3 ms per frame, each chunk spread over several frames), and chunks far behind you are thrown away. Salvage and creatures for a 128 m region appear when a diver gets within 110 m of it, one region per frame. Creatures more than 230 m from every diver doze: they cost nothing and aren't sent to the crew. While building new terrain the game allocates a few kilobytes per frame. Standing still, it allocates almost nothing.
 
 ---
 
@@ -262,7 +262,7 @@ src/DeepContract/
     Oxygen/      air tank, breathing rates, fear, suit pressure, air vents and lures
     Loot/        item definitions and meshes, salvage spawning, the winch basket, pick-up/hand-in logic
     Company/     the contract and quota, the shift clock, the shop, money and upgrades, what the Company says to you
-    World/       seeded noise, seabed, props (rock, coral, kelp), wrecks, colliders, the boat
+    World/       seeded noise, the endless seabed (built in chunks as you swim), regions, props (rock, coral, kelp), wrecks, colliders, the boat
     Rendering/   camera, meshes, atmosphere, particles, renderer
       Shaders/   GLSL shaders, packed into KNI effects at startup (no content pipeline)
     Audio/       what you hear: watches game state, positions sounds, feeds the synthesiser

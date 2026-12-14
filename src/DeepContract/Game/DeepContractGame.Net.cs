@@ -8,6 +8,7 @@ using DeepContract.Game.Loot;
 using DeepContract.Game.Net;
 using DeepContract.Game.Oxygen;
 using DeepContract.Game.Rendering;
+using DeepContract.Game.World;
 
 namespace DeepContract.Game
 {
@@ -24,6 +25,8 @@ namespace DeepContract.Game
         private int _mySlot;
         private readonly CoopPlayer[] _players = { new CoopPlayer(0), new CoopPlayer(1), new CoopPlayer(2), new CoopPlayer(3) };
         private readonly Prey[] _allPrey = new Prey[NetConst.MaxPlayers];
+        /// <summary>Which creatures the last snapshot included (scratch, so reading one allocates nothing).</summary>
+        private readonly bool[] _sentCreature = new bool[4096];
         private readonly RemotePrey[] _remotePrey = new RemotePrey[NetConst.MaxPlayers];
         private readonly MsgWriter _w = new MsgWriter(64 * 1024);
         private readonly MsgReader _r = new MsgReader(64 * 1024);
@@ -753,11 +756,26 @@ namespace DeepContract.Game
                 _w.Unit(p.Air);
             }
 
+            // The regions creatures have been placed in, in order, so crew members can place
+            // the same ones (same seed) and match creatures by index.
+            var regions = _creatures.Regions;
+            _w.I16((short)regions.Count);
+            for (int i = 0; i < regions.Count; i++)
+            {
+                _w.I16((short)(regions[i] >> 32));
+                _w.I16((short)(int)regions[i]);
+            }
+
+            // Only creatures near a diver: the rest are dozing and stay where they are.
             var all = _creatures.All;
-            _w.I16((short)all.Count);
+            int awake = 0;
+            for (int i = 0; i < all.Count; i++) if (_creatures.IsAwake(all[i])) awake++;
+            _w.I16((short)awake);
             for (int i = 0; i < all.Count; i++)
             {
                 Creature cr = all[i];
+                if (!_creatures.IsAwake(cr)) continue;
+                _w.I16((short)i);
                 _w.Vec3(cr.Position);
                 _w.Vec3(cr.Velocity);
                 _w.Vec3(cr.Forward);
@@ -824,15 +842,44 @@ namespace DeepContract.Game
                 p.ReceivedAt = _time;
             }
 
-            int creatures = _r.I16();
-            for (int i = 0; i < creatures; i++)
+            int regionCount = _r.I16();
+            var mine = _creatures.Regions;
+            bool match = mine.Count <= regionCount;
+            for (int i = 0; i < regionCount; i++)
             {
+                int rx = _r.I16(), rz = _r.I16();
+                long key = WorldLayout.Key(rx, rz);
+                if (i < mine.Count)
+                {
+                    if (mine[i] != key) match = false;
+                    continue;
+                }
+                if (!match) continue;
+                _creatures.ActivateRegion(rx, rz);
+            }
+            if (!match)
+            {
+                // Out of step (a new day crossed a snapshot): start over and catch up next time.
+                _creatures.Reset(_creatureSeed, _world, _allPrey, _salvage.Run.Contract.Number);
+            }
+
+            var all = _creatures.All;
+            for (int i = 0; i < all.Count && i < _sentCreature.Length; i++) _sentCreature[i] = false;
+            int creatures = _r.I16();
+            for (int n = 0; n < creatures; n++)
+            {
+                int i = _r.I16();
                 Vector3 pos = _r.Vec3(), vel = _r.Vec3(), fwd = _r.Vec3();
                 var state = (CreatureState)_r.U8();
                 int targetSlot = _r.U8();
                 float a = _r.F32(), b = _r.F32();
+                if (!match) continue;
+                if (i >= 0 && i < _sentCreature.Length) _sentCreature[i] = true;
                 _creatures.At(i)?.ApplyNet(pos, vel, fwd, state, targetSlot == 255 ? null : _creatures.PreyAt(targetSlot), a, b);
             }
+            // Ones the host has stopped sending have dozed off: hold them still.
+            for (int i = 0; i < all.Count && i < _sentCreature.Length; i++)
+                if (!_sentCreature[i]) all[i].HoldPuppet();
         }
 
         // ---------- The dive site and its items ----------
@@ -878,7 +925,7 @@ namespace DeepContract.Game
                 run.Contract.DaysTotal = daysTotal;
                 if (newSite) BuildSite(seed);
                 _creatureSeed = creatureSeed;
-                _creatures.Spawn(creatureSeed, _world, _allPrey, contract);
+                _creatures.Reset(creatureSeed, _world, _allPrey, contract);
                 _world.Vents.RefillAll();
                 if (phase == GamePhase.Diving)
                 {

@@ -156,7 +156,7 @@ namespace DeepContract.Game
 
         // CPU time spent in our Update + Draw (excludes the browser and GPU).
         private long _frameStart;
-        private double _cpuAccumMs;
+        private double _cpuAccumMs, _cpuPeakMs;
 
         private int _fpsFrames;
         private double _fpsTimer;
@@ -301,6 +301,7 @@ namespace DeepContract.Game
             _torchDir = Vector3.Normalize(Vector3.Lerp(_torchDir, _camera.Forward, 1f - MathF.Exp(-14f * dt)));
             if (!_spectating) { _viewTorchPower = _torch.Power; _viewTorchDir = _torchDir; }
 
+            StreamWorld(settings);
             UpdateCreatures(dt, gameplay);
             UpdateShift(dt);
             HandleDeath();
@@ -313,6 +314,52 @@ namespace DeepContract.Game
             ApplyRenderScale(QualityProfile.For(settings.Quality).RenderScale);
             Publish(gameTime);
             base.Update(gameTime);
+        }
+
+        /// <summary>How close a diver gets to a region before its salvage and creatures appear.</summary>
+        private const float ActivateRange = 110f;
+        private int _activationBudget;
+
+        /// <summary>
+        /// The sea has no edge: builds the terrain around the camera (a few milliseconds a
+        /// frame at most) and, on the host, fills regions with salvage and creatures as
+        /// any diver nears them. Crew members get the host's region list in snapshots.
+        /// </summary>
+        private void StreamWorld(Settings settings)
+        {
+            var q = QualityProfile.For(settings.Quality);
+            _world.Stream(_camera.Position, q.DrawDistance + 30f, budgetMs: 3f);
+            if (!Authority) return;
+            // One new region a frame at most, so swimming into new water never hitches.
+            _activationBudget = 1;
+            for (int i = 0; i < _allPrey.Length; i++)
+            {
+                Prey p = _allPrey[i];
+                if (p != null && p.Alive) ActivateAround(p.Position);
+            }
+            if (!Coop) ActivateAround(_diver.Position);
+        }
+
+        private void ActivateAround(Vector3 p)
+        {
+            int rx0 = WorldLayout.RegionOf(p.X - ActivateRange), rx1 = WorldLayout.RegionOf(p.X + ActivateRange);
+            int rz0 = WorldLayout.RegionOf(p.Z - ActivateRange), rz1 = WorldLayout.RegionOf(p.Z + ActivateRange);
+            for (int rz = rz0; rz <= rz1; rz++)
+            {
+                for (int rx = rx0; rx <= rx1; rx++)
+                {
+                    // Distance from the point to the region's square.
+                    float x0 = rx * WorldLayout.RegionSize, z0 = rz * WorldLayout.RegionSize;
+                    float dx = MathF.Max(0f, MathF.Max(x0 - p.X, p.X - (x0 + WorldLayout.RegionSize)));
+                    float dz = MathF.Max(0f, MathF.Max(z0 - p.Z, p.Z - (z0 + WorldLayout.RegionSize)));
+                    if (dx * dx + dz * dz > ActivateRange * ActivateRange) continue;
+                    if (_salvage.Items.HasRegion(rx, rz) && _creatures.HasRegion(WorldLayout.Key(rx, rz))) continue;
+                    if (_activationBudget <= 0) return;
+                    _activationBudget--;
+                    if (_salvage.Items.ActivateRegion(_world, rx, rz)) _salvage.ItemsDirty = true;
+                    _creatures.ActivateRegion(rx, rz);
+                }
+            }
         }
 
         /// <summary>The death screen was dismissed: end the run, or (respawn mode) back to the boat.</summary>
@@ -373,7 +420,7 @@ namespace DeepContract.Game
             else _creatures.UpdatePuppets(dt, _time);
 
             // The Leviathan: the camera shakes and the pulse climbs as it passes.
-            Leviathan levi = _creatures.Leviathan;
+            Leviathan levi = _creatures.NearestLeviathan(_diver.Position);
             float dist = levi != null && alive && !_diver.Surfaced ? levi.DistanceTo(_diver.Position) : 999f;
             float near = 1f - MathHelper.Clamp((dist - 8f) / 45f, 0f, 1f);
             _diver.Shake = MathHelper.Lerp(_diver.Shake, near, 1f - MathF.Exp(-2f * dt));
@@ -402,7 +449,9 @@ namespace DeepContract.Game
 
             _state.IsRunning = true;
             base.Draw(gameTime);
-            _cpuAccumMs += Stopwatch.GetElapsedTime(_frameStart).TotalMilliseconds;
+            double frameMs = Stopwatch.GetElapsedTime(_frameStart).TotalMilliseconds;
+            _cpuAccumMs += frameMs;
+            if (frameMs > _cpuPeakMs) _cpuPeakMs = frameMs;
         }
 
         private void Respawn()
@@ -671,7 +720,9 @@ namespace DeepContract.Game
                 _state.Fps = (float)(_fpsFrames / _fpsTimer);
                 AdaptResolution(_state.Fps);
                 _state.CpuFrameMs = (float)(_cpuAccumMs / _fpsFrames);
+                _state.CpuPeakMs = (float)_cpuPeakMs;
                 _cpuAccumMs = 0;
+                _cpuPeakMs = 0;
                 _fpsFrames = 0;
                 _fpsTimer = 0;
             }
@@ -685,7 +736,7 @@ namespace DeepContract.Game
             Vector3 toBoat = _world.Boat.Position - _diver.Position;
             float bearing = MathHelper.ToDegrees(MathF.Atan2(toBoat.X, -toBoat.Z));
             _state.BoatBearing = WrapDegrees(bearing - _state.Heading);
-            _state.ZoneName = _diver.Surfaced ? "Surface" : WorldLayout.ZoneName(WorldLayout.ZoneAt(_diver.Position.X));
+            _state.ZoneName = _diver.Surfaced ? "Surface" : WorldLayout.ZoneName(WorldLayout.ZoneAt(_diver.Position.X, _diver.Position.Z));
             _state.Speed = _diver.Speed;
             _state.Surfaced = _diver.Surfaced;
             _state.Sprinting = _diver.Sprinting;
