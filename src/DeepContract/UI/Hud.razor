@@ -74,6 +74,10 @@ else if (GameState.InShift)
             <div class="row clock @(GameState.Hour >= 17f ? "late" : GameState.Hour >= 16f ? "soon" : "")"><span>Shift</span><span>@Clock · boat leaves 18:00</span></div>
             <div class="row"><span>Quota</span><span class="@(GameState.Deposited >= GameState.Quota ? "met" : "")">$@GameState.Deposited / $@GameState.Quota</span></div>
             <div class="bar"><div class="fill @(GameState.Deposited >= GameState.Quota ? "met" : "")" style="width:@Pct(Math.Min(100f, GameState.Quota > 0 ? GameState.Deposited * 100f / GameState.Quota : 0f))"></div></div>
+            @if (GameState.Deposited >= GameState.Quota)
+            {
+                <div class="row closes"><span>Quota met: contract closes tonight</span></div>
+            }
             <div class="row"><span>Target</span><span class="@(GameState.TargetsDeposited >= GameState.TargetsRequired ? "met" : "")">@GameState.TargetName @GameState.TargetsDeposited/@GameState.TargetsRequired</span></div>
             <div class="row"><span>Credits</span><span class="credits">$@GameState.Credits</span></div>
             <div class="row" title="Salvage is worth more the further from the boat you find it"><span>Value here</span><span class="bonus @(ValueBonus >= 1.5f ? "high" : ValueBonus > 1.05f ? "up" : "")">×@ValueBonus.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)</span></div>
@@ -85,22 +89,13 @@ else if (GameState.InShift)
 
         @* ---- Compass ---- *@
         <div class="compass">
+            @* Filled in and moved every frame by js/hud-bridge.js (smooth; Blazor only polls at 10 Hz). *@
             <div class="compass-strip">
-                @for (int a = (int)MathF.Floor((GameState.Heading - CompassHalf) / 15f) * 15; a <= GameState.Heading + CompassHalf; a += 15)
-                {
-                    int norm = ((a % 360) + 360) % 360;
-                    string label = CompassLabel(norm);
-                    <div class="tick @(norm % 90 == 0 ? "cardinal" : label != null ? "major" : "")" style="left:@Pct(50f + (a - GameState.Heading) / (CompassHalf * 2f) * 100f)">
-                        @if (label != null) { <span>@label</span> }
-                    </div>
-                }
-                <div class="boat-marker @(MathF.Abs(GameState.BoatBearing) > CompassHalf ? "edge" : "")"
-                     style="left:@Pct(50f + Math.Clamp(GameState.BoatBearing, -BoatEdge, BoatEdge) / (CompassHalf * 2f) * 100f)">
-                    @(GameState.BoatBearing < -CompassHalf ? "◀ " : "")BOAT @GameState.DistanceToBoat.ToString("0")m@(GameState.BoatBearing > CompassHalf ? " ▶" : "")
-                </div>
+                <div class="compass-track" id="dc-compass-track"></div>
+                <div class="boat-marker" id="dc-compass-boat"></div>
                 <div class="lubber"></div>
             </div>
-            <div class="heading">@(((int)MathF.Round(GameState.Heading)) % 360)°</div>
+            <div class="heading" id="dc-compass-heading"></div>
         </div>
 
         @* ---- Depth gauge ---- *@
@@ -275,6 +270,47 @@ else if (GameState.InShift)
             </div>
         }
 
+        @if (ReceiptVisible)
+        {
+            var rc = GameState.Receipt;
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            float before = rc.Quota > 0 ? Math.Min(1f, rc.Before / (float)rc.Quota) : 1f;
+            float after = rc.Quota > 0 ? Math.Min(1f, rc.After / (float)rc.Quota) : 1f;
+            <div class="receipt @(rc.MetNow ? "met" : "")" @key="('r' + GameState.ReceiptId.ToString())">
+                <div class="rc-head">
+                    <span class="rc-title">@rc.Title</span>
+                    @if (rc.By.Length > 0) { <span class="rc-by">@rc.By</span> }
+                </div>
+                <div class="rc-lines">
+                    @for (int i = 0; i < rc.Lines.Count; i++)
+                    {
+                        var line = rc.Lines[i];
+                        <div class="rc-line" style="animation-delay:@((0.08f * i).ToString("0.00", inv))s">
+                            <span class="rc-name">@line.Name</span><span class="rc-dots"></span><span class="rc-val">$@line.Value</span>
+                        </div>
+                    }
+                    @if (rc.TargetBonus > 0)
+                    {
+                        <div class="rc-line bonus" style="animation-delay:@((0.08f * rc.Lines.Count).ToString("0.00", inv))s">
+                            <span class="rc-name">Contract target bonus</span><span class="rc-dots"></span><span class="rc-val">+$@rc.TargetBonus</span>
+                        </div>
+                    }
+                </div>
+                <div class="rc-total"><span>TOTAL PAID</span><span>$@rc.Total</span></div>
+                <div class="rc-quota">
+                    <div class="rc-bar">
+                        <div class="rc-fill old" style="width:@((before * 100f).ToString("0.0", inv))%"></div>
+                        <div class="rc-fill new" style="left:@((before * 100f).ToString("0.0", inv))%; width:@(((after - before) * 100f).ToString("0.0", inv))%"></div>
+                    </div>
+                    <div class="rc-quota-text">
+                        <span>Quota $@rc.Before → <b>$@rc.After</b> / $@rc.Quota</span>
+                        @if (rc.MetNow) { <span class="rc-stamp">QUOTA MET</span> }
+                        else if (rc.After < rc.Quota) { <span class="rc-left">$@(rc.Quota - rc.After) to go</span> }
+                    </div>
+                </div>
+            </div>
+        }
+
         @if (!GameState.TerminalOpen && !GameState.Paused)
         {
             @if (GameState.OnBoat || GameState.ShiftElapsed < HintSeconds)
@@ -311,6 +347,8 @@ else if (GameState.InShift)
 
     private static string FormatSeconds(float s) => $"{(int)s / 60}:{(int)s % 60:00}";
 
+    private const float ReceiptSeconds = 7f;
+    private bool ReceiptVisible => GameState.Receipt != null && GameState.GameTime - GameState.ReceiptAt < ReceiptSeconds && !GameState.TerminalOpen;
     private bool ToastVisible => GameState.Toast.Length > 0 && GameState.GameTime - GameState.ToastAt < ToastSeconds;
 
     private float O2Fraction => GameState.OxygenCapacity > 0 ? GameState.Oxygen / GameState.OxygenCapacity : 0f;

@@ -45,6 +45,60 @@ namespace DeepContract.Game.World
         public static readonly Vector3 BasketHomeLocal = new Vector3(-20.3f, -1.3f, 1.7f);
         public static readonly Vector3 WinchTipLocal = new Vector3(-20.3f, 6.4f, 1.7f);
 
+        // ---------- Inside: the cabin in the deckhouse, and the crew room below it ----------
+
+        /// <summary>Thickness of the deckhouse walls (you can walk in through the aft door).</summary>
+        private const float Wall = 0.12f;
+        private const float HouseRoof = 4.3f;
+        /// <summary>Half-width of the aft doorway.</summary>
+        private const float DoorHalf = 0.58f;
+        /// <summary>The crew room under the cabin: floor (above the waves, so no sea gets in), ceiling, footprint.</summary>
+        public const float BelowFloor = -0.7f, BelowCeiling = 1.45f;
+        public const float BelowAft = -3.0f, BelowFore = 3.6f;
+        public static readonly float BelowHalf = HouseHalf - Wall;
+        /// <summary>The stairs down, along the starboard wall of the cabin: the top at StairTopX, going forward.</summary>
+        public const float StairTopX = 0.5f, StairZ0 = 1.75f;
+        public static readonly float StairZ1 = HouseHalf - Wall;
+        private const int StairCount = 8;
+        private const float StairDepth = 0.3f;
+        public const float StairBottomX = StairTopX + StairCount * StairDepth;
+        private static float StairRise => (SheerAt(StairTopX) - BelowFloor) / StairCount;
+
+        /// <summary>In the stairwell's footprint (boat space).</summary>
+        public static bool InStairwell(float x, float z) => x >= StairTopX && x < StairBottomX && z > StairZ0 && z < StairZ1;
+
+        /// <summary>In the crew room's footprint (boat space), stairwell included.</summary>
+        public static bool InBelowDeck(float x, float z) => x > BelowAft && x < BelowFore && MathF.Abs(z) < BelowHalf;
+
+        /// <summary>
+        /// The top of the solid boat under (x, z) at the level of someone whose eyes are at
+        /// <paramref name="eyeY"/> (boat space), or MinValue over the water. Below deck the
+        /// deck is a ceiling, not a wall.
+        /// </summary>
+        public static float SolidTopAt(float x, float z, float eyeY)
+        {
+            if (InStairwell(x, z)) return StairTopAt(x);
+            if (InBelowDeck(x, z) && eyeY < BelowCeiling + 0.05f) return BelowFloor;
+            return FloorAt(x, z, 99f, out float top) ? top : float.MinValue;
+        }
+
+        /// <summary>The ceiling over someone standing here with their eyes at eyeY (boat space): the cabin roof, the deck over the crew room, or none.</summary>
+        public static float CeilingAt(float x, float z, float eyeY)
+        {
+            if (InBelowDeck(x, z) && !InStairwell(x, z) && eyeY < BelowCeiling + 0.3f) return BelowCeiling;
+            if (x > HouseAft && x < HouseFore && MathF.Abs(z) < HouseHalf && eyeY < HouseRoof) return HouseRoof - Wall;
+            return float.MaxValue;
+        }
+
+        /// <summary>The lowest a walking diver can be here and still be inside the boat.</summary>
+        public static float LowestFloorAt(float x, float z) => InBelowDeck(x, z) ? BelowFloor : PlatformTop;
+
+        private static float StairTopAt(float x)
+        {
+            int k = Math.Clamp((int)((x - StairTopX) / StairDepth), 0, StairCount - 1);
+            return SheerAt(StairTopX) - (k + 1) * StairRise;
+        }
+
         /// <summary>Where each crew slot starts a shift: on the work deck, spread across it.</summary>
         public static Vector3 DeckSpawn(int slot)
         {
@@ -63,7 +117,25 @@ namespace DeepContract.Game.World
         /// <summary>Things standing on the deck and platform that a walking diver bumps into.</summary>
         public static readonly BoundingBox[] DeckObstacles =
         {
-            new BoundingBox(new Vector3(HouseAft, MainDeck, -HouseHalf), new Vector3(HouseFore, 6.5f, HouseHalf)),   // deckhouse
+            // The deckhouse walls, with the door in the middle of the aft wall.
+            new BoundingBox(new Vector3(HouseAft, MainDeck, -HouseHalf), new Vector3(HouseAft + Wall, HouseRoof, -DoorHalf)),
+            new BoundingBox(new Vector3(HouseAft, MainDeck, DoorHalf), new Vector3(HouseAft + Wall, HouseRoof, HouseHalf)),
+            new BoundingBox(new Vector3(HouseFore - Wall, MainDeck, -HouseHalf), new Vector3(HouseFore, HouseRoof, HouseHalf)),
+            new BoundingBox(new Vector3(HouseAft, MainDeck, -HouseHalf), new Vector3(HouseFore, HouseRoof, -HouseHalf + Wall)),
+            new BoundingBox(new Vector3(HouseAft, MainDeck, HouseHalf - Wall), new Vector3(HouseFore, HouseRoof, HouseHalf)),
+            // In the cabin: lockers, the mess table and benches, the galley counter, the chart table,
+            // and rails round the stairwell.
+            new BoundingBox(new Vector3(-3.3f, MainDeck, -2.88f), new Vector3(-0.3f, 3.7f, -2.4f)),
+            new BoundingBox(new Vector3(-1.9f, MainDeck, -0.9f), new Vector3(-0.2f, 2.45f, 0.9f)),
+            new BoundingBox(new Vector3(3.6f, MainDeck, -2.88f), new Vector3(4.28f, 2.9f, -0.4f)),
+            new BoundingBox(new Vector3(3.3f, MainDeck, 0.6f), new Vector3(4.28f, 2.9f, 1.5f)),
+            new BoundingBox(new Vector3(StairTopX + 0.35f, MainDeck, StairZ0 - 0.05f), new Vector3(StairBottomX, 2.75f, StairZ0 + 0.05f)),
+            new BoundingBox(new Vector3(StairBottomX - 0.05f, MainDeck, StairZ0), new Vector3(StairBottomX + 0.05f, 2.75f, HouseHalf)),
+            // In the crew room below: bunks, the workbench, crates.
+            new BoundingBox(new Vector3(-2.9f, BelowFloor, -2.88f), new Vector3(-0.6f, BelowCeiling, -1.95f)),
+            new BoundingBox(new Vector3(0.4f, BelowFloor, -2.88f), new Vector3(2.7f, BelowFloor + 0.95f, -2.1f)),
+            new BoundingBox(new Vector3(-2.9f, BelowFloor, 1.3f), new Vector3(-1.7f, BelowFloor + 0.9f, 2.88f)),
+            new BoundingBox(new Vector3(-0.6f, BelowFloor, -0.5f), new Vector3(0.6f, BelowFloor + 0.8f, 0.5f)),
             new BoundingBox(new Vector3(-4.3f, MainDeck, -2.5f), new Vector3(HouseAft, 3.4f, -1.3f)),              // terminal kiosk
             new BoundingBox(new Vector3(-4.3f, MainDeck, 1.4f), new Vector3(HouseAft, 2.9f, 2.4f)),                // crates
             new BoundingBox(new Vector3(-9.6f, MainDeck, 1.0f), new Vector3(-6.0f, 4.0f, 3.4f)),                   // container
@@ -83,6 +155,8 @@ namespace DeepContract.Game.World
         };
 
         public Mesh Mesh { get; private set; }
+        /// <summary>The cabin and the crew room (only worth drawing from close by).</summary>
+        public Mesh InteriorMesh { get; private set; }
         public Matrix World { get; private set; } = Matrix.Identity;
         public Matrix Inverse => _inverse;
         public Vector3 Position = WorldLayout.BoatPosition;
@@ -100,6 +174,10 @@ namespace DeepContract.Game.World
             BuildStern(b);
             BuildAnchorLine(b, seabed);
             Mesh = b.Build(device);
+            b.Clear();
+            BuildCabin(b);
+            BuildBelowDeck(b);
+            InteriorMesh = b.Build(device);
             b.Clear();
         }
 
@@ -129,10 +207,17 @@ namespace DeepContract.Game.World
         public static bool FloorAt(float x, float z, float maxTop, out float floor)
         {
             floor = float.MinValue;
-            if (x >= SternX && x <= 10.7f && MathF.Abs(z) < HalfWidthAt(x) - 0.1f)
+            if (InStairwell(x, z))
+            {
+                float step = StairTopAt(x);
+                if (step <= maxTop) floor = step;
+            }
+            else if (InBelowDeck(x, z) && BelowFloor <= maxTop)
+                floor = BelowFloor;
+            if (x >= SternX && x <= 10.7f && MathF.Abs(z) < HalfWidthAt(x) - 0.1f && !InStairwell(x, z))
             {
                 float deck = SheerAt(x);
-                if (deck <= maxTop) floor = deck;
+                if (deck <= maxTop) floor = MathF.Max(floor, deck);
             }
             if (x >= PlatformAftX && x < SternX && MathF.Abs(z) <= PlatformHalfWidth && PlatformTop <= maxTop)
                 floor = MathF.Max(floor, PlatformTop);
@@ -439,11 +524,14 @@ namespace DeepContract.Game.World
             for (int i = 0; i < Stations.Length - 1; i++)
             {
                 Station a = Stations[i], c = Stations[i + 1];
-                Vector3 aL = new Vector3(a.X, a.Sheer, -a.HalfWidth), aR = new Vector3(a.X, a.Sheer, a.HalfWidth);
-                Vector3 cL = new Vector3(c.X, c.Sheer, -c.HalfWidth), cR = new Vector3(c.X, c.Sheer, c.HalfWidth);
                 Color deck = a.X < HouseAft ? Palette.Grating : Palette.Deck;
-                b.AddWorldTriangleUp(aL, cL, cR, deck);
-                b.AddWorldTriangleUp(aL, cR, aR, deck);
+                // Leave the opening for the stairs down to the crew room.
+                float h0 = MathF.Max(a.X, StairTopX), h1 = MathF.Min(c.X, StairBottomX);
+                if (h1 <= h0) { DeckPiece(b, a.X, c.X, -9f, 9f, deck); continue; }
+                DeckPiece(b, a.X, h0, -9f, 9f, deck);
+                DeckPiece(b, h0, h1, -9f, StairZ0, deck);
+                DeckPiece(b, h0, h1, StairZ1, 9f, deck);
+                DeckPiece(b, h1, c.X, -9f, 9f, deck);
             }
             // Deck planking lines and yellow walkway markings on the work deck.
             for (float z = -3.2f; z <= 3.21f; z += 0.8f)
@@ -515,21 +603,42 @@ namespace DeepContract.Game.World
             Shapes.Prism(b, new Vector3(8.6f, wy + 0.35f, -0.75f), new Vector3(8.6f, wy + 0.35f, 0.75f), 0.3f, 0.3f, 8, Palette.HullRed, capTop: true);
         }
 
+        /// <summary>A flat piece of deck between x0 and x1, z clipped to [z0, z1] and to the hull's width.</summary>
+        private static void DeckPiece(MeshBuilder b, float x0, float x1, float z0, float z1, Color color)
+        {
+            float w0 = HalfWidthAt(x0), w1 = HalfWidthAt(x1), y0 = SheerAt(x0), y1 = SheerAt(x1);
+            float a0 = MathF.Max(z0, -w0), b0 = MathF.Min(z1, w0), a1 = MathF.Max(z0, -w1), b1 = MathF.Min(z1, w1);
+            if (b0 <= a0 && b1 <= a1) return;
+            Vector3 p0 = new Vector3(x0, y0, a0), p1 = new Vector3(x1, y1, a1), p2 = new Vector3(x1, y1, MathF.Max(a1, b1)), p3 = new Vector3(x0, y0, MathF.Max(a0, b0));
+            b.AddWorldTriangleUp(p0, p1, p2, color);
+            b.AddWorldTriangleUp(p0, p2, p3, color);
+        }
+
         private static void BuildSuperstructure(MeshBuilder b)
         {
             float d = MainDeck;
-            // Main deckhouse.
-            b.AddBoxFromTo(new Vector3(HouseAft, d, -HouseHalf), new Vector3(HouseFore, 4.3f, HouseHalf), Palette.HullWhite);
+            // Main deckhouse: walls round a cabin you can walk into from the work deck.
+            b.AddBoxFromTo(new Vector3(HouseAft, d, -HouseHalf), new Vector3(HouseAft + Wall, HouseRoof, -DoorHalf), Palette.HullWhite);
+            b.AddBoxFromTo(new Vector3(HouseAft, d, DoorHalf), new Vector3(HouseAft + Wall, HouseRoof, HouseHalf), Palette.HullWhite);
+            b.AddBoxFromTo(new Vector3(HouseAft, 3.75f, -DoorHalf), new Vector3(HouseAft + Wall, HouseRoof, DoorHalf), Palette.HullWhite);
+            b.AddBoxFromTo(new Vector3(HouseFore - Wall, d, -HouseHalf), new Vector3(HouseFore, HouseRoof, HouseHalf), Palette.HullWhite);
+            for (int side = -1; side <= 1; side += 2)
+                b.AddBoxFromTo(new Vector3(HouseAft, d, side > 0 ? HouseHalf - Wall : -HouseHalf), new Vector3(HouseFore, HouseRoof, side > 0 ? HouseHalf : -HouseHalf + Wall), Palette.HullWhite);
+            b.AddBoxFromTo(new Vector3(HouseAft, HouseRoof - Wall, -HouseHalf), new Vector3(HouseFore, HouseRoof, HouseHalf), Palette.HullWhite);
             for (int side = -1; side <= 1; side += 2)
             {
+                // Windows and the side doors go right through the wall, so they show inside too.
                 for (float x = -2.8f; x < 3.8f; x += 1.3f)
-                    b.AddBoxFromTo(new Vector3(x, 2.9f, side * HouseHalf - 0.04f), new Vector3(x + 0.8f, 3.6f, side * HouseHalf + 0.04f), Palette.Glass);
-                b.AddBoxFromTo(new Vector3(-3.3f, d, side * HouseHalf - 0.05f), new Vector3(-2.6f, 3.6f, side * HouseHalf + 0.05f), Palette.Grating);
+                    b.AddBoxFromTo(new Vector3(x, 2.9f, side * (HouseHalf - Wall * 0.5f) - 0.1f), new Vector3(x + 0.8f, 3.6f, side * (HouseHalf - Wall * 0.5f) + 0.1f), Palette.Glass);
+                b.AddBoxFromTo(new Vector3(-3.3f, d, side * (HouseHalf - Wall * 0.5f) - 0.11f), new Vector3(-2.6f, 3.6f, side * (HouseHalf - Wall * 0.5f) + 0.11f), Palette.Grating);
                 Ring(b, new Vector3(-1.6f, 2.5f, side * (HouseHalf + 0.06f)), 0.38f, Palette.SafetyOrange);
             }
-            // Aft wall: a door, a porthole either side, and a Company notice board.
-            b.AddBoxFromTo(new Vector3(HouseAft - 0.05f, d, -0.5f), new Vector3(HouseAft + 0.05f, 3.7f, 0.5f), Palette.Grating);
-            b.AddBoxFromTo(new Vector3(HouseAft - 0.06f, 3.3f, -0.12f), new Vector3(HouseAft, 3.5f, 0.12f), Palette.Glass);
+            // Aft wall: an open doorway with a yellow-and-black frame, a porthole above, and a Company notice board.
+            for (int side = -1; side <= 1; side += 2)
+                b.AddBoxFromTo(new Vector3(HouseAft - 0.04f, d, side * DoorHalf - 0.06f), new Vector3(HouseAft + Wall + 0.04f, 3.75f, side * DoorHalf + 0.06f), Palette.CompanyYellow);
+            b.AddBoxFromTo(new Vector3(HouseAft - 0.04f, 3.69f, -DoorHalf - 0.06f), new Vector3(HouseAft + Wall + 0.04f, 3.8f, DoorHalf + 0.06f), Palette.CompanyYellow);
+            b.AddBoxFromTo(new Vector3(HouseAft - 0.02f, d, -DoorHalf), new Vector3(HouseAft + Wall + 0.02f, d + 0.06f, DoorHalf), Palette.BootTop);
+            b.AddBoxFromTo(new Vector3(HouseAft - 0.06f, 3.95f, -0.12f), new Vector3(HouseAft, 4.15f, 0.12f), Palette.Glass);
             b.AddBoxFromTo(new Vector3(HouseAft - 0.05f, 2.4f, 0.8f), new Vector3(HouseAft + 0.02f, 3.4f, 1.3f), Palette.CompanyYellow);
 
             // Bridge on top: wraparound windows and wings out to the ship's side.
@@ -682,6 +791,170 @@ namespace DeepContract.Game.World
         }
 
         /// <summary>A life ring: eight short segments round a circle on a wall facing ±Z.</summary>
+        // ---------- Inside ----------
+
+        private static readonly Color CabinPanel = new Color(150, 184, 164);
+        private static readonly Color CabinLower = new Color(84, 116, 104);
+        private static readonly Color Ceiling = new Color(226, 224, 212);
+        private static readonly Color RubberFloor = new Color(120, 58, 46);
+        private static readonly Color Locker = new Color(86, 104, 120);
+        private static readonly Color Bunk = new Color(54, 70, 96);
+        private static readonly Color Wood = new Color(132, 98, 66);
+
+        /// <summary>The cabin in the deckhouse: a mess for the crew, with the stairs down.</summary>
+        private static void BuildCabin(MeshBuilder b)
+        {
+            float d = MainDeck;
+            float inA = HouseAft + Wall, inF = HouseFore - Wall, inH = HouseHalf - Wall;
+            // Pale green lining with a darker band low down, a light ceiling, lights in it.
+            float roofIn = HouseRoof - Wall;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                b.AddBoxFromTo(new Vector3(inA, d, side * inH - 0.02f), new Vector3(inF, roofIn, side * inH + 0.02f), CabinPanel);
+                b.AddBoxFromTo(new Vector3(inA, d, side * inH - 0.03f), new Vector3(inF, d + 1.0f, side * inH + 0.03f), CabinLower);
+                b.AddBoxFromTo(new Vector3(inA - 0.02f, d, side > 0 ? DoorHalf : -inH), new Vector3(inA + 0.02f, roofIn, side > 0 ? inH : -DoorHalf), CabinPanel);
+            }
+            b.AddBoxFromTo(new Vector3(inF - 0.02f, d, -inH), new Vector3(inF + 0.02f, roofIn, inH), CabinPanel);
+            b.AddBoxFromTo(new Vector3(inF - 0.03f, d, -inH), new Vector3(inF + 0.03f, d + 1.0f, inH), CabinLower);
+            b.AddBoxFromTo(new Vector3(inA, roofIn - 0.02f, -inH), new Vector3(inF, roofIn + 0.01f, inH), Ceiling);
+            // Rubber matting on the cabin floor (it follows the deck's slope in two pieces).
+            b.AddWorldTriangleUp(new Vector3(inA, SheerAt(inA) + 0.01f, -inH), new Vector3(StairTopX - 0.25f, SheerAt(StairTopX) + 0.01f, -inH), new Vector3(StairTopX - 0.25f, SheerAt(StairTopX) + 0.01f, inH), RubberFloor);
+            b.AddWorldTriangleUp(new Vector3(inA, SheerAt(inA) + 0.01f, -inH), new Vector3(StairTopX - 0.25f, SheerAt(StairTopX) + 0.01f, inH), new Vector3(inA, SheerAt(inA) + 0.01f, inH), RubberFloor);
+            foreach (float x in new[] { -1.6f, 2.0f })
+                b.AddBoxFromTo(new Vector3(x - 0.5f, HouseRoof - Wall - 0.05f, -0.25f), new Vector3(x + 0.5f, HouseRoof - Wall, 0.25f), Palette.Lamp);
+
+            // Lockers along the port wall, one per diver, with a yellow name strip.
+            b.AddBoxFromTo(new Vector3(-3.3f, d, -inH), new Vector3(-0.3f, 3.7f, -2.4f), Locker);
+            for (float x = -3.3f; x < -0.3f; x += 0.6f)
+            {
+                b.AddBoxFromTo(new Vector3(x - 0.015f, d + 0.05f, -2.42f), new Vector3(x + 0.015f, 3.65f, -2.38f), Palette.DarkMetal);
+                b.AddBoxFromTo(new Vector3(x + 0.12f, 3.2f, -2.41f), new Vector3(x + 0.48f, 3.32f, -2.38f), Palette.CompanyYellow);
+                b.AddBoxFromTo(new Vector3(x + 0.46f, 2.4f, -2.42f), new Vector3(x + 0.5f, 2.7f, -2.37f), Palette.DarkMetal);
+            }
+
+            // The mess table and two benches.
+            b.AddBoxFromTo(new Vector3(-1.75f, d + 0.72f, -0.45f), new Vector3(-0.35f, d + 0.78f, 0.45f), Wood);
+            b.AddBoxFromTo(new Vector3(-1.1f, d, -0.08f), new Vector3(-1.0f, d + 0.72f, 0.08f), Palette.DarkMetal);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                b.AddBoxFromTo(new Vector3(-1.85f, d + 0.42f, side * 0.62f - 0.18f), new Vector3(-0.25f, d + 0.48f, side * 0.62f + 0.18f), Wood);
+                b.AddBoxFromTo(new Vector3(-1.1f, d, side * 0.62f - 0.05f), new Vector3(-1.0f, d + 0.42f, side * 0.62f + 0.05f), Palette.DarkMetal);
+            }
+            // Mugs and a deck of cards someone didn't finish.
+            b.AddBoxFromTo(new Vector3(-1.4f, d + 0.78f, -0.2f), new Vector3(-1.32f, d + 0.88f, -0.12f), Palette.HullWhite);
+            b.AddBoxFromTo(new Vector3(-0.7f, d + 0.78f, 0.15f), new Vector3(-0.62f, d + 0.88f, 0.23f), Palette.SafetyOrange);
+            b.AddBoxFromTo(new Vector3(-1.05f, d + 0.78f, -0.05f), new Vector3(-0.9f, d + 0.8f, 0.05f), Palette.HullRed);
+
+            // The galley counter along the fore wall, with the coffee machine.
+            float gd = SheerAt(3.9f);
+            b.AddBoxFromTo(new Vector3(3.6f, d, -inH), new Vector3(inF, gd + 0.92f, -0.4f), Palette.HullNavy);
+            b.AddBoxFromTo(new Vector3(3.55f, gd + 0.92f, -inH), new Vector3(inF, gd + 0.97f, -0.35f), Palette.DarkMetal);
+            b.AddBoxFromTo(new Vector3(3.85f, gd + 0.97f, -2.4f), new Vector3(4.2f, gd + 1.4f, -2.0f), Palette.BootTop);
+            b.AddBoxFromTo(new Vector3(3.84f, gd + 1.25f, -2.3f), new Vector3(3.86f, gd + 1.3f, -2.24f), Palette.ScreenGreen);
+            b.AddBoxFromTo(new Vector3(3.8f, gd + 0.97f, -1.4f), new Vector3(4.0f, gd + 1.12f, -1.2f), Palette.HullWhite);
+            // A Company poster above it: EMPLOYEE OF THE MONTH (vacant).
+            b.AddBoxFromTo(new Vector3(inF - 0.02f, 2.7f, -2.2f), new Vector3(inF, 3.6f, -1.3f), Palette.CompanyYellow);
+            b.AddBoxFromTo(new Vector3(inF - 0.03f, 2.9f, -2.0f), new Vector3(inF - 0.01f, 3.35f, -1.5f), Palette.HullNavy);
+
+            // The chart table with a glowing plotter.
+            float cd = SheerAt(3.8f);
+            b.AddBoxFromTo(new Vector3(3.3f, d, 0.6f), new Vector3(inF, cd + 0.95f, 1.5f), Wood);
+            b.Transform = Matrix.CreateRotationZ(0.5f) * Matrix.CreateTranslation(3.85f, cd + 1.1f, 1.05f);
+            b.AddBox(Vector3.Zero, new Vector3(0.05f, 0.4f, 0.6f), Palette.ScreenGreen);
+            b.Transform = Matrix.Identity;
+
+            // The stairwell: a yellow rail round it, and a trim round the opening.
+            float sd = SheerAt(StairTopX);
+            for (float x = StairTopX + 0.4f; x <= StairBottomX + 0.01f; x += 0.65f)
+                b.AddBoxFromTo(new Vector3(x - 0.03f, sd, StairZ0 - 0.03f), new Vector3(x + 0.03f, sd + 1.0f, StairZ0 + 0.03f), Palette.CompanyYellow);
+            Shapes.Prism(b, new Vector3(StairTopX + 0.4f, sd + 1.0f, StairZ0), new Vector3(StairBottomX, SheerAt(StairBottomX) + 1.0f, StairZ0), 0.035f, 0.035f, 4, Palette.CompanyYellow);
+            Shapes.Prism(b, new Vector3(StairBottomX, SheerAt(StairBottomX) + 1.0f, StairZ0), new Vector3(StairBottomX, SheerAt(StairBottomX) + 1.0f, StairZ1), 0.035f, 0.035f, 4, Palette.CompanyYellow);
+            b.AddBoxFromTo(new Vector3(StairBottomX - 0.03f, SheerAt(StairBottomX), (StairZ0 + StairZ1) * 0.5f - 0.03f), new Vector3(StairBottomX + 0.03f, SheerAt(StairBottomX) + 1.0f, (StairZ0 + StairZ1) * 0.5f + 0.03f), Palette.CompanyYellow);
+            // Hatched edge where the stairs start.
+            b.AddBoxFromTo(new Vector3(StairTopX - 0.25f, sd, StairZ0), new Vector3(StairTopX, sd + 0.012f, StairZ1), Palette.CompanyYellow);
+        }
+
+        /// <summary>The crew room under the cabin: bunks, a workbench, crates. Above the waterline, just.</summary>
+        private static void BuildBelowDeck(MeshBuilder b)
+        {
+            float f = BelowFloor, c = BelowCeiling, h = BelowHalf;
+            // Floor, walls and ceiling, all facing in.
+            b.AddWorldTriangleUp(new Vector3(BelowAft, f, -h), new Vector3(BelowFore, f, -h), new Vector3(BelowFore, f, h), RubberFloor);
+            b.AddWorldTriangleUp(new Vector3(BelowAft, f, -h), new Vector3(BelowFore, f, h), new Vector3(BelowAft, f, h), RubberFloor);
+            // A darker band low on the walls.
+            b.AddBoxFromTo(new Vector3(BelowAft, f, -h), new Vector3(BelowAft + 0.03f, f + 0.8f, h), CabinLower);
+            b.AddBoxFromTo(new Vector3(BelowFore - 0.03f, f, -h), new Vector3(BelowFore, f + 0.8f, h), CabinLower);
+            for (int side = -1; side <= 1; side += 2)
+                b.AddBoxFromTo(new Vector3(BelowAft, f, side * h - 0.03f), new Vector3(BelowFore, f + 0.8f, side * h + 0.03f), CabinLower);
+            Face(b, new Vector3(BelowAft, f, -h), new Vector3(BelowAft, f, h), new Vector3(BelowAft, c, h), new Vector3(BelowAft, c, -h), Vector3.UnitX, CabinPanel);
+            Face(b, new Vector3(BelowFore, f, -h), new Vector3(BelowFore, f, h), new Vector3(BelowFore, c, h), new Vector3(BelowFore, c, -h), -Vector3.UnitX, CabinPanel);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float z = side * h;
+                Face(b, new Vector3(BelowAft, f, z), new Vector3(BelowFore, f, z), new Vector3(BelowFore, c, z), new Vector3(BelowAft, c, z), new Vector3(0f, 0f, -side), CabinPanel);
+                // Ribs: the hull frames showing on the walls.
+                for (float x = BelowAft + 0.6f; x < BelowFore; x += 1.2f)
+                    b.AddBoxFromTo(new Vector3(x - 0.06f, f, z - side * 0.1f - 0.05f), new Vector3(x + 0.06f, c, z + 0.01f * side + 0.05f), Palette.HullNavy);
+            }
+            // The ceiling (the underside of the deck), with the stairwell opening in it.
+            CeilingPiece(b, BelowAft, StairTopX, -h, h, c);
+            CeilingPiece(b, StairTopX, StairBottomX, -h, StairZ0, c);
+            CeilingPiece(b, StairBottomX, BelowFore, -h, h, c);
+            // Close the gap between the ceiling and the deck round the opening.
+            float s0 = SheerAt(StairTopX), s1 = SheerAt(StairBottomX);
+            Face(b, new Vector3(StairTopX, c, StairZ0), new Vector3(StairTopX, c, StairZ1), new Vector3(StairTopX, s0, StairZ1), new Vector3(StairTopX, s0, StairZ0), Vector3.UnitX, Palette.DarkMetal);
+            Face(b, new Vector3(StairBottomX, c, StairZ0), new Vector3(StairBottomX, c, StairZ1), new Vector3(StairBottomX, s1, StairZ1), new Vector3(StairBottomX, s1, StairZ0), -Vector3.UnitX, Palette.DarkMetal);
+            Face(b, new Vector3(StairTopX, c, StairZ0), new Vector3(StairBottomX, c, StairZ0), new Vector3(StairBottomX, s1, StairZ0), new Vector3(StairTopX, s0, StairZ0), Vector3.UnitZ, Palette.DarkMetal);
+            Face(b, new Vector3(StairTopX, c - 0.05f, StairZ1), new Vector3(StairBottomX, c - 0.05f, StairZ1), new Vector3(StairBottomX, MainDeck + 0.05f, StairZ1), new Vector3(StairTopX, MainDeck + 0.05f, StairZ1), -Vector3.UnitZ, CabinPanel);
+
+            // The stairs: steel treads with yellow nosings.
+            for (int k = 0; k < StairCount; k++)
+            {
+                float x0 = StairTopX + k * StairDepth, top = s0 - (k + 1) * StairRise;
+                b.AddBoxFromTo(new Vector3(x0, f, StairZ0), new Vector3(x0 + StairDepth, top, StairZ1), Palette.Grating);
+                b.AddBoxFromTo(new Vector3(x0 - 0.005f, top - 0.04f, StairZ0), new Vector3(x0 + 0.06f, top + 0.005f, StairZ1), Palette.CompanyYellow);
+            }
+
+            // Bunks along the port side: two tiers, navy blankets, white pillows.
+            float bx0 = -2.9f, bx1 = -0.6f, bz = -h;
+            foreach (float y in new[] { f + 0.35f, f + 1.3f })
+            {
+                b.AddBoxFromTo(new Vector3(bx0, y, bz), new Vector3(bx1, y + 0.08f, -1.95f), Palette.DarkMetal);
+                b.AddBoxFromTo(new Vector3(bx0 + 0.05f, y + 0.08f, bz + 0.05f), new Vector3(bx1 - 0.05f, y + 0.22f, -2.0f), Bunk);
+                b.AddBoxFromTo(new Vector3(bx0 + 0.1f, y + 0.22f, bz + 0.15f), new Vector3(bx0 + 0.55f, y + 0.32f, -2.1f), Palette.HullWhite);
+            }
+            foreach (float x in new[] { bx0, bx1 })
+                b.AddBoxFromTo(new Vector3(x - 0.04f, f, -1.99f), new Vector3(x + 0.04f, c, -1.91f), Palette.DarkMetal);
+
+            // A workbench with tools and a spare tank.
+            b.AddBoxFromTo(new Vector3(0.4f, f, -h), new Vector3(2.7f, f + 0.9f, -2.1f), Palette.HullNavy);
+            b.AddBoxFromTo(new Vector3(0.35f, f + 0.9f, -h), new Vector3(2.75f, f + 0.95f, -2.05f), Wood);
+            b.AddBoxFromTo(new Vector3(0.7f, f + 0.95f, -2.6f), new Vector3(1.1f, f + 1.1f, -2.3f), Palette.SafetyOrange);
+            Shapes.Prism(b, new Vector3(1.6f, f + 1.05f, -2.5f), new Vector3(2.4f, f + 1.05f, -2.5f), 0.1f, 0.1f, 6, Palette.CompanyYellow, capTop: true);
+            b.AddBoxFromTo(new Vector3(0.6f, f + 1.3f, -h + 0.01f), new Vector3(2.5f, f + 1.9f, -h + 0.04f), Palette.Grating); // tool board
+
+            // Crates and a life ring on the starboard side.
+            b.AddBoxFromTo(new Vector3(-2.9f, f, 1.3f), new Vector3(-1.7f, f + 0.6f, 2.5f), Palette.CompanyYellow);
+            b.AddBoxFromTo(new Vector3(-2.8f, f + 0.6f, 1.6f), new Vector3(-1.9f, f + 1.05f, 2.5f), Wood);
+            b.AddBoxFromTo(new Vector3(-2.75f, f + 0.25f, 1.29f), new Vector3(-1.85f, f + 0.35f, 1.3f), Palette.BootTop);
+            Ring(b, new Vector3(-0.8f, f + 1.3f, h - 0.1f), 0.32f, Palette.SafetyOrange);
+
+            // A small table with a lamp, under a bare bulb.
+            b.AddBoxFromTo(new Vector3(-0.55f, f + 0.72f, -0.45f), new Vector3(0.55f, f + 0.78f, 0.45f), Wood);
+            b.AddBoxFromTo(new Vector3(-0.05f, f, -0.05f), new Vector3(0.05f, f + 0.72f, 0.05f), Palette.DarkMetal);
+            b.AddBoxFromTo(new Vector3(0.15f, f + 0.78f, 0.1f), new Vector3(0.3f, f + 0.95f, 0.25f), Palette.Lamp);
+            foreach (float x in new[] { -1.8f, 1.2f })
+            {
+                b.AddBoxFromTo(new Vector3(x - 0.01f, c - 0.25f, -0.01f), new Vector3(x + 0.01f, c, 0.01f), Palette.BootTop);
+                b.AddBoxFromTo(new Vector3(x - 0.07f, c - 0.4f, -0.07f), new Vector3(x + 0.07f, c - 0.25f, 0.07f), Palette.Lamp);
+            }
+        }
+
+        private static void CeilingPiece(MeshBuilder b, float x0, float x1, float z0, float z1, float y)
+        {
+            Face(b, new Vector3(x0, y, z0), new Vector3(x1, y, z0), new Vector3(x1, y, z1), new Vector3(x0, y, z1), -Vector3.UnitY, Ceiling);
+        }
+
         private static void Ring(MeshBuilder b, Vector3 centre, float radius, Color color)
         {
             for (int i = 0; i < 8; i++)
@@ -725,6 +998,10 @@ namespace DeepContract.Game.World
             b.AddBoxFromTo(anchor + new Vector3(-0.15f, 1.45f, -0.5f), anchor + new Vector3(0.15f, 1.6f, 0.5f), Palette.Rust);
         }
 
-        public void Dispose() => Mesh?.Dispose();
+        public void Dispose()
+        {
+            Mesh?.Dispose();
+            InteriorMesh?.Dispose();
+        }
     }
 }

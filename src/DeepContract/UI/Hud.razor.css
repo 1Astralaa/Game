@@ -1020,3 +1020,51 @@
 }
 .hints.short { opacity: 0.55; }
 .slot .name { margin-right: 22px; }
+.contract .row.closes span { color: #7fe6a2; font-size: 0.72rem; letter-spacing: 0.04em; }
+
+/* Salvage receipt: an itemised slip printed when salvage is paid for. */
+.receipt {
+    position: absolute;
+    right: 22px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 300px;
+    padding: 12px 14px 12px;
+    color: #1d2226;
+    background:
+        repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.025) 0 2px, transparent 2px 4px),
+        linear-gradient(180deg, #f3eedc, #e6e0c9);
+    border-radius: 3px 3px 0 0;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+    font-family: "Courier New", ui-monospace, monospace;
+    font-size: 0.8rem;
+    animation: rc-in 0.35s cubic-bezier(.2, .9, .3, 1.2), rc-out 0.6s ease-in 6.4s forwards;
+    -webkit-mask: radial-gradient(circle 5px at 8px 100%, transparent 98%, #000) -8px 0 / 16px 100% repeat-x;
+    mask: radial-gradient(circle 5px at 8px 100%, transparent 98%, #000) -8px 0 / 16px 100% repeat-x;
+    padding-bottom: 18px;
+}
+.receipt .rc-head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px dashed rgba(0, 0, 0, 0.35); padding-bottom: 6px; margin-bottom: 6px; }
+.receipt .rc-title { font-weight: bold; letter-spacing: 0.08em; font-size: 0.74rem; }
+.receipt .rc-by { font-size: 0.7rem; color: #6a5a24; }
+.receipt .rc-lines { max-height: 170px; overflow: hidden; }
+.receipt .rc-line { display: flex; align-items: baseline; gap: 4px; line-height: 1.5; opacity: 0; animation: rc-line 0.25s ease-out forwards; }
+.receipt .rc-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 185px; }
+.receipt .rc-dots { flex: 1; border-bottom: 1px dotted rgba(0, 0, 0, 0.4); transform: translateY(-3px); }
+.receipt .rc-val { font-weight: bold; }
+.receipt .rc-line.bonus { color: #1d6b3a; }
+.receipt .rc-total { display: flex; justify-content: space-between; margin-top: 6px; padding-top: 6px; border-top: 2px dashed rgba(0, 0, 0, 0.35); font-weight: bold; font-size: 0.95rem; }
+.receipt .rc-quota { margin-top: 8px; }
+.receipt .rc-bar { position: relative; height: 8px; background: rgba(0, 0, 0, 0.15); border-radius: 4px; overflow: hidden; }
+.receipt .rc-fill { position: absolute; top: 0; bottom: 0; left: 0; }
+.receipt .rc-fill.old { background: #5e6a70; }
+.receipt .rc-fill.new { background: #d9a400; transform-origin: left; transform: scaleX(0); animation: rc-grow 0.9s ease-out 0.5s forwards; }
+.receipt.met .rc-fill.new { background: #2f9a55; }
+.receipt .rc-quota-text { display: flex; justify-content: space-between; align-items: center; margin-top: 5px; font-size: 0.72rem; }
+.receipt .rc-left { color: #7a4b10; }
+.receipt .rc-stamp { color: #1d7a40; border: 2px solid #1d7a40; padding: 0 5px; font-weight: bold; letter-spacing: 0.08em; transform: rotate(-6deg); animation: rc-stamp 0.3s ease-out 1.2s both; }
+@keyframes rc-in { from { opacity: 0; transform: translate(40px, -50%); } to { opacity: 1; transform: translate(0, -50%); } }
+@keyframes rc-out { to { opacity: 0; transform: translate(40px, -50%); } }
+@keyframes rc-line { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
+@keyframes rc-grow { to { transform: scaleX(1); } }
+@keyframes rc-stamp { from { opacity: 0; transform: rotate(-6deg) scale(2); } to { opacity: 1; transform: rotate(-6deg) scale(1); } }
+@media (max-width: 760px) { .receipt { width: 240px; right: 10px; font-size: 0.72rem; } }

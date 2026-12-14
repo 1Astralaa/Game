@@ -10,7 +10,7 @@ namespace DeepContract.Game.Rendering.Shaders
     /// </summary>
     public sealed class SurfaceEffect : GeneratedEffect
     {
-        private readonly EffectParameter _surface, _under, _window, _sky, _sea;
+        private readonly EffectParameter _surface, _under, _window, _sky, _sea, _boatInv, _dry;
 
         private const string Varyings = @"
 vec3 vWorldPos;
@@ -37,6 +37,9 @@ vec4 vsMain()
         private const string Pixel = @"
 void main()
 {
+    // No sea inside the boat's crew room (it's below the wave tops).
+    vec3 bl = (vec4(vWorldPos, 1.0) * uBoatInv).xyz;
+    if (bl.x > uDry.x && bl.x < uDry.y && abs(bl.z) < uDry.z) discard;
     vec3 n = normalize(cross(dFdx(vWorldPos), dFdy(vWorldPos)));
     if (n.y < 0.0) n = -n;
     vec3 v = vWorldPos - uCamPos;
@@ -68,7 +71,9 @@ void main()
                     new UniformDecl("uSurfUnder", UniformKind.Vec3),
                     new UniformDecl("uSurfWindow", UniformKind.Vec3),
                     new UniformDecl("uSkyColor", UniformKind.Vec3),
-                    new UniformDecl("uSeaColor", UniformKind.Vec3)),
+                    new UniformDecl("uSeaColor", UniformKind.Vec3),
+                    new UniformDecl("uBoatInv", UniformKind.Mat4),
+                    new UniformDecl("uDry", UniformKind.Vec3)),
                 new[] { new AttributeDecl("a_pos", "vec4", VertexElementUsage.Position) },
                 Varyings, ShaderCommon.Functions + WaveFunction, Vertex, Pixel, needsDerivatives: true))
         {
@@ -77,7 +82,12 @@ void main()
             _window = P("uSurfWindow");
             _sky = P("uSkyColor");
             _sea = P("uSeaColor");
+            _boatInv = P("uBoatInv");
+            _dry = P("uDry");
         }
+
+        /// <summary>The boat's world-to-local transform: the sea isn't drawn inside its crew room.</summary>
+        public Matrix BoatInverse = Matrix.Identity;
 
         /// <summary>Grid centre (x, z) and wave amplitude.</summary>
         public Vector3 Placement;
@@ -89,6 +99,8 @@ void main()
             _window.SetValue(env.SurfaceWindowColor);
             _sky.SetValue(env.SkyHorizon);
             _sea.SetValue(env.SeaColor);
+            _boatInv.SetValue(BoatInverse);
+            _dry.SetValue(new Vector3(World.Boat.BelowAft, World.Boat.BelowFore, World.Boat.BelowHalf));
         }
     }
 

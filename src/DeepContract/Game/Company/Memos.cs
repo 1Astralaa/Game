@@ -35,7 +35,7 @@ namespace DeepContract.Game.Company
         public const string BasketEmpty = "The basket came back empty. Bold strategy.";
         public const string BasketSent = "Basket on its way up. Try to be there when it isn't.";
         public const string BasketPlaced = "Basket set down. Load it, then send it up.";
-        public const string QuotaMet = "QUOTA MET. The Company is... adequately satisfied.";
+        public const string QuotaMet = "QUOTA MET. The contract closes at the end of today. Anything more you bring in pays overtime.";
         public const string CanisterUsed = "Canister cracked: +45 s of air.";
         public const string ScooterFlat = "Scooter battery flat. Kick.";
         public const string SalvageNotUsable = "Salvage isn't for using. It's for the Company.";
@@ -76,9 +76,9 @@ namespace DeepContract.Game.Company
         public const string RayStung = "Silt Ray! Watch for eyes in the sand, and swim higher over open ground.";
         public const string EelBit = "Glass Eel! It's blind and hunts by sound. Keep still and it loses you.";
         public const string BellStung = "Drift Bell threads! Get clear, and keep your torch off them.";
-        /// <summary>The quota is met with days to go: everything more is overtime.</summary>
-        public static string Overtime(int sofar) =>
-            $"Quota met. Everything you hand in from now on still pays, and a third of it again as overtime at the review (${sofar} so far).";
+        /// <summary>The quota is met with days to go: the contract closes tonight.</summary>
+        public static string ClosedEarly(int daysLeft, int bonus) =>
+            $"Quota met with {daysLeft} day{(daysLeft == 1 ? "" : "s")} to spare. The contract closes tonight: early-finish bonus ${bonus} at the review.";
 
         public const string GraceOver = "The water's waking up. Mind the wildlife.";
         public const string LeviathanNear = "Something very large is nearby. Stay quiet.";

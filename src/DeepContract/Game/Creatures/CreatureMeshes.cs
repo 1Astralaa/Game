@@ -176,6 +176,26 @@ namespace DeepContract.Game.Creatures
                     }
                     break;
 
+                case CreaturePart.DiverStand:
+                    // Local +X is up, -Y is the way they face, origin at the head (0.3 m below the eyes).
+                    // The feet are at x = -1.32, so with the head at eye height - 0.3 they're on the deck.
+                    b.Transform = Matrix.CreateScale(0.2f, 0.2f, 0.19f);
+                    Shapes.Blob(b, ref rng, Brass, 0.04f, 0.04f);
+                    b.Transform = Matrix.CreateScale(0.12f, 0.06f, 0.14f) * Matrix.CreateTranslation(0.02f, -0.16f, 0f);
+                    Shapes.Blob(b, ref rng, Visor, 0.02f, 0.02f);
+                    b.Transform = Matrix.Identity;
+                    Shapes.Prism(b, new Vector3(-0.16f, 0f, 0f), new Vector3(-0.78f, 0f, 0f), 0.2f, 0.17f, 6, Suit);
+                    Shapes.Prism(b, new Vector3(-0.2f, 0.2f, 0f), new Vector3(-0.7f, 0.2f, 0f), 0.1f, 0.1f, 6, TankYellow, capTop: true);
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        // Legs down to the deck, arms hanging by the sides.
+                        Shapes.Prism(b, new Vector3(-0.76f, 0f, side * 0.09f), new Vector3(-1.3f, 0.01f, side * 0.1f), 0.08f, 0.065f, 5, SuitDark);
+                        Shapes.Prism(b, new Vector3(-0.24f, 0f, side * 0.24f), new Vector3(-0.8f, -0.04f, side * 0.27f), 0.06f, 0.05f, 5, Suit);
+                        // Fins worn on the feet, flat on the deck, toes forward.
+                        Shapes.Blade(b, new Vector3(-1.3f, 0.06f, side * 0.1f), -Vector3.UnitY, Vector3.UnitZ, 0.42f, 0.18f, new Color(30, 30, 34), 0f, 0f);
+                    }
+                    break;
+
                 case CreaturePart.DiverFin:
                     Shapes.Blade(b, Vector3.Zero, -Vector3.UnitX, Vector3.UnitZ, 0.45f, 0.2f, new Color(30, 30, 34), 0f, 0f);
                     break;

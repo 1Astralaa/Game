@@ -61,6 +61,15 @@ namespace DeepContract.Game.Company
         /// <summary>The overtime bonus for what's been handed in.</summary>
         public int Overtime => Math.Max(0, (int)((Deposited - Quota) * OvertimeShare));
 
+        /// <summary>Paid at the review for each day of the contract left unused (a share of the quota).</summary>
+        public const float EarlyShare = 0.15f;
+
+        /// <summary>The early-finish bonus: the contract closes the evening the quota is met.</summary>
+        public int EarlyBonus => QuotaMet ? DaysLeft * (int)MathF.Round(Quota * EarlyShare / 25f) * 25 : 0;
+
+        /// <summary>The contract closes at the end of the day: quota met, or out of days.</summary>
+        public bool ClosesTonight => QuotaMet || DaysLeft <= 0;
+
         public static Contract First() => For(1);
     }
 }

@@ -321,6 +321,18 @@ namespace DeepContract.Game.Core
         /// <summary>An inventory slot tapped on the HUD (touch), or -1.</summary>
         public int SlotRequest = -1;
 
+        /// <summary>The last delivery's receipt (HUD card), its id and when it arrived.</summary>
+        public Receipt Receipt;
+        public int ReceiptId;
+        public float ReceiptAt = -100f;
+
+        public void ShowReceipt(Receipt r)
+        {
+            Receipt = r;
+            ReceiptAt = GameTime;
+            ReceiptId++;
+        }
+
         /// <summary>Shows a short Company message on the HUD.</summary>
         public void ShowToast(string text, bool urgent = false)
         {

@@ -110,15 +110,20 @@ namespace DeepContract.Game.Creatures
                 Matrix body;
                 if (m.Standing)
                 {
-                    // Upright on deck: head at eye height, fins down by the feet, facing where they look.
-                    Vector3 facing = new Vector3(MathF.Sin(m.Yaw), 0f, -MathF.Cos(m.Yaw));
-                    body = Matrix.Identity;
-                    body.Right = Vector3.Up;
-                    body.Up = -facing;
-                    body.Backward = Vector3.Cross(Vector3.Up, -facing);
-                    body.Translation = m.Position - new Vector3(0f, 0.3f, 0f);
+                    // Upright on deck: head just below eye height, feet on the deck, facing where they look.
+                    Vector3 face = new Vector3(MathF.Sin(m.Yaw), 0f, -MathF.Cos(m.Yaw));
+                    Matrix stand = Matrix.Identity;
+                    stand.Right = Vector3.Up;
+                    stand.Up = -face;
+                    stand.Backward = Vector3.Cross(Vector3.Up, -face);
+                    stand.Translation = m.Position - new Vector3(0f, 0.3f, 0f);
+                    Part(CreaturePart.DiverStand, stand, Vector3.Zero);
+                    Part(CreaturePart.DiverStripe, Matrix.CreateTranslation(0.1f, 0.11f, 0f) * stand, m.Color * 0.55f);
+                    Part(CreaturePart.DiverLamp, Matrix.CreateTranslation(-0.1f, -0.33f, 0f) * stand,
+                        m.Torch > 0.05f ? new Vector3(1.6f, 1.5f, 1.2f) * m.Torch : Vector3.Zero);
+                    continue;
                 }
-                else body = Creature.Basis(m.Position, Rendering.Camera.DirectionFrom(m.Yaw, m.Pitch * 0.6f));
+                body = Creature.Basis(m.Position, Rendering.Camera.DirectionFrom(m.Yaw, m.Pitch * 0.6f));
                 Part(CreaturePart.DiverBody, body, Vector3.Zero);
                 Part(CreaturePart.DiverStripe, body, m.Color * 0.55f);
                 Part(CreaturePart.DiverLamp, body, m.Torch > 0.05f ? new Vector3(1.6f, 1.5f, 1.2f) * m.Torch : Vector3.Zero);

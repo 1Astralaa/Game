@@ -30,6 +30,8 @@ namespace DeepContract.Game.Creatures
         RayBody, RayWing,
         EelHead, EelSegment,
         BellCap, BellThread,
+        // A crewmate standing on deck (arms down, fins on the feet).
+        DiverStand,
     }
 
     /// <summary>Draws creature parts; implemented by the renderer.</summary>

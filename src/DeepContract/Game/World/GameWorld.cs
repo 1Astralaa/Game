@@ -132,7 +132,7 @@ namespace DeepContract.Game.World
             // Dropped on the boat: it lands on the deck (or the platform, or a step).
             {
                 Vector3 bl = Vector3.Transform(p, Boat.Inverse);
-                if (bl.Y > -0.5f && Boat.FloorAt(bl.X, bl.Z, bl.Y + 0.05f, out float deck))
+                if (bl.Y > -1.0f && Boat.FloorAt(bl.X, bl.Z, bl.Y + 0.05f, out float deck))
                     floor = MathF.Max(floor, Vector3.Transform(new Vector3(bl.X, deck, bl.Z), Boat.World).Y);
             }
             int rx = WorldLayout.RegionOf(p.X), rz = WorldLayout.RegionOf(p.Z);

@@ -131,7 +131,25 @@ namespace DeepContract.Game.Player
             Sprinting = swimming && input.Sprint;
 
             float waterY = WaterSurface.HeightAt(Position.X, Position.Z, time);
-            Surfaced = Position.Y > waterY - 0.25f;
+            float floatY = waterY + FloatHeight;
+            // Surfaced, with some give: a passing wave mustn't flip you under and back out.
+            if (Surfaced) { if (Position.Y < waterY - 0.8f) Surfaced = false; }
+            else if (Position.Y > waterY - 0.12f) Surfaced = true;
+            // At the surface you stay up until you mean to go down: the dive key, or swimming
+            // forward while looking well down (or the scooter pointed down, or being dragged).
+            bool diving = input.Move.Y < -0.1f || (input.Move.Z > 0.1f && Pitch < -0.45f)
+                || (ScooterThrust && Pitch < -0.3f) || GrabAnchor.HasValue;
+            bool holdAtSurface = Surfaced && !diving && !_airborne;
+            if (holdAtSurface)
+            {
+                // Swim along the surface: looking up or a little down just steers.
+                Vector3 flat = new Vector3(forward.X, 0f, forward.Z);
+                if (flat.LengthSquared() > 1e-4f) flat.Normalize();
+                wish = flat * input.Move.Z + right * input.Move.X;
+                if (wish.LengthSquared() > 1f) wish.Normalize();
+                swimming = wish.LengthSquared() > 0.01f;
+                Sprinting = swimming && input.Sprint;
+            }
 
             Vector3 target = wish * ((Sprinting ? SprintSpeed : SwimSpeed) * LoadFactor);
             if (ScooterThrust)
@@ -162,14 +180,21 @@ namespace DeepContract.Game.Player
             Velocity = Vector3.Lerp(Velocity, target, 1f - MathF.Exp(-rate * dt));
 
             // --- Surface behaviour: float with the head out of the water ---
-            // Buoyancy pushes up towards the floating height from below; gravity pulls
-            // back down from above it. Equilibrium is exactly the floating height, so the
-            // head bobs on the waves instead of sitting at the waterline.
-            float floatY = waterY + FloatHeight;
-            if (Position.Y < floatY && Position.Y > waterY - 1.2f && input.Move.Y > -0.1f)
-                Velocity.Y += ((floatY - Position.Y) * 9f - Velocity.Y * 3f) * dt;
-            if (Position.Y > floatY)
+            if (holdAtSurface)
+            {
+                // Ride the waves at floating height: eased, so there's no bounce.
+                Velocity.Y = MathHelper.Clamp((floatY - Position.Y) * 4f, -2.5f, 2.5f);
+            }
+            else if (!_airborne && !Surfaced && Velocity.Y > 0f && Position.Y > floatY - 3f)
+            {
+                // Coming up: slow down over the last few metres and break the surface gently,
+                // instead of shooting out of the water and dropping back in.
+                Velocity.Y = MathF.Min(Velocity.Y, MathF.Max(0.9f, (floatY - Position.Y) * 1.8f));
+            }
+            else if (!_airborne && Position.Y > floatY)
+            {
                 Velocity.Y -= (9f + Velocity.Y * 2f) * dt;
+            }
 
             Position += Velocity * dt;
 
@@ -282,9 +307,13 @@ namespace DeepContract.Game.Player
 
             // Walls: the deckhouse, the container and the rest, then the rails.
             float feet = _local.Y - EyeHeight;
+            // Below deck (or on the stairs) the hull is all round you: the walls of the room stop you instead.
+            // (Judged from where you were: a step that would leave the room is stopped by its walls below.)
+            bool inside = (Boat.InBelowDeck(before.X, before.Z) || Boat.InBelowDeck(_local.X, _local.Z)) && feet < Boat.MainDeck - 0.05f;
             foreach (var box in Boat.DeckObstacles)
             {
                 if (feet + 0.15f > box.Max.Y || _local.Y < box.Min.Y) continue;
+                if (inside && box.Min.Y < Boat.BelowFloor - 0.5f) continue;
                 PushOutXZ(box, ref _local, ref _localVel);
             }
             if (_local.X >= Boat.SternX - 0.05f && feet > Boat.MainDeck - 0.3f)
@@ -300,11 +329,21 @@ namespace DeepContract.Game.Player
             // into the side of a step or the deck edge and drop through it. Slide along it instead.
             feet = _local.Y - EyeHeight;
             float reach = MathF.Max(feet, before.Y - EyeHeight) + StepUp;
-            if (SolidTopAt(_local.X, _local.Z) > reach)
+            // (Sampled round your body, so your eyes can't end up inside a wall.)
+            float eye = MathF.Min(_local.Y, before.Y);
+            if (SolidTopNear(_local.X, _local.Z, eye) > reach)
             {
-                if (SolidTopAt(before.X, _local.Z) <= reach) { _local.X = before.X; _localVel.X = 0f; }
-                else if (SolidTopAt(_local.X, before.Z) <= reach) { _local.Z = before.Z; _localVel.Z = 0f; }
+                if (SolidTopNear(before.X, _local.Z, eye) <= reach) { _local.X = before.X; _localVel.X = 0f; }
+                else if (SolidTopNear(_local.X, before.Z, eye) <= reach) { _local.Z = before.Z; _localVel.Z = 0f; }
                 else { _local.X = before.X; _local.Z = before.Z; _localVel.X = 0f; _localVel.Z = 0f; }
+            }
+
+            // Ceilings: the cabin roof, and the deck over the crew room.
+            float ceiling = Boat.CeilingAt(_local.X, _local.Z, before.Y);
+            if (_local.Y > ceiling - 0.15f)
+            {
+                _local.Y = ceiling - 0.15f;
+                _localVel.Y = MathF.Min(_localVel.Y, 0f);
             }
 
             // Floor: deck, steps or platform under your feet, or nothing (over the side).
@@ -336,7 +375,7 @@ namespace DeepContract.Game.Player
 
             // Safety net: if you still end up inside the boat, put you back on top of it if it's
             // only a little way up, or drop you into the sea. Never keep walking below the boat.
-            float top = SolidTopAt(_local.X, _local.Z);
+            float top = Boat.SolidTopAt(_local.X, _local.Z, _local.Y);
             feet = _local.Y - EyeHeight;
             if (top > float.MinValue && feet < top - 0.02f && feet > top - 0.6f)
             {
@@ -353,7 +392,7 @@ namespace DeepContract.Game.Player
             // you've gone over into the sea.
             bool overWater = top == float.MinValue || top < feet - 3f;
             bool under = top > float.MinValue && feet < top - 0.6f;
-            if ((!_grounded && overWater) || under || feet < Boat.PlatformTop - 0.8f)
+            if ((!_grounded && overWater) || under || feet < Boat.LowestFloorAt(_local.X, _local.Z) - 0.8f)
             {
                 OnBoat = false;
                 _grounded = false;
@@ -361,9 +400,16 @@ namespace DeepContract.Game.Player
             }
         }
 
-        /// <summary>The top of whatever part of the boat is under (x, z) in boat space, or MinValue.</summary>
-        private static float SolidTopAt(float x, float z) =>
-            Boat.FloorAt(x, z, 99f, out float top) ? top : float.MinValue;
+        /// <summary>The highest solid part of the boat round a walking diver's body (boat space).</summary>
+        private static float SolidTopNear(float x, float z, float eye)
+        {
+            const float r = WalkRadius * 0.8f;
+            float top = Boat.SolidTopAt(x, z, eye);
+            top = MathF.Max(top, Boat.SolidTopAt(x + r, z, eye));
+            top = MathF.Max(top, Boat.SolidTopAt(x - r, z, eye));
+            top = MathF.Max(top, Boat.SolidTopAt(x, z + r, eye));
+            return MathF.Max(top, Boat.SolidTopAt(x, z - r, eye));
+        }
 
         private static void PushOutXZ(BoundingBox box, ref Vector3 p, ref Vector3 v)
         {

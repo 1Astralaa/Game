@@ -34,5 +34,9 @@ namespace DeepContract.Game.Input
 
         [JSImport("globalThis.dcInput.setRenderScale")]
         internal static partial void SetRenderScale(double scale);
+
+        /// <summary>The canvas's drawing-buffer size, packed as width * 65536 + height.</summary>
+        [JSImport("globalThis.dcInput.canvasSize")]
+        internal static partial int CanvasSize();
     }
 }

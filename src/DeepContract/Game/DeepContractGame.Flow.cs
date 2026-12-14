@@ -230,7 +230,7 @@ namespace DeepContract.Game
 
             run.Contract.DaysLeft--;
             run.DaysDived++;
-            if (run.Contract.QuotaMet && run.Contract.DaysLeft > 0) extra += $" {Memos.Overtime(run.Contract.Overtime)}";
+            if (run.Contract.QuotaMet && run.Contract.DaysLeft > 0) extra += $" {Memos.ClosedEarly(run.Contract.DaysLeft, run.Contract.EarlyBonus)}";
             _state.TerminalOpen = false;
             _state.DayEndTitle = title;
             _state.DayEndReason = reason + extra;
@@ -303,8 +303,9 @@ namespace DeepContract.Game
 
         private void AfterDayEnd()
         {
-            if (_salvage.Run.Contract.DaysLeft > 0) StartDay();
-            else BeginReview();
+            // Like a quota deadline: meet it and the contract closes that evening.
+            if (_salvage.Run.Contract.ClosesTonight) BeginReview();
+            else StartDay();
         }
 
         // ---------- Reviews ----------
@@ -318,7 +319,7 @@ namespace DeepContract.Game
             if (c.QuotaMet)
             {
                 float ratio = c.Quota > 0 ? c.Deposited / (float)c.Quota : 1f;
-                int overtime = c.Overtime;
+                int overtime = c.Overtime + c.EarlyBonus;
                 run.Credits += overtime;
                 run.TotalEarned += overtime;
                 run.ContractsCompleted++;

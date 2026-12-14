@@ -13,6 +13,19 @@ namespace DeepContract.Game.Core
 
         public static readonly Entry[] Entries =
         {
+            new("0.17", "2026-12-14", "All hands", new[]
+            {
+                "Meet the quota and the contract closes that evening, with an early-finish bonus for every day to spare.",
+                "Fixed: on Medium or Low quality (or with auto resolution) the view was zoomed in on its bottom-left corner. You now see the whole picture.",
+                "Crewmates stand properly on deck, feet on the planks, with their name tag just over their head.",
+                "The compass along the top moves smoothly every frame.",
+                "Surfacing is smoother: you rise to the top and float there instead of bobbing out of the water.",
+                "Anyone in the crew can clock out at the terminal, not just the host.",
+                "Walk into the deckhouse through its back door, take the stairs down to the crew room, or swim right under the hull.",
+                "A new terminal: quota and days at a glance, upgrades and equipment, a details card and a clear CLOCK OUT button.",
+                "Handing in salvage prints an itemised receipt, with the quota bar filling up.",
+                "Fixed (co-op): the crew's shift report could show the quota and credits from before the end-of-day collection.",
+            }),
             new("0.16", "2026-12-14", "Field notes", new[]
             {
                 "A new underwater soundscape: no more hissing wind. The sea is alive with snapping shrimp, dolphins, clicking, grunting fish and far-off whales, and goes quieter and stranger the deeper you dive.",

@@ -285,6 +285,7 @@ namespace DeepContract.Game.Loot
             }
             int count = 0, value = 0, bonus = 0;
             bool wasMet = Run.Contract.QuotaMet;
+            var receipt = StartReceipt("SALVAGE RECEIPT · HATCH", "");
             for (int i = 0; i < Inventory.SlotCount; i++)
             {
                 WorldItem it = Inventory[i];
@@ -294,10 +295,12 @@ namespace DeepContract.Game.Loot
                 it.Holder = -1;
                 value += it.Value;
                 bonus += Run.Deposit(it);
+                receipt.Lines.Add((it.Def.Name, it.Value));
                 count++;
             }
             if (count == 0) return;
-            AnnounceDelivery(count, value, bonus, wasMet, Memos.HandedIn);
+            FinishReceipt(receipt, bonus);
+            _state.ShowReceipt(receipt);
             _promptKey = -1;
         }
 
@@ -306,17 +309,33 @@ namespace DeepContract.Game.Loot
             var contents = Items.Basket.Contents;
             int count = contents.Count, value = 0, bonus = 0;
             bool wasMet = Run.Contract.QuotaMet;
+            var receipt = StartReceipt("SALVAGE RECEIPT · WINCH BASKET", "");
             for (int i = 0; i < contents.Count; i++)
             {
                 contents[i].State = ItemState.Deposited;
                 value += contents[i].Value;
                 bonus += Run.Deposit(contents[i]);
+                receipt.Lines.Add((contents[i].Def.Name, contents[i].Value));
             }
             contents.Clear();
             ItemsDirty = true;
-            if (count > 0) AnnounceDelivery(count, value, bonus, wasMet, Memos.BasketDelivered);
+            if (count > 0)
+            {
+                FinishReceipt(receipt, bonus);
+                if (Net != null) { AnnounceDelivery(count, value, bonus, wasMet, Memos.BasketDelivered); Net.SendReceipt(receipt, -1); }
+                else _state.ShowReceipt(receipt);
+            }
             else if (Net != null) Net.Announce(Memos.BasketEmpty);
             else _state.ShowToast(Memos.BasketEmpty);
+        }
+
+        private Core.Receipt StartReceipt(string title, string by) =>
+            new Core.Receipt { Title = title, By = by, Before = Run.Contract.Deposited, Quota = Run.Contract.Quota };
+
+        private void FinishReceipt(Core.Receipt r, int bonus)
+        {
+            r.TargetBonus = bonus;
+            r.After = Run.Contract.Deposited;
         }
 
         private void AnnounceDelivery(int count, int value, int bonus, bool wasMet, string prefix)
@@ -681,6 +700,7 @@ namespace DeepContract.Game.Loot
         {
             int count = 0, value = 0, bonus = 0;
             bool wasMet = Run.Contract.QuotaMet;
+            var receipt = StartReceipt("SALVAGE RECEIPT · HATCH", who.TrimEnd(' ', ':'));
             foreach (int id in ids)
             {
                 WorldItem it = Find(id);
@@ -689,11 +709,14 @@ namespace DeepContract.Game.Loot
                 it.Holder = -1;
                 value += it.Value;
                 bonus += Run.Deposit(it);
+                receipt.Lines.Add((it.Def.Name, it.Value));
                 count++;
             }
             if (count == 0) return;
             ItemsDirty = true;
+            FinishReceipt(receipt, bonus);
             AnnounceDelivery(count, value, bonus, wasMet, who + Memos.HandedIn);
+            Net?.SendReceipt(receipt, slot);
         }
 
         public void HostDrop(int slot, int id, Vector3 at, float yaw, float charge)

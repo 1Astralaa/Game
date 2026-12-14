@@ -69,6 +69,10 @@
         isHidden() { return document.hidden; },
         takeTouched() { const v = state.touched; state.touched = false; return v; },
         takeMouseActivity() { const v = state.mouseActive; state.mouseActive = false; return v; },
+        canvasSize() {
+            const c = canvas();
+            return c ? c.width * 65536 + c.height : 0;
+        },
         setRenderScale(scale) {
             if (scale === state.renderScale) return;
             state.renderScale = scale;

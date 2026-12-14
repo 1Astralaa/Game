@@ -1,78 +1,130 @@
 @implements IDisposable
 @inject GameStateService GameState
+@inject IJSRuntime JS
 @using DeepContract.Game.Company
 
-@* The Company terminal on the boat: contract status and the shop. Navigation is driven by the game (keyboard / controller); mouse clicks work too. *@
+@* The Company terminal on the boat: contract status, the shop and clocking out. Navigation is driven by the game (keyboard / controller); mouse clicks work too. *@
 
 @if (GameState.InShift && GameState.TerminalOpen && !GameState.Dead)
 {
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    int clockOut = ShopCatalog.All.Length;
+    int sel = Math.Clamp(GameState.TerminalIndex, 0, clockOut);
+    float quotaFrac = GameState.Quota > 0 ? Math.Min(1f, GameState.Deposited / (float)GameState.Quota) : 1f;
+    bool met = GameState.Deposited >= GameState.Quota;
     <div class="terminal">
         <div class="screen">
-            <div class="title">
-                <span>COMPANY TERMINAL · DIVER SERVICES</span>
-                <span>CREDITS $@GameState.Credits</span>
+            <div class="scanlines"></div>
+
+            <div class="top">
+                <div class="brand">
+                    <span class="logo">◆</span>
+                    <div>
+                        <div class="brand-name">COMPANY TERMINAL</div>
+                        <div class="brand-sub">Diver Services · Contract #@GameState.ContractNumber</div>
+                    </div>
+                </div>
+                <div class="credits">
+                    <div class="credits-label">CREDITS</div>
+                    <div class="credits-value">$@GameState.Credits</div>
+                </div>
             </div>
 
-            <div class="cols">
-                <div class="contract">
-                    <div class="h">CONTRACT #@GameState.ContractNumber</div>
-                    <div>Quota ........ $@GameState.Deposited / $@GameState.Quota</div>
-                    <div>Day .......... @GameState.Day of @GameState.DaysTotal</div>
-                    <div>Target ....... @GameState.TargetName (@GameState.TargetsDeposited/@GameState.TargetsRequired)</div>
-                    <div>Bonus ........ $@GameState.TargetBonus</div>
-                    <div class="note">
-                        @(GameState.Deposited >= GameState.Quota
-                            ? "Quota met. Further salvage still pays, plus a third again as overtime at the review."
-                            : "Hand in salvage at the hatch on the dive platform, or send it up in the winch basket. Payment on receipt.")
-                    </div>
-                    <div class="note dim">The boat leaves at 18:00. At the end of the last day your output is reviewed. Missing the quota ends your employment.</div>
+            <div class="status">
+                <div class="stat quota @(met ? "met" : "")">
+                    <div class="stat-head"><span>QUOTA</span><span>$@GameState.Deposited / $@GameState.Quota</span></div>
+                    <div class="bar"><div class="fill" style="width:@((quotaFrac * 100f).ToString("0.0", inv))%"></div></div>
+                    <div class="stat-foot">@(met ? "MET · contract closes tonight" : "$" + (GameState.Quota - GameState.Deposited) + " to go")</div>
                 </div>
+                <div class="stat">
+                    <div class="stat-head"><span>DAY</span><span>@GameState.Day / @GameState.DaysTotal</span></div>
+                    <div class="pips">
+                        @for (int d = 1; d <= GameState.DaysTotal; d++)
+                        {
+                            <span class="pip @(d < GameState.Day ? "done" : d == GameState.Day ? "now" : "")"></span>
+                        }
+                    </div>
+                    <div class="stat-foot">Boat leaves at 18:00 · now @Clock</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-head"><span>TARGET</span><span>@GameState.TargetsDeposited / @GameState.TargetsRequired</span></div>
+                    <div class="target-name">@GameState.TargetName</div>
+                    <div class="stat-foot">Bonus $@GameState.TargetBonus</div>
+                </div>
+            </div>
 
-                <div class="shop">
-                    <div class="h">SHOP</div>
+            <div class="body">
+                <div class="list">
                     @for (int i = 0; i < ShopCatalog.All.Length; i++)
                     {
                         int index = i;
                         var item = ShopCatalog.All[i];
                         string status = i < GameState.ShopStatus.Length ? GameState.ShopStatus[i] : null;
-                        <div class="row @(i == GameState.TerminalIndex ? "sel" : "") @(status == null ? "" : status == "Owned" ? "owned" : "no")"
+                        @if (i == 0 || ShopCatalog.All[i - 1].Kind != item.Kind)
+                        {
+                            <div class="group">@(item.Kind == ShopKind.Upgrade ? "UPGRADES · kept for the whole run" : "EQUIPMENT · handed to you")</div>
+                        }
+                        <div class="row @(i == sel ? "sel" : "") @StatusClass(status)"
                              @onclick="() => Buy(index)" @onmouseover="() => GameState.TerminalIndex = index">
-                            <span class="cursor">@(i == GameState.TerminalIndex ? ">" : " ")</span>
+                            <span class="glyph">@Glyph(item.Id)</span>
                             <span class="name">@item.Name</span>
-                            <span class="price">@(status == "Owned" ? "OWNED" : "$" + item.Price)</span>
+                            <span class="chip">@Chip(item, status)</span>
                         </div>
                     }
-                    @{ int clockOut = ShopCatalog.All.Length; }
-                    <div class="row clockout @(GameState.TerminalIndex == clockOut ? "sel" : "")"
+                    <div class="group">SHIFT</div>
+                    <div class="row clockout @(sel == clockOut ? "sel" : "")"
                          @onclick="() => Buy(clockOut)" @onmouseover="() => GameState.TerminalIndex = clockOut">
-                        <span class="cursor">@(GameState.TerminalIndex == clockOut ? ">" : " ")</span>
-                        <span class="name">CLOCK OUT · end today's shift</span>
-                        <span class="price"></span>
+                        <span class="glyph">⏻</span>
+                        <span class="name">Clock out</span>
+                        <span class="chip">END DAY</span>
                     </div>
-                    <div class="info">
-                    @if (GameState.TerminalIndex >= clockOut)
+                </div>
+
+                <div class="detail">
+                    @if (sel >= clockOut)
                     {
-                        <div class="blurb">Ends the day now. Salvage in your hands is handed in and the basket is winched up.</div>
+                        <div class="d-kind">SHIFT</div>
+                        <div class="d-name">Clock out</div>
+                        <div class="d-blurb">Ends today's shift for the whole crew. Salvage in everyone's hands is handed in and the basket is winched up.</div>
+                        <div class="d-note">@(GameState.Coop ? "Anyone in the crew can clock out, not just the host." : "Do it once you're back aboard with what you found.")</div>
+                        @if (met)
+                        {
+                            <div class="d-note good">The quota is met: tonight's review closes the contract early, and each day to spare pays a bonus.</div>
+                        }
+                        <button class="action danger" @onclick="() => Buy(clockOut)">CLOCK OUT</button>
                     }
                     else
                     {
-                        var sel = ShopCatalog.All[Math.Clamp(GameState.TerminalIndex, 0, ShopCatalog.All.Length - 1)];
-                        <div class="blurb">@sel.Blurb</div>
-                        string selStatus = GameState.TerminalIndex < GameState.ShopStatus.Length ? GameState.ShopStatus[GameState.TerminalIndex] : null;
-                        @if (selStatus != null && selStatus != "Owned")
+                        var item = ShopCatalog.All[sel];
+                        string status = sel < GameState.ShopStatus.Length ? GameState.ShopStatus[sel] : null;
+                        <div class="d-kind">@(item.Kind == ShopKind.Upgrade ? "UPGRADE" : "EQUIPMENT")</div>
+                        <div class="d-name"><span class="glyph big">@Glyph(item.Id)</span>@item.Name</div>
+                        <div class="d-blurb">@item.Blurb</div>
+                        <div class="d-price">
+                            <span>PRICE</span><b>$@item.Price</b>
+                        </div>
+                        @if (status == null)
                         {
-                            <div class="blurb dim">@selStatus</div>
+                            <div class="d-after">Credits after: $@(GameState.Credits - item.Price)</div>
+                            <button class="action" @onclick="() => Buy(sel)">BUY</button>
+                        }
+                        else if (status == "Owned")
+                        {
+                            <div class="d-state owned">✓ OWNED</div>
+                        }
+                        else
+                        {
+                            <div class="d-state no">@status@(status == "Can't afford" ? $" · ${item.Price - GameState.Credits} short" : "")</div>
                         }
                     }
-                    </div>
                 </div>
             </div>
 
-            <div class="message">@(GameState.TerminalMessage.Length > 0 ? "> " + GameState.TerminalMessage : "> _")</div>
+            <div class="message @(GameState.TerminalMessage.Length > 0 ? "on" : "")">&gt; @(GameState.TerminalMessage.Length > 0 ? GameState.TerminalMessage : "Ready.")<span class="caret">_</span></div>
 
             <div class="footer">
-                <span>@Keys</span>
-                <button @onclick="Close">CLOSE</button>
+                <span class="keys">@Keys</span>
+                <button class="close" @onclick="Close">CLOSE</button>
             </div>
         </div>
     </div>
@@ -85,12 +137,56 @@
         ? "D-pad select · A buy · B close"
         : "↑↓ / W S select · Enter buy · E close";
 
+    private string Clock
+    {
+        get
+        {
+            int h = (int)GameState.Hour, m = (int)((GameState.Hour - h) * 60f);
+            return $"{h:00}:{m:00}";
+        }
+    }
+
+    private static string StatusClass(string status) =>
+        status == null ? "" : status == "Owned" ? "owned" : "no";
+
+    private string Chip(ShopItem item, string status) =>
+        status == "Owned" ? "OWNED" :
+        status != null && status.StartsWith("Needs") ? "LOCKED" :
+        "$" + item.Price;
+
+    private static string Glyph(string id) => id switch
+    {
+        "tank_large" or "tank_deep" => "▮",
+        "rebreather" => "◎",
+        "suit" => "⛨",
+        "battery" => "⚡",
+        "basket" => "⚓",
+        "belt" or "belt2" => "▤",
+        "canister" => "O₂",
+        "flares" => "✦",
+        "noise_maker" => "♪",
+        "sonar" => "◉",
+        "harpoon" => "➶",
+        "scooter" => "➤",
+        _ => "•",
+    };
+
     private void Buy(int index) => GameState.PurchaseRequest = index;
     private void Close() => GameState.TerminalCloseRequested = true;
 
     protected override void OnInitialized()
     {
         _timer = new System.Threading.Timer(_ => InvokeAsync(StateHasChanged), null, 100, 100);
+    }
+
+    private int _shownIndex = -1;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!GameState.TerminalOpen) { _shownIndex = -1; return; }
+        if (GameState.TerminalIndex == _shownIndex) return;
+        _shownIndex = GameState.TerminalIndex;
+        try { await JS.InvokeVoidAsync("dcHud.scrollSel"); } catch (JSException) { }
     }
 
     public void Dispose() => _timer?.Dispose();
