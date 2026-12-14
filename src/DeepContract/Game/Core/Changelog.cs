@@ -13,6 +13,10 @@ namespace DeepContract.Game.Core
 
         public static readonly Entry[] Entries =
         {
+            new("0.14.2", "2026-12-14", "Crew fix", new[]
+            {
+                "Fixed: in co-op the screen could flicker between the pause menu and the game. Resume now takes you straight back in.",
+            }),
             new("0.14.1", "2026-12-14", "Solid steps", new[]
             {
                 "Fixed: jumping on the dive platform or stern steps could drop you through the boat into the deep. The steps are solid now.",

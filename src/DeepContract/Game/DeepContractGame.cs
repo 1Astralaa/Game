@@ -306,9 +306,12 @@ namespace DeepContract.Game
             bool alive = !_oxygen.Dead;
             bool terminal = _state.TerminalOpen;
             // In co-op the ocean doesn't pause: the menu comes up but the world carries on.
+            // The pause that comes from the mouse being free mustn't stop us asking for the mouse
+            // back, or the two chase each other: lock, unpause, lock released, pause, ... every frame.
+            bool wantPointer = !_state.NeedsDeviceChoice && alive && !terminal && !_padPaused;
             bool coopPaused = Coop && IsPaused;
-            bool gameplay = !_state.NeedsDeviceChoice && alive && !terminal && !_padPaused && !coopPaused;
-            _input.Update(dt, settings, gameplay);
+            bool gameplay = wantPointer && !coopPaused;
+            _input.Update(dt, settings, gameplay, wantPointer);
             if (_input.PausePressed && alive && !terminal) _padPaused = !_padPaused;
             if (_state.SlotRequest >= 0) { if (gameplay) _input.SlotPressed = _state.SlotRequest; _state.SlotRequest = -1; }
             _input.ShowTouchControls(_state.Phase == GamePhase.Diving && !terminal && !_padPaused && !IsPaused && (alive || _spectating));

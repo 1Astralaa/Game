@@ -92,7 +92,7 @@ namespace DeepContract.Game.Input
         }
 
         /// <param name="gameplayActive">False while a menu/modal is open: input is read but not acted on.</param>
-        public void Update(float dt, Settings settings, bool gameplayActive)
+        public void Update(float dt, Settings settings, bool gameplayActive, bool? wantPointer = null)
         {
             _prevKb = _kb;
             _prevPad = _pad;
@@ -116,7 +116,9 @@ namespace DeepContract.Game.Input
             int touchHeld = (int)_touch[4], touchPressed = (int)_touch[5];
 
             // Only ask for pointer lock while actually playing with a mouse.
-            BrowserInput.SetWantPointerLock(gameplayActive && ActiveDevice == InputDevice.KeyboardMouse);
+            // (In co-op the world doesn't freeze while the pointer is free, so the caller says separately
+            // whether it wants the mouse: asking only while unpaused makes the lock flicker on and off.)
+            BrowserInput.SetWantPointerLock((wantPointer ?? gameplayActive) && ActiveDevice == InputDevice.KeyboardMouse);
 
             Move = Vector3.Zero;
             Look = Vector2.Zero;

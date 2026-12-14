@@ -2,6 +2,10 @@
 
 What changed in each update of DEEP CONTRACT, newest first. The same list is in the game: title screen → **What's new**. (It lives in `src/DeepContract/Game/Core/Changelog.cs`; keep the two in step.)
 
+## v0.14.2: Crew fix (2026-12-14)
+
+- **Fixed co-op flickering between the pause menu and the game:** in co-op, the game stopped asking for the mouse whenever the pause menu was up. So the moment you got the mouse back, it let go of it again, and the screen flipped between the pause menu and the dive. Now clicking **Resume** takes you straight back into the dive and you stay there.
+
 ## v0.14.1: Solid steps (2026-12-14)
 
 - **Fixed falling through the boat:** jumping on the dive platform or the stern steps could carry you into the side of a step, and you'd fall through the boat and keep sinking while the game still thought you were standing on deck. The steps and decks are now solid all the way down: you slide along them instead. If you ever do end up inside the boat, you're put back on top or dropped safely into the water.
