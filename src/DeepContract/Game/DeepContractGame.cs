@@ -280,6 +280,7 @@ namespace DeepContract.Game
             _salvage.Init(_state, _oxygen, _torch);
             _currentSalvage = _salvage;
             _prey = new DiverPrey(_diver, _oxygen, _state);
+            _prey.Met = MeetCreature;
             InitCoop();
             _currentCreatures = _creatures;
             _salvage.Creatures = _creatures;
@@ -528,6 +529,7 @@ namespace DeepContract.Game
             _creatures.Calm = calm;
             if (Authority) _creatures.Update(dt, _time);
             else _creatures.UpdatePuppets(dt, _time);
+            UpdateBestiary(dt, alive);
 
             // The Leviathan: the camera shakes and the pulse climbs as it passes.
             Leviathan levi = _creatures.NearestLeviathan(_diver.Position);

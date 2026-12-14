@@ -31,7 +31,7 @@ namespace DeepContract.Game.Core
         public float MasterVolume { get; set; } = 0.8f;
         public float EffectsVolume { get; set; } = 1f;
         public float AmbienceVolume { get; set; } = 0.8f;
-        /// <summary>The menu music.</summary>
+        /// <summary>The menu music and the horror tracks underwater.</summary>
         public float MusicVolume { get; set; } = 0.7f;
         /// <summary>Lower the render resolution when the frame rate drops (and raise it back).</summary>
         public bool AutoResolution { get; set; } = true;
@@ -46,6 +46,10 @@ namespace DeepContract.Game.Core
         public bool MotionChosen { get; set; }
         /// <summary>The newest update this player has opened What's new for (shows a NEW badge until they do).</summary>
         public string SeenUpdate { get; set; } = "";
+        /// <summary>Bestiary: kinds of creature this player has met (comma list of names).</summary>
+        public string BestiaryFound { get; set; } = "";
+        /// <summary>Bestiary: entries the player has opened since finding them (for the NEW badge).</summary>
+        public string BestiaryRead { get; set; } = "";
     }
 
     /// <summary>Numbers behind each quality level.</summary>

@@ -2,6 +2,16 @@
 
 What changed in each update of DEEP CONTRACT, newest first. The same list is in the game: title screen → **What's new**. (It lives in `src/DeepContract/Game/Core/Changelog.cs`; keep the two in step.)
 
+## v0.16: Field notes (2026-12-14)
+
+- **A new underwater soundscape:**
+  - the hissing "wind" is gone. Swimming hard now makes only a soft, low rush, and the regulator's in-breath is quieter;
+  - the sea sounds alive: snapping shrimp crackling on the reef, dolphins whistling and clicking, grunting fish, whales singing far off, streams of bubbles, all under a deep, slow swell;
+  - the deeper you go, the fewer friendly voices, and the more of the old knocks, groans and scrapes.
+- **Horror tracks:** every few minutes underwater (the first after a minute or two), a short piece of music creeps in for about a minute: *Pressure* (a crushing drone and a slow heartbeat), *Drowned Lullaby* (a music box out of tune) or *Choir Below* (voices that shouldn't be down here). They're made on the fly, so never quite the same twice, and follow the **Music volume** setting.
+- **Bestiary:** title screen or pause menu → **Bestiary**. Every creature has a page: what it is, where it lives, how dangerous it is, and the Company's advice. Pages unlock the first time you meet each creature (get a good look at it, or get hurt by it), with a message when you do and a NEW badge until you read it. What you've found stays between runs.
+- **Feedback:** title screen or pause menu → **Feedback**. Choose bug report or feature idea, write a title and a few lines, then **Send on GitHub** to open a filled-in issue on the game's GitHub page (it needs a free GitHub account), or **Copy as text** to paste it anywhere. Your build number, browser, controls and quality are added for you, nothing else.
+
 ## v0.15: Deeper trouble (2026-12-14)
 
 - **Three new creatures:**

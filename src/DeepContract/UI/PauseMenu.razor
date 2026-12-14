@@ -1,5 +1,6 @@
 @inherits MenuBase
 @using DeepContract.Game.Input
+@using DeepContract.Game.Company
 
 @* Paused (Esc frees the mouse; Start on a controller). Also the "clock in" screen at the start of each day for mouse players, whose first click locks the pointer. *@
 
@@ -21,6 +22,10 @@
                         <div class="dc-row big @(row == _focus ? "sel" : "")" @onmouseover="() => _focus = row" @onclick="() => Activate(row)">
                             <span class="cursor">@(row == _focus ? ">" : "")</span>
                             <span class="label">@Label(row)</span>
+                            @if (row == 3 && Bestiary.AnyUnread(GameState.Settings))
+                            {
+                                <span class="dc-badge">NEW</span>
+                            }
                         </div>
                     }
                 </div>
@@ -48,14 +53,25 @@
             case Screen.Help:
                 <HelpPanel OnBack="ToMain" />
                 break;
+
+            case Screen.Bestiary:
+                <BestiaryPanel @ref="_bestiary" OnBack="ToMain" />
+                break;
+
+            case Screen.Feedback:
+                <FeedbackPanel @ref="_feedback" OnBack="ToMain" />
+                break;
         }
         <div class="dc-footer">@Keys</div>
     </div>
 }
 
 @code {
-    private enum Screen { Main, ConfirmQuit, Settings, Help }
-    private static readonly string[] Rows = { "Resume", "Settings", "How to play", "Quit to title screen" };
+    private enum Screen { Main, ConfirmQuit, Settings, Help, Bestiary, Feedback }
+    private static readonly string[] Rows = { "Resume", "Settings", "How to play", "Bestiary", "Feedback", "Quit to title screen" };
+    private const int QuitRow = 5;
+    private BestiaryPanel _bestiary;
+    private FeedbackPanel _feedback;
     private Screen _screen;
     private int _focus;
     private SettingsPanel _settings;
@@ -65,7 +81,7 @@
     private string Label(int row)
     {
         if (row == 0 && GameState.ShiftNotStarted) return "Clock in and dive";
-        if (row == 3 && GameState.Coop) return GameState.CoopHost ? "End the session" : "Leave the crew";
+        if (row == QuitRow && GameState.Coop) return GameState.CoopHost ? "End the session" : "Leave the crew";
         return Rows[row];
     }
 
@@ -99,6 +115,12 @@
             case Screen.Settings:
                 if (_settings != null && _settings.Nav(key)) ToMain();
                 break;
+            case Screen.Bestiary:
+                if (_bestiary != null && _bestiary.Nav(key)) ToMain();
+                break;
+            case Screen.Feedback:
+                if (_feedback != null && _feedback.Nav(key)) ToMain();
+                break;
             default:
                 if (key == NavKey.Back || key == NavKey.Select) ToMain();
                 break;
@@ -117,7 +139,9 @@
                 break;
             case 1: _screen = Screen.Settings; break;
             case 2: _screen = Screen.Help; break;
-            case 3: _screen = Screen.ConfirmQuit; _focus = 1; break;
+            case 3: _screen = Screen.Bestiary; break;
+            case 4: _screen = Screen.Feedback; break;
+            case QuitRow: _screen = Screen.ConfirmQuit; _focus = 1; break;
         }
     }
 

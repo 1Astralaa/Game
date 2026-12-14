@@ -24,6 +24,8 @@ namespace DeepContract.Game.Player
         public float LastDrainAt = -100f;
         private float _time;
         private float _lastToastAt = -100f;
+        /// <summary>Told which kind of creature just hurt or grabbed us (for the bestiary).</summary>
+        public Action<CreatureKind> Met;
 
         public DiverPrey(DiverController diver, OxygenSystem oxygen, GameStateService state)
         {
@@ -60,6 +62,7 @@ namespace DeepContract.Game.Player
 
         public void Hit(Creature by, float airLoss, Vector3 shove)
         {
+            if (by != null) Met?.Invoke(by.Def.Kind);
             if (_oxygen.Dead) return;
             _oxygen.Damage(airLoss);
             _oxygen.Scare(0.5f);
@@ -76,6 +79,7 @@ namespace DeepContract.Game.Player
 
         public void Drain(Creature by, float airLoss)
         {
+            if (by != null) Met?.Invoke(by.Def.Kind);
             if (_oxygen.Dead) return;
             _oxygen.Damage(airLoss);
             LastDrainAt = _time;
@@ -86,6 +90,7 @@ namespace DeepContract.Game.Player
 
         public void Grab(Creature by, Vector3 anchor)
         {
+            if (by != null) Met?.Invoke(by.Def.Kind);
             Prey.GrabbedBy = by;
             _diver.GrabAnchor = anchor;
             LastHurtAt = _time;
@@ -102,6 +107,7 @@ namespace DeepContract.Game.Player
 
         public void Swallow(Creature by)
         {
+            if (by != null) Met?.Invoke(by.Def.Kind);
             if (Prey.GrabbedBy != null) Release(Prey.GrabbedBy);
             _oxygen.Kill(DeathCause.Eaten);
         }
