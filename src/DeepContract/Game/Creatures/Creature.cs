@@ -12,6 +12,8 @@ namespace DeepContract.Game.Creatures
         public Distractions Distractions;
         public Prey[] Prey;
         public float Time;
+        /// <summary>The start-of-shift grace period: nothing hunts (see <see cref="CreatureDirector.GraceSeconds"/>).</summary>
+        public bool Calm;
     }
 
     /// <summary>Meshes a creature is drawn from (see <see cref="CreatureMeshes"/>).</summary>
@@ -86,9 +88,79 @@ namespace DeepContract.Game.Creatures
                 Animate(dt);
                 return;
             }
+            if (Calm(dt)) return;
+            if (LeaveBoat(dt)) return;
             Think(dt);
             Integrate(dt);
             Animate(dt);
+        }
+
+        // ---------- House rules: the grace period and the boat ----------
+
+        /// <summary>Creatures that wander off their spot (stranglers are rooted).</summary>
+        protected virtual bool Roams => true;
+        /// <summary>After being sent away from the boat, wander from there (false: it has a lair or wreck to go back to).</summary>
+        protected virtual bool MovesHome => true;
+
+        /// <summary>How close to the boat counts as hanging around it, and how long that may last.</summary>
+        public const float BoatRadius = 32f;
+        public const float BoatLimit = 120f;
+        private const float BoatLeaveTo = 60f;
+        private float _nearBoat;
+        private bool _leaving;
+
+        /// <summary>Seconds this one has spent near the boat without leaving (for tests).</summary>
+        public float NearBoatSeconds => _nearBoat;
+
+        /// <summary>Forget whoever it was after and go back to its own business.</summary>
+        public virtual void GiveUp()
+        {
+            Target = null;
+            SetState(CreatureState.Patrol);
+        }
+
+        /// <summary>During the grace period nothing hunts: drop any chase.</summary>
+        private bool Calm(float dt)
+        {
+            if (!W.Calm || Target == null) return false;
+            GiveUp();
+            return false;
+        }
+
+        /// <summary>
+        /// Nothing camps the boat: after <see cref="BoatLimit"/> seconds within
+        /// <see cref="BoatRadius"/> of it, a creature gives up and swims well away,
+        /// and makes its home out there.
+        /// </summary>
+        private bool LeaveBoat(float dt)
+        {
+            if (!Roams) return false;
+            Vector3 boat = W.World.Boat.Position;
+            float dx = Position.X - boat.X, dz = Position.Z - boat.Z;
+            float dist = MathF.Sqrt(dx * dx + dz * dz);
+            if (_leaving)
+            {
+                if (dist > BoatLeaveTo)
+                {
+                    _leaving = false;
+                    _nearBoat = 0f;
+                    if (MovesHome) Home = Position;
+                    Cooldown = MathF.Max(Cooldown, 20f);
+                    SetState(CreatureState.Patrol);
+                    return false;
+                }
+                Target = null;
+                SetState(CreatureState.Flee);
+                MoveAwayFrom(boat, MathF.Max(Def.PatrolSpeed * 1.5f, Def.ChaseSpeed * 0.7f), dt);
+                Integrate(dt);
+                Animate(dt);
+                return true;
+            }
+            _nearBoat = dist < BoatRadius ? _nearBoat + dt : MathF.Max(0f, _nearBoat - dt * 0.5f);
+            if (_nearBoat < BoatLimit) return false;
+            GiveUp();
+            _leaving = true;
+            return true;
         }
 
         // ---------- Co-op puppets ----------

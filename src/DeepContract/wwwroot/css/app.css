@@ -232,7 +232,7 @@ html, body {
 .dc-panel.settings .dc-row.setting .value .text { flex: 1; text-align: center; white-space: nowrap; }
 .dc-panel.settings .dc-row .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dc-panel.settings .dc-note { height: 4.4em; overflow: hidden; }
-.dc-panel.settings .rows { min-height: 14.2em; }
+.dc-panel.settings .rows { min-height: 17.1em; }
 .dc-panel.settings .dc-row.setting .value.section { justify-content: flex-end; gap: 1ch; opacity: 0.6; }
 .dc-panel.settings .dc-row.setting .value.section .text { text-align: right; }
 @media (max-width: 600px) { .dc-panel.settings .dc-note { height: 5.8em; } }

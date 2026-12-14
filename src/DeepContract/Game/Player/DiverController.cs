@@ -78,6 +78,9 @@ namespace DeepContract.Game.Player
         public Vector3? GrabAnchor;
         /// <summary>Camera shake strength (0..1), e.g. something huge swimming past.</summary>
         public float Shake;
+        /// <summary>Reduced motion: no camera sway, bob, roll or shake, and a steadier head on the surface.</summary>
+        public bool ReduceMotion;
+        private float _camY = float.NaN, _lastDt;
         private float _swimPhase;
         private float _roll;
         private float _shakeTime;
@@ -108,6 +111,7 @@ namespace DeepContract.Game.Player
 
         public void Update(float dt, float time, InputManager input, GameWorld world)
         {
+            _lastDt = dt;
             // --- Look ---
             Yaw += input.Look.X;
             Pitch = MathHelper.Clamp(Pitch + input.Look.Y, -1.53f, 1.53f);
@@ -348,6 +352,21 @@ namespace DeepContract.Game.Player
         /// <summary>Places the camera at the diver's eyes with a little swimming bob.</summary>
         public void ApplyToCamera(Camera camera)
         {
+            if (ReduceMotion)
+            {
+                // Floating on the surface the waves lift you: ease the eye height instead of following every wave.
+                float y = Position.Y;
+                bool floating = Surfaced && !OnBoat && _climb < 0f && !_airborne;
+                if (floating && !float.IsNaN(_camY) && MathF.Abs(_camY - y) < 1.5f)
+                    y = _camY + (y - _camY) * (1f - MathF.Exp(-1.5f * _lastDt));
+                _camY = y;
+                camera.Position = new Vector3(Position.X, y, Position.Z);
+                camera.Yaw = Yaw;
+                camera.Pitch = Pitch;
+                camera.Roll = 0f;
+                return;
+            }
+            _camY = float.NaN;
             float speed = MathF.Min(Velocity.Length(), 4f);
             camera.Position = Position + new Vector3(0f, MathF.Sin(_swimPhase) * 0.025f * speed, 0f);
             float k = Shake * Shake;

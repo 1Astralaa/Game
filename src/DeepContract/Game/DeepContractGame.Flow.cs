@@ -141,7 +141,7 @@ namespace DeepContract.Game
                 ApplySaveToRun(save);
                 BuildSite(save.SiteSeed);
                 // Item ids changed in version 3 (more salvage per region), so older lists no longer match.
-                if (save.Version >= 3) _salvage.MarkCollected(save.CollectedItemIds);
+                if (save.Version >= 4) _salvage.MarkCollected(save.CollectedItemIds);
                 foreach (var t in save.Tools)
                 {
                     try
@@ -504,7 +504,8 @@ namespace DeepContract.Game
         /// <summary>Behind the title screen and summaries: a slow orbit around the boat.</summary>
         private void UpdateMenuCamera()
         {
-            float a = _time * 0.06f + 2.2f;
+            // Reduced motion: a still shot from the same spot.
+            float a = (_state.Settings.ReduceMotion ? 0f : _time * 0.06f) + 2.2f;
             Vector3 target = _world.Boat.Position + new Vector3(-4f, 3.2f, 0f);
             Vector3 pos = _world.Boat.Position + new Vector3(MathF.Cos(a) * 40f - 4f, 8f, MathF.Sin(a) * 40f);
             Vector3 d = Vector3.Normalize(target - pos);

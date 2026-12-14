@@ -2,6 +2,18 @@
 
 What changed in each update of DEEP CONTRACT, newest first. The same list is in the game: title screen → **What's new**. (It lives in `src/DeepContract/Game/Core/Changelog.cs`; keep the two in step.)
 
+## v0.13: Breathing room (2026-12-14)
+
+- **Camera motion choice:** on first launch (and once for existing players) the game asks whether you want **Full motion** or **Reduce motion**. Reduced keeps the camera steady: no swimming sway or bob, no camera roll or shake, a boat that sits still in the water, an eased head height when floating on the waves, and a title screen that doesn't drift. Change it any time in Settings → Graphics → Camera motion.
+- **A quiet start:** nothing hunts for the first 3 minutes of a shift. The Company tells you when the water wakes up.
+- **Nothing camps the boat:** any creature that hangs around within about 30 m of the boat for 2 minutes gives up and swims off about 60 m, and makes its home out there.
+- **Reef Shivers are less clingy:** fewer swarms, none within 45 m of the boat, shorter sight and hearing, shorter bites, and they give up after 20 s of chasing and leave you alone for over a minute after a bite.
+- **More of everything else:** a Hull Crawler in every wreck, and more Kelp Stranglers in the kelp.
+- **More and bigger salvage:** about 75% more loose salvage, up to 14 items in a big wreck and 8 in a small one, and salvage is drawn at least 2 times larger and never smaller than 70 cm.
+- **Boat fixes:** the zinc blocks on the hull sit on the plating instead of floating beside it, and the bulbous bow is joined to the hull.
+- **What's new** only puts the NEW badge on the newest update.
+- Saved runs from before this update keep their money and upgrades, but salvage you'd already handed in reappears (item numbering changed). Co-op players need the same version.
+
 ## v0.12: All aboard (2026-12-14)
 
 - **A bigger boat, and you start on it:** the *Quarterly Outlook* is now 28 m long and 8.6 m wide, with a long open work deck. Every shift (and every crew member in co-op) starts standing on that deck, each in their own spot.

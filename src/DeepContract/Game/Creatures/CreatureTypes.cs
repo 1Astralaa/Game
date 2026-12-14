@@ -50,7 +50,7 @@ namespace DeepContract.Game.Creatures
         {
             Kind = CreatureKind.ReefShiver, Name = "Reef Shiver swarm",
             PatrolSpeed = 1.8f, ChaseSpeed = 4.2f, Agility = 2.2f,
-            SightRange = 22f, SightCos = 0.2f, DarkSight = 0.3f, HearingRange = 16f, HitRadius = 2.2f, Clearance = 1.5f,
+            SightRange = 18f, SightCos = 0.2f, DarkSight = 0.3f, HearingRange = 10f, HitRadius = 2.2f, Clearance = 1.5f,
             AirDamage = 3f, // per second while swarming
         };
 

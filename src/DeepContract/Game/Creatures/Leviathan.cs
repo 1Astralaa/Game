@@ -11,6 +11,8 @@ namespace DeepContract.Game.Creatures
     /// </summary>
     public sealed class Leviathan : Creature
     {
+        protected override bool Roams => false;
+
         public const float TerritoryX = 245f;
         public const int Segments = 18;
         private const float SegmentSpacing = 1.7f;

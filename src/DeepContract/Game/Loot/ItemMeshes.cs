@@ -16,9 +16,9 @@ namespace DeepContract.Game.Loot
         /// <summary>Smallest size (m) a tool is drawn at.</summary>
         private const float MinVisibleSize = 0.26f;
         /// <summary>Salvage is drawn larger than life so it reads from a distance in murky water.</summary>
-        private const float SalvageScale = 1.6f;
+        private const float SalvageScale = 2.0f;
         /// <summary>Smallest size (m) a piece of salvage is drawn at.</summary>
-        private const float MinSalvageSize = 0.5f;
+        private const float MinSalvageSize = 0.7f;
 
         public static float DisplayScale(ItemDef def)
         {

@@ -52,6 +52,15 @@ namespace DeepContract.Game.Creatures
         /// <summary>Creatures further than this from every diver doze (no thinking, not sent to the crew).</summary>
         public const float AwakeRange = 230f;
 
+        /// <summary>The first few minutes of every shift: nothing hunts, so the crew can get their bearings.</summary>
+        public const float GraceSeconds = 180f;
+
+        /// <summary>Set each frame by the game: true during the grace period.</summary>
+        public bool Calm;
+
+        private Prey[] _prey;
+        private static readonly Prey[] NoPrey = Array.Empty<Prey>();
+
         /// <summary>
         /// A new day (or site): clears the water. Creatures are placed region by region as
         /// divers come near (see <see cref="ActivateRegion"/>), from the seed, so every co-op
@@ -69,6 +78,7 @@ namespace DeepContract.Game.Creatures
             W.Noise = Noise;
             W.Distractions = Distractions;
             W.Prey = prey;
+            _prey = prey;
             _seed = seed;
             _contract = contract;
         }
@@ -98,12 +108,12 @@ namespace DeepContract.Game.Creatures
             }
 
             // Shiver swarms on the reef and in the kelp, not right under the boat.
-            for (int k = 0; k < 9 + extra; k++)
+            for (int k = 0; k < 6 + extra; k++)
             {
                 float x = x0 + rng.Range(6f, WorldLayout.RegionSize - 6f), z = z0 + rng.Range(6f, WorldLayout.RegionSize - 6f);
                 float roll = rng.NextFloat();
                 Zone zone = WorldLayout.ZoneAt(x, z);
-                if (zone > Zone.Kelp || roll > 0.6f || x * x + z * z < 18f * 18f) continue;
+                if (zone > Zone.Kelp || roll > 0.5f || x * x + z * z < 45f * 45f) continue;
                 All.Add(new ReefShiver(Ground(world, x, z, 4f), n++));
             }
 
@@ -112,16 +122,15 @@ namespace DeepContract.Game.Creatures
             {
                 float x = x0 + rng.Range(4f, WorldLayout.RegionSize - 4f), z = z0 + rng.Range(4f, WorldLayout.RegionSize - 4f);
                 float roll = rng.NextFloat();
-                if (WorldLayout.ZoneAt(x, z) != Zone.Kelp || roll > 0.75f) continue;
+                if (WorldLayout.ZoneAt(x, z) != Zone.Kelp || roll > 0.85f) continue;
                 if (WorldLayout.ProfileX(x, z) < WorldLayout.KelpStartX + 10f) continue;
                 Vector3 root = Ground(world, x, z, 0f);
                 if (world.InWreck(root, 4f)) continue;
                 All.Add(new KelpStrangler(root, n++));
             }
 
-            // A Hull Crawler in each big wreck, and in half the small ones.
-            foreach (var w in region.Wrecks)
-                if (!w.IsSmall || rng.NextFloat() < 0.5f) All.Add(new HullCrawler(w, n++));
+            // A Hull Crawler in every wreck.
+            foreach (var w in region.Wrecks) All.Add(new HullCrawler(w, n++));
 
             // And now and then, the thing in the abyss.
             {
@@ -161,7 +170,7 @@ namespace DeepContract.Game.Creatures
         public bool IsAwake(Creature c)
         {
             if (c.Target != null) return true;
-            Prey[] prey = W.Prey;
+            Prey[] prey = _prey;
             if (prey == null) return true;
             Vector3 p = c.Position;
             for (int i = 0; i < prey.Length; i++)
@@ -176,6 +185,9 @@ namespace DeepContract.Game.Creatures
         public void Update(float dt, float time)
         {
             W.Time = time;
+            // During the grace period creatures sense nobody at all.
+            W.Calm = Calm;
+            W.Prey = Calm ? NoPrey : _prey;
             Noise.Update(dt);
             Distractions.Update(dt, W.World.Seabed, Noise);
             for (int i = 0; i < All.Count; i++)
@@ -198,12 +210,12 @@ namespace DeepContract.Game.Creatures
         /// <summary>Slot of a prey in the crew array (255 = none).</summary>
         public byte PreySlot(Prey p)
         {
-            if (p == null || W.Prey == null) return 255;
-            for (int i = 0; i < W.Prey.Length; i++) if (W.Prey[i] == p) return (byte)i;
+            if (p == null || _prey == null) return 255;
+            for (int i = 0; i < _prey.Length; i++) if (_prey[i] == p) return (byte)i;
             return 255;
         }
 
-        public Prey PreyAt(int slot) => W.Prey != null && slot < W.Prey.Length ? W.Prey[slot] : null;
+        public Prey PreyAt(int slot) => _prey != null && slot < _prey.Length ? _prey[slot] : null;
 
         /// <summary>The strangler holding this diver, if any.</summary>
         public KelpStrangler HolderOf(Prey p) => p.GrabbedBy as KelpStrangler;
@@ -297,7 +309,7 @@ namespace DeepContract.Game.Creatures
         {
             var sb = new System.Text.StringBuilder();
             foreach (var c in All)
-                sb.AppendLine(FormattableString.Invariant($"{c.Def.Kind},{c.Position.X:0.0},{c.Position.Y:0.0},{c.Position.Z:0.0},{c.State}"));
+                sb.AppendLine(FormattableString.Invariant($"{c.Def.Kind},{c.Position.X:0.0},{c.Position.Y:0.0},{c.Position.Z:0.0},{c.State},{(c.Target != null ? "T" : "-")},{c.NearBoatSeconds:0}"));
             return sb.ToString();
         }
 

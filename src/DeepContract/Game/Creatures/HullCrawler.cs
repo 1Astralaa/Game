@@ -11,6 +11,8 @@ namespace DeepContract.Game.Creatures
     /// </summary>
     public sealed class HullCrawler : Creature
     {
+        protected override bool MovesHome => false;
+
         private const float Leash = 35f;
         private const float LurkDistance = 8f;
 

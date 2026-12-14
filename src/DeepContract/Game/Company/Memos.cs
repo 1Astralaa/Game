@@ -73,6 +73,7 @@ namespace DeepContract.Game.Company
         public const string Grabbed = "Something has your leg. MASH interact to break free.";
         public const string BrokeFree = "You tore free.";
         public const string Clawed = "Hull Crawler! Light scares it off.";
+        public const string GraceOver = "The water's waking up. Mind the wildlife.";
         public const string LeviathanNear = "Something very large is nearby. Stay quiet.";
         public const string LeviathanHunting = "IT HEARD YOU. Go quiet or throw a noise-maker.";
         public const string FlareThrown = "Flare lit. Most things hate it.";

@@ -12,7 +12,7 @@ namespace DeepContract.Game.Creatures
     public sealed class ReefShiver : Creature
     {
         public const int FishCount = 22;
-        private const float AttackLimit = 7f;
+        private const float AttackLimit = 5f;
 
         private readonly Vector3[] _fish = new Vector3[FishCount];
         private readonly Vector3[] _fishVel = new Vector3[FishCount];
@@ -77,7 +77,8 @@ namespace DeepContract.Game.Creatures
                                   || Vector3.Distance(Target.Position, Position) < 4f;
                     _lostTime = sensed ? 0f : _lostTime + dt;
                     if (sensed) LastKnown = Target.Position;
-                    if (_lostTime > 3f) { SetState(CreatureState.Patrol); break; }
+                    // Lost you, or chased for long enough: bored, and it won't come back for a while.
+                    if (_lostTime > 3f || StateTime > 20f) { Cooldown = 30f; Target = null; SetState(CreatureState.Patrol); break; }
                     MoveTo(LastKnown, Def.ChaseSpeed, dt, 1f);
                     if (Vector3.Distance(Target.Position, Position) < 3f)
                     {
@@ -102,16 +103,17 @@ namespace DeepContract.Game.Creatures
                     {
                         // Sated, for now.
                         _threat = Target.Position;
-                        Cooldown = 18f;
+                        Cooldown = 75f;
+                        _wander = WanderPoint(22f, 1.5f, 6f);
                         SetState(CreatureState.Flee);
                     }
-                    else if (dist > 7f) SetState(CreatureState.Investigate);
+                    else if (dist > 7f) { Cooldown = 30f; Target = null; SetState(CreatureState.Patrol); }
                     break;
                 }
 
                 case CreatureState.Flee:
                     MoveAwayFrom(_threat, Def.ChaseSpeed * 1.2f, dt);
-                    if (StateTime > 4f) SetState(CreatureState.Patrol);
+                    if (StateTime > 7f) { Target = null; SetState(CreatureState.Patrol); }
                     break;
 
                 default:
