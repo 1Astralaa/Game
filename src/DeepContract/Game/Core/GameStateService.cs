@@ -95,6 +95,8 @@ namespace DeepContract.Game.Core
         public float Fps;
         /// <summary>Average milliseconds of game CPU work per frame.</summary>
         public float CpuFrameMs;
+        /// <summary>Slowest single frame of the last half second (CPU ms), to spot hitches.</summary>
+        public float CpuPeakMs;
         /// <summary>Render resolution actually in use (quality level times auto resolution).</summary>
         public float RenderScale = 1f;
         public int ChunksDrawn;

@@ -226,6 +226,13 @@ html, body {
 .dc-row .label { flex: 1; }
 .dc-row.setting .value { min-width: 9ch; text-align: center; color: #7fe6a2; }
 .dc-row.setting .arrow { opacity: 0.3; }
+/* Settings keep one size whichever row is picked: fixed width, a fixed value column and room for the longest note. */
+.dc-panel.settings { width: min(600px, 94vw); min-width: 0; }
+.dc-panel.settings .dc-row.setting .value { width: 22ch; min-width: 0; flex: none; display: flex; justify-content: space-between; }
+.dc-panel.settings .dc-row.setting .value .text { flex: 1; text-align: center; white-space: nowrap; }
+.dc-panel.settings .dc-row .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dc-panel.settings .dc-note { height: 4.4em; overflow: hidden; }
+@media (max-width: 600px) { .dc-panel.settings .dc-note { height: 5.8em; } }
 .dc-row.setting.sel .arrow { opacity: 1; color: var(--dc-yellow); }
 
 .dc-sub {

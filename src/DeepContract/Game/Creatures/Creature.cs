@@ -121,6 +121,13 @@ namespace DeepContract.Game.Creatures
             Animate(dt);
         }
 
+        /// <summary>Co-op: the host stopped sending this one (it dozed off), so stop extrapolating.</summary>
+        public void HoldPuppet()
+        {
+            _netVel = Vector3.Zero;
+            Velocity = Vector3.Zero;
+        }
+
         /// <summary>Kind-specific state a puppet needs to draw itself (e.g. a tendril's reach).</summary>
         public virtual void GetNetExtra(out float a, out float b) { a = 0f; b = 0f; }
         protected virtual void SetNetExtra(float a, float b) { }
@@ -238,8 +245,6 @@ namespace DeepContract.Game.Creatures
         {
             float a = Rng.Angle(), r = Rng.Range(radius * 0.3f, radius);
             float x = Home.X + MathF.Cos(a) * r, z = Home.Z + MathF.Sin(a) * r;
-            x = MathHelper.Clamp(x, WorldLayout.MinX + 8f, WorldLayout.MaxX - 8f);
-            z = MathHelper.Clamp(z, WorldLayout.MinZ + 8f, WorldLayout.MaxZ - 8f);
             float ground = W.World.Seabed.HeightAt(x, z);
             return new Vector3(x, MathF.Min(ground + Rng.Range(minHeight, maxHeight), -2f), z);
         }
@@ -254,8 +259,6 @@ namespace DeepContract.Game.Creatures
                 if (Velocity.Y < 0f) Velocity.Y = 0f;
             }
             if (Position.Y > -1f) { Position.Y = -1f; if (Velocity.Y > 0f) Velocity.Y = 0f; }
-            Position.X = MathHelper.Clamp(Position.X, WorldLayout.MinX + 4f, WorldLayout.MaxX - 4f);
-            Position.Z = MathHelper.Clamp(Position.Z, WorldLayout.MinZ + 4f, WorldLayout.MaxZ - 4f);
 
             // Turn to face where it's going.
             float speed = Velocity.Length();

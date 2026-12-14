@@ -77,8 +77,7 @@ namespace DeepContract.Game.Rendering
         /// <summary>A new dive site was built: swap the per-site GPU buffers.</summary>
         public void SetWorld(GameWorld world)
         {
-            _bubbleColumns.Dispose();
-            _bubbleColumns = new BubbleColumns(_device, world.Vents);
+            _bubbleColumns.SetVents(world.Vents);
         }
         public void SetCreatures(CreatureDirector creatures) => _creatures = creatures;
 
@@ -166,7 +165,7 @@ namespace DeepContract.Game.Rendering
             }
             if (env.Underwater)
             {
-                _bubbleColumns.Sync();
+                _bubbleColumns.Sync(env.CamPos);
                 _bubbles.SetFrame(env);
                 _bubbles.Apply();
                 _bubbleColumns.Draw(_device);

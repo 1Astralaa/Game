@@ -9,7 +9,8 @@ namespace DeepContract.Game.Core
     /// </summary>
     public sealed class RunSave
     {
-        public int Version { get; set; } = 1;
+        /// <summary>2: endless sea, salvage ids per region (older saves keep their money but not their handed-in list).</summary>
+        public int Version { get; set; } = 2;
         public int SiteSeed { get; set; }
         public int ContractNumber { get; set; }
         public int Quota { get; set; }

@@ -58,7 +58,7 @@ namespace DeepContract.Game
                 _world?.Dispose();
                 _state.WorldSeed = seed;
                 _world = new GameWorld(seed);
-                _world.Build(GraphicsDevice);
+                _world.Build(GraphicsDevice, QualityProfile.For(_state.Settings.Quality).DrawDistance + 30f);
                 if (first) _renderer = new WorldRenderer(GraphicsDevice, _world);
                 else _renderer.SetWorld(_world);
                 _current = _world;
@@ -67,9 +67,9 @@ namespace DeepContract.Game
             _salvage.NewSite(seed, _world);
             _renderer.SetItems(_salvage.Items);
             _creatureSeed = seed;
-            _creatures.Spawn(seed, _world, _allPrey, _salvage.Run.Contract.Number);
+            _creatures.Reset(seed, _world, _allPrey, _salvage.Run.Contract.Number);
             _renderer.SetCreatures(_creatures);
-            Console.WriteLine($"Dive site {seed}: {_world.Chunks.Count} chunks, {_world.Colliders.Count} colliders, {_world.Vents.Vents.Count} air vents, {_world.Wrecks.Count} wrecks, {_salvage.Items.Items.Count} items, {_creatures.All.Count} creatures.");
+            Console.WriteLine($"Dive site {seed}: {_world.Chunks.Count} chunks built around the boat, {_world.Vents.Vents.Count} air vents and {_world.Wrecks.Count} wrecks so far. The rest appears as divers explore.");
         }
 
         /// <summary>Shows "loading" for a moment (so the UI can paint it), then runs the slow work.</summary>
@@ -140,7 +140,8 @@ namespace DeepContract.Game
                 _salvage.ResetRun();
                 ApplySaveToRun(save);
                 BuildSite(save.SiteSeed);
-                _salvage.MarkCollected(save.CollectedItemIds);
+                // Item ids changed when the sea lost its edge (save version 2).
+                if (save.Version >= 2) _salvage.MarkCollected(save.CollectedItemIds);
                 foreach (var t in save.Tools)
                 {
                     try
@@ -174,7 +175,7 @@ namespace DeepContract.Game
             var run = _salvage.Run;
             _world.Vents.RefillAll();
             _creatureSeed = run.SiteSeed + run.Contract.Day * 101;
-            _creatures.Spawn(_creatureSeed, _world, _allPrey, run.Contract.Number);
+            _creatures.Reset(_creatureSeed, _world, _allPrey, run.Contract.Number);
             Respawn();
             // Everyone's back from the dead for the new day.
             for (int i = 0; i < _players.Length; i++) { _players[i].HasState = false; _players[i].DeadFor = 0f; }
