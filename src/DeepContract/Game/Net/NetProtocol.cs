@@ -25,6 +25,7 @@ namespace DeepContract.Game.Net
         ReqNoise,           // position, loudness, range
         ReqStruggle,
         ReqDied,            // cause
+        ReqClockOut,        // end the shift for the crew (from the terminal)
 
         // ---- Host → crew ----
         Welcome = 64,       // your slot
@@ -47,6 +48,7 @@ namespace DeepContract.Game.Net
         DayEnd,             // the shift report
         Review,             // the contract review
         SessionEnd,         // reason
+        Receipt,            // an itemised delivery receipt
     }
 
     public enum CoopRole { None, Host, Client }
@@ -68,7 +70,7 @@ namespace DeepContract.Game.Net
     public static class NetConst
     {
         /// <summary>Bump when messages change, so mismatched builds refuse each other politely.</summary>
-        public const int Protocol = 5;
+        public const int Protocol = 6;
         public const int MaxPlayers = 4;
         public const float StateRate = 1f / 15f;
         public const float SnapshotRate = 1f / 10f;

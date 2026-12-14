@@ -2,6 +2,22 @@
 
 What changed in each update of DEEP CONTRACT, newest first. The same list is in the game: title screen → **What's new**. (It lives in `src/DeepContract/Game/Core/Changelog.cs`; keep the two in step.)
 
+## v0.17: All hands (2026-12-14)
+
+- **The quota closes the contract:** once you meet the quota, the contract ends that evening with your performance review. You don't have to sit through the rest of the days. Every day you finish early pays an **early-finish bonus** (15% of the quota per day, so $100 a day on contract #1), on top of the overtime for anything above the quota. The contract panel, the shift report and the terminal all say when the contract closes tonight.
+- **Fixed: a zoomed-in, off-centre view.** On Medium or Low quality, or once "keep frame rate smooth" lowered the resolution, the game drew only the bottom-left part of the picture, blown up to fill the screen. That's why crewmates' feet seemed to sink into the deck and name tags floated off to one side. You now see the whole view at every quality.
+- **Crewmates stand properly on deck:** feet on the planks, arms by their sides, fins on their feet, with the name tag just over their head.
+- **A smooth compass:** the strip along the top now moves every frame instead of ten times a second, so it no longer stutters as you turn.
+- **Surfacing feels better:** you rise smoothly to the top without bouncing out of the water, and then float there. Swimming forward at the surface keeps you at the surface; look down and swim, or press C, to dive.
+- **Anyone can clock out:** any diver in the crew can end the shift at the terminal, not just the host. Everyone sees who did it.
+- **Inside the boat:**
+  - walk into the deckhouse through the door at the back: lockers, a mess table, a galley with a coffee machine and the chart table;
+  - take the stairs down to the crew room below deck: bunks, a workbench, crates and a table;
+  - you can swim right under the hull.
+- **A new terminal:** credits, the quota bar, the days left and the target at the top; the shop split into upgrades and equipment, each marked with its price, OWNED or LOCKED; a details card with a BUY button; and a clear CLOCK OUT button. The list scrolls to follow your selection.
+- **Salvage receipts:** handing in at the hatch, or sending up the winch basket, prints an itemised receipt: each item and its value, any target bonus, the total, and the quota bar filling from before to after (with a stamp when you meet it). In co-op, the diver who handed in gets the receipt and the rest of the crew gets a message.
+- **Fixed (co-op):** the crew's shift report could show the quota and credits from just before the end-of-day collection.
+
 ## v0.16: Field notes (2026-12-14)
 
 - **A new underwater soundscape:**

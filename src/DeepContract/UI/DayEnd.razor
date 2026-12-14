@@ -14,17 +14,17 @@
                 <dt>Quota</dt><dd class="@(Met ? "ok" : "")">$@GameState.Deposited / $@GameState.Quota@(Met ? " · MET" : "")</dd>
                 <dt>Target</dt><dd>@GameState.TargetName @GameState.TargetsDeposited/@GameState.TargetsRequired</dd>
                 <dt>Credits</dt><dd>$@GameState.Credits</dd>
-                <dt>Days left</dt><dd>@GameState.DayEndDaysLeft</dd>
+                <dt>Days left</dt><dd>@(Met && GameState.DayEndDaysLeft > 0 ? $"{GameState.DayEndDaysLeft} · contract closes early" : GameState.DayEndDaysLeft.ToString())</dd>
             </dl>
             <div class="bar"><div class="fill @(Met ? "ok" : "")" style="width:@Pct"></div></div>
             <p class="memo">“@GameState.DayEndMemo”</p>
             @if (GameState.Coop && !GameState.CoopHost)
             {
-                <div class="hint waiting">Waiting for the host to @(GameState.DayEndDaysLeft > 0 ? "start the next day" : "open the performance review")…</div>
+                <div class="hint waiting">Waiting for the host to @(ReviewNext ? "open the performance review" : "start the next day")…</div>
             }
             else
             {
-                <div class="dc-button" @onclick="Continue">@(GameState.DayEndDaysLeft > 0 ? $"Start day {GameState.DaysTotal - GameState.DayEndDaysLeft + 1}" : "Attend your performance review")</div>
+                <div class="dc-button" @onclick="Continue">@(ReviewNext ? "Attend your performance review" : $"Start day {GameState.DaysTotal - GameState.DayEndDaysLeft + 1}")</div>
                 <div class="hint">@(GameState.ActiveDevice == InputDevice.Gamepad ? "or press A" : "or press Enter")</div>
             }
         </div>
@@ -34,6 +34,8 @@
 @code {
     protected override bool Visible => GameState.IsRunning && GameState.Phase == GamePhase.DayEnd;
     private bool Met => GameState.Deposited >= GameState.Quota;
+    /// <summary>The contract closes tonight: quota met, or out of days.</summary>
+    private bool ReviewNext => Met || GameState.DayEndDaysLeft <= 0;
     private string Pct => FormattableString.Invariant($"{Math.Min(100f, GameState.Quota > 0 ? GameState.Deposited * 100f / GameState.Quota : 0f):0.#}%");
 
     protected override void OnNav(NavKey key)

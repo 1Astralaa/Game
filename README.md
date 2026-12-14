@@ -17,7 +17,7 @@ Written in **C#** with **KNI** (a MonoGame/XNA-compatible framework) compiled to
 - **A bestiary:** each creature gets a page (habitat, danger, Company advice) the first time you meet it. Open it from the title screen or the pause menu. It stays filled in between runs.
 - **The run:** 12-hour shifts and 3-day contracts. A sarcastic performance review, then harder contracts at new sites until you're let go. Saved runs and a best-runs table.
 - **Co-op for 1–4 players** with a room code: no accounts, no game server.
-- **The boat:** the *Quarterly Outlook*, a 28 m Company dive-support vessel. Every shift starts on its deck. Walk down to the dive platform at the stern and step off to dive, or jump in through one of the gates in the side rails. Climb back aboard by swimming into the back of the platform or into one of the four yellow ladders on the sides (two each side). A yellow **BOAT** marker on screen shows where it is and how far, even from far away.
+- **The boat:** the *Quarterly Outlook*, a 28 m Company dive-support vessel. Every shift starts on its deck. Walk down to the dive platform at the stern and step off to dive, or jump in through one of the gates in the side rails. Climb back aboard by swimming into the back of the platform or into one of the four yellow ladders on the sides (two each side). The deckhouse has a door at the back: inside are lockers, a mess table, a galley and the chart table, and stairs down to the crew room below deck (bunks, a workbench, crates). You can also swim right under the hull. A yellow **BOAT** marker on screen shows where it is and how far, even from far away.
 - **The map:** M (D-pad up, or the MAP button on touch screens) opens a survey chart around you, north up, coloured by depth with contour lines. It marks you, the boat, your crew, every wreck and air vent you've come across, and the beacons of lost cargo pods. Z (D-pad down) zooms between 240 m, 600 m and 1.5 km across. The world keeps going while it's open.
 - **Sound** synthesised live in the browser: an uneasy title theme, a living sea (snapping shrimp, dolphins, clicking echolocation, grunting fish, far-off whale song, fewer friendly voices the deeper you go), every few minutes a short horror piece underwater, breathing, a heartbeat, alarms, creature calls and the Company's favourite "ka-ching".
 - **Feedback from inside the game:** title screen or pause menu → **Feedback**. Write a bug report or a feature idea and the game opens a filled-in GitHub issue (with your build and browser) ready to submit, or copies it as text.
@@ -124,10 +124,14 @@ Look speed follows **Settings → Controls → Mouse sensitivity**.
 | Add credits for the shop | `DotNet.invokeMethod('DeepContract', 'DebugCredits', 1000)` |
 | List creatures (kind, x, y, z, state) | `DotNet.invokeMethod('DeepContract', 'DebugCreatures')` |
 | Put a tool in your hands (`flares`, `noise_maker`, `harpoon`, `sonar`, `canister`, `scooter`) | `DotNet.invokeMethod('DeepContract', 'DebugTool', 'harpoon')` |
+| Put N loose salvage items straight into your hands (co-op: asks the host, like a real pick-up) | `DotNet.invokeMethod('DeepContract', 'DebugGrabSalvage', 3)` |
 | Press Use once (handy if pointer lock is awkward) | `DotNet.invokeMethod('DeepContract', 'DebugUse')` |
 | Set the shift clock (e.g. 17.9 = 17:54) | `DotNet.invokeMethod('DeepContract', 'DebugTime', 17.9)` |
 | Count money towards the quota | `DotNet.invokeMethod('DeepContract', 'DebugQuota', 900)` |
 | Give the run a shop upgrade for free | `DotNet.invokeMethod('DeepContract', 'DebugOwn', 'belt')` |
+| Stand on the boat at a deck spot (boat space: x fore, z starboard) | `DotNet.invokeMethod('DeepContract', 'DebugBoard', -12, 0, 90)` |
+| Stand in the crew room below deck | `DotNet.invokeMethod('DeepContract', 'DebugBoardBelow', 1.5, 0, 90)` |
+| Turn the view (yaw 0 north, 90 east; pitch up positive) | `DotNet.invokeMethod('DeepContract', 'DebugLook', 90, -10)` |
 | Show the run state (phase, day, hour, quota...) | `DotNet.invokeMethod('DeepContract', 'DebugRun')` |
 | Don't pause when the pointer isn't locked | `DotNet.invokeMethod('DeepContract', 'DebugNoPause', true)` |
 | Co-op: your role, slot and where each crewmate is | `DotNet.invokeMethod('DeepContract', 'DebugCrew')` |
@@ -156,7 +160,7 @@ The boat is at x = 0 and the seabed falls away towards +x.
 - **Dying** shows an incident report. By default, in single player, that ends the run: you get a termination letter. Switch **Settings → Gameplay → Single-player death** to "Respawn, lose loot" to carry on instead; then everything you were carrying sinks where you died and you can go back for it.
 
 The HUD shows:
-- a compass along the top, with a boat marker;
+- a compass along the top, with a boat marker (it moves every frame, straight from the game, so it doesn't stutter as you turn);
 - air left, the drain or refill rate, and your pulse (bottom left);
 - depth, zone, seabed depth, the suit's rated depth and suit pressure (right);
 - torch battery (bottom right);
@@ -171,9 +175,9 @@ All the oxygen numbers live in `Game/Oxygen/OxygenTuning.cs` and `DiveGear.cs`. 
 - **Salvage** lies all over the seabed, across 20 kinds, worth more the deeper you go and the further from the boat you find it: full price within 50 m, rising to 3 times at 650 m and beyond (the contract panel shows **Value here ×N** for where you are). Within 130 m of the boat the seabed has been picked over, so there's less of it there. It's drawn larger than life (at least 2×, never under 70 cm) so you can spot it in murky water. The best pieces are inside the **wrecks** (up to 14 in a big one, 8 in a small one, and up to 5 more in wrecks far from the boat). Each wreck has a hole torn in its side and gaps in the deck to get in through. Every item carries a small blinking yellow Company tag so you can spot it in the dark.
 - **Lost cargo pods:** far out (200 m and more from the boat) most stretches of seabed hold a lost Company cargo pod, worth $320–520 before the distance bonus (so often $700–1,500). Its beacon is picked up from 150 m away: the Company tells you, and it shows on the map as an orange ◆. Up close it has a big red-orange strobing tag.
 - **Your hands** hold 4 items. A **tool belt** from the shop adds one or two slots off to the side that hold only tools (flares, harpoon, sonar...), so your hands stay free for salvage. Tools you buy or pick up go on the belt first. Each has a value and a weight. Weight slows your swimming (to 68% with an 18 kg ship's bell), drags you downwards and makes you breathe faster.
-- **Handing in:** go to the yellow-and-black hatch on the dive platform at the boat's stern (from the water or from the platform) and press E. You're paid immediately, and the value counts towards your **quota**.
-- **The contract:** reach the quota ($600 for contract #1) within 3 days. Once it's met, everything you hand in still pays, and a third of anything above the quota is paid again as an **overtime bonus** at the review. Each new contract starts again from **$0 handed in**, with a quota a bit higher than the last: $600, $825, $1,075, $1,350, $1,650... (+$225, then $25 more on top each time). Your credits and gear carry over. There's also a **target item** (contract #1: a Ship's Bell, inside one of the wrecks) worth a bonus. See "The run" below for days and reviews.
-- **The terminal** is the yellow kiosk with a green screen on the work deck, against the back of the deckhouse on the left (port) side. Walk up to it and press E. It's always the same size on screen, whatever you select.
+- **Handing in:** go to the yellow-and-black hatch on the dive platform at the boat's stern (from the water or from the platform) and press E. You're paid immediately, and the value counts towards your **quota**. An itemised **receipt** slides in: each item and its value, any target bonus, the total, and the quota bar before and after. Winch-basket deliveries print one too.
+- **The contract:** reach the quota ($600 for contract #1) within 3 days. **The contract closes the evening you meet it**: the review comes that night, and each day you didn't need pays an **early-finish bonus** of 15% of the quota (rounded to $25, so $100 a day on contract #1). Anything you hand in after meeting the quota that day still pays, and a third of anything above the quota is paid again as an **overtime bonus** at the review. Each new contract starts again from **$0 handed in**, with a quota a bit higher than the last: $600, $825, $1,075, $1,350, $1,650... (+$225, then $25 more on top each time). Your credits and gear carry over. There's also a **target item** (contract #1: a Ship's Bell, inside one of the wrecks) worth a bonus. See "The run" below for days and reviews.
+- **The terminal** is the yellow kiosk with a green screen on the work deck, against the back of the deckhouse on the left (port) side. Walk up to it and press E. Along the top: your credits, the quota bar, the days and the target. Below: the shop (upgrades first, then equipment), each row showing its price, OWNED or LOCKED, a details card for the selected item with a BUY button, and **Clock out** at the bottom. It's always the same size on screen, whatever you select.
 
 | Shop item | Price | What it does |
 |---|---|---|
@@ -207,10 +211,10 @@ Starting money is $150. Prices, values and the quota are all in `Game/Company/Sh
 - **Title screen:** Continue (if you have a saved run), New run, Play with friends, Settings, How to play, Best runs, What's new (a list of updates: pick one to see what it changed). The first time someone starts a run (or opens "Play with friends"), How to play comes up first, with a "Start diving" button.
 - **A day** is a 12-hour shift, 06:00 to 18:00, which takes 10 real minutes. The clock is in the contract panel (top left). The Company warns you at 16:00 and 17:30, and from 17:00 a red banner counts down to departure.
 - **The boat leaves at 18:00.** If you're aboard, or floating at the surface within 8 m of its hull, the day ends normally. If not, you're left behind, which counts as a death.
-- **Clocking out early:** the last row of the terminal ends the day straight away (select it twice to confirm).
+- **Clocking out early:** the last row of the terminal ends the day straight away (select it twice to confirm). In co-op, anyone in the crew can do it.
 - **End of day:** anything in your hands is handed in automatically, the winch basket is winched up and paid for, air vents refill, and you get a shift report.
-- **After day 3: the performance review.**
-  - Quota met: you get a rating, a sarcastic comment and an overtime bonus (a third of anything above quota). Then you get a harder contract at a **new dive site**: handed in goes back to $0, the quota goes up a bit ($600, $825, $1,075...), a new target item and more creatures. From contract #3 you need two of the target item.
+- **The performance review** comes the evening the quota is met, or after day 3 if it never is.
+  - Quota met: you get a rating, a sarcastic comment, an overtime bonus (a third of anything above quota) and the early-finish bonus for any days to spare. Then you get a harder contract at a **new dive site**: handed in goes back to $0, the quota goes up a bit ($600, $825, $1,075...), a new target item and more creatures. From contract #3 you need two of the target item.
   - Quota missed: you're let go and the run ends.
 - **Saving:** the run is saved in your browser at the start of each day (money, upgrades, tools, which salvage you've already taken). Quitting mid-day loses that day's progress.
 - **Best runs:** finished runs go into a top-10 table by money earned. The termination letter tells you if you placed.
@@ -330,7 +334,7 @@ Friends can also join in the middle of a shift. They start at the boat.
 
 - **No server.** Matchmaking goes through public [Nostr](https://nostr.com/) relays via [Trystero](https://github.com/dmotz/trystero). After that, the players' browsers talk to each other directly over WebRTC, and game data never goes through a server. The room is protected with the room code.
 - **The host runs the dive.** The host's browser decides what the creatures do, the clock, the money, and who holds which item. Everyone else swims their own diver and asks the host before picking something up or handing it in. So **the host must keep the game open**: if the host's tab closes, the session ends for everyone.
-- **Shared run:** one quota, one wallet, one shop. Anyone can hand in salvage or buy gear at the terminal. Only the host can clock the crew out early or move to the next day.
+- **Shared run:** one quota, one wallet, one shop. Anyone can hand in salvage or buy gear at the terminal. Anyone can clock the crew out early at the terminal; only the host moves on to the next day.
 - **Dying:** your salvage drops where you died and you watch a living crewmate (←/→ switches who). You're back at the boat the next morning. If the whole crew dies, the day ends.
 - **18:00:** the boat leaves with whoever is aboard. Salvage in the hands of divers at the boat still counts.
 - **Saves:** the run saves on the host's browser. Crewmates keep their own solo save untouched.

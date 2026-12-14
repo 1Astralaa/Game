@@ -395,6 +395,10 @@ namespace DeepContract.Game
                     _creatures.Noise.Emit(at, MathHelper.Clamp(loud, 0f, 2f), MathHelper.Clamp(range, 0.1f, 3f));
                     break;
                 }
+                case MsgType.ReqClockOut:
+                    if (_state.Phase == GamePhase.Diving && p.HasState && p.Alive)
+                        ClockOut(p.Name);
+                    break;
                 case MsgType.ReqStruggle:
                     _creatures.HolderOf(p.Prey)?.Struggle();
                     break;
@@ -614,6 +618,18 @@ namespace DeepContract.Game
                 case MsgType.TerminalReply:
                     _state.TerminalMessage = _r.Str();
                     break;
+                case MsgType.Receipt:
+                {
+                    var rc = new Receipt { Title = _r.Str(), By = _r.Str() };
+                    int lines = _r.U8();
+                    for (int i = 0; i < lines; i++) rc.Lines.Add((_r.Str(), _r.I32()));
+                    rc.TargetBonus = _r.I32();
+                    rc.Before = _r.I32();
+                    rc.After = _r.I32();
+                    rc.Quota = _r.I32();
+                    _state.ShowReceipt(rc);
+                    break;
+                }
                 case MsgType.Hit:
                 {
                     Creature by = _creatures.At(_r.I16());
@@ -1077,6 +1093,11 @@ namespace DeepContract.Game
             _w.I32(_state.EarnedToday);
             _w.U8((byte)_state.DayEndDaysLeft);
             _w.U8((byte)_salvage.Run.Contract.DaysTotal);
+            // Totals as they stand after the end-of-day collection: snapshots stop once the day is over.
+            _w.I32(_salvage.Run.Credits);
+            _w.I32(_salvage.Run.Contract.Deposited);
+            _w.I32(_salvage.Run.Contract.Quota);
+            _w.U8((byte)_salvage.Run.Contract.TargetsDeposited);
             CacheScreen();
             Broadcast();
         }
@@ -1090,6 +1111,10 @@ namespace DeepContract.Game
             _state.DayEndDaysLeft = _r.U8();
             _salvage.Run.Contract.DaysTotal = _r.U8();
             _salvage.Run.Contract.DaysLeft = _state.DayEndDaysLeft;
+            _salvage.Run.Credits = _r.I32();
+            _salvage.Run.Contract.Deposited = _r.I32();
+            _salvage.Run.Contract.Quota = _r.I32();
+            _salvage.Run.Contract.TargetsDeposited = _r.U8();
             EnterScreen(GamePhase.DayEnd);
         }
 
@@ -1393,7 +1418,7 @@ namespace DeepContract.Game
                 _state.CrewAtBoat[i] = me ? AtBoat : p.AtBoat;
                 _state.TagVisible[i] = false;
                 if (!_mates[i].Visible) continue;
-                Vector3 head = p.DrawPos + new Vector3(0f, 0.7f, 0f);
+                Vector3 head = p.DrawPos + new Vector3(0f, p.OnBoat ? 0.3f : 0.7f, 0f); // standing mates are drawn with the head 0.3 m below the eyes
                 Vector4 clip = Vector4.Transform(new Vector4(head, 1f), viewProj);
                 if (clip.W < 0.2f) continue;
                 float x = clip.X / clip.W, y = clip.Y / clip.W;
@@ -1514,6 +1539,23 @@ namespace DeepContract.Game
             _w.Bool(handsFree);
             SendHost();
             return "Placing your order with the Company…";
+        }
+
+        public void SendReceipt(Receipt r, int slot)
+        {
+            if (slot < 0 || slot == _mySlot) _state.ShowReceipt(r);
+            if (!IsHost || slot == _mySlot) return;
+            _w.Begin(MsgType.Receipt).Str(r.Title);
+            _w.Str(r.By);
+            int lines = Math.Min(r.Lines.Count, 255);
+            _w.U8((byte)lines);
+            for (int i = 0; i < lines; i++) { _w.Str(r.Lines[i].Name); _w.I32(r.Lines[i].Value); }
+            _w.I32(r.TargetBonus);
+            _w.I32(r.Before);
+            _w.I32(r.After);
+            _w.I32(r.Quota);
+            if (slot < 0) Broadcast();
+            else if (_players[slot].Active) SendTo(_players[slot].Peer);
         }
 
         public void Announce(string text)

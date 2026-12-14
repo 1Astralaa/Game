@@ -28,5 +28,7 @@ namespace DeepContract.Game.Loot
         string Buy(int index, bool handsFree);
         /// <summary>Host: tells the whole crew (deliveries, quota met).</summary>
         void Announce(string text);
+        /// <summary>Host: shows a delivery receipt to the diver in <paramref name="slot"/>, or the whole crew (-1).</summary>
+        void SendReceipt(Core.Receipt receipt, int slot);
     }
 }

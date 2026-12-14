@@ -127,6 +127,9 @@ namespace DeepContract.Pages
         [JSInvokable]
         public static void DebugTool(string id) => DeepContractGame.RequestTool(id);
 
+        [JSInvokable]
+        public static void DebugGrabSalvage(int count) => DeepContractGame.RequestGrabSalvage(count);
+
         /// <summary>Testing aid: presses Use once. <c>DotNet.invokeMethod('DeepContract', 'DebugUse')</c></summary>
         [JSInvokable]
         public static void DebugUse() => DeepContractGame.RequestUse();
@@ -142,6 +145,14 @@ namespace DeepContract.Pages
         /// <summary>Testing aid: stands the diver on the boat at (x, z) in boat space. <c>DotNet.invokeMethod('DeepContract', 'DebugBoard', -12, 0, -90)</c></summary>
         [JSInvokable]
         public static void DebugBoard(float x, float z, float yawDegrees) => DeepContractGame.RequestBoard(x, z, yawDegrees);
+
+        /// <summary>Testing aid: stand in the crew room below deck. <c>DotNet.invokeMethod('DeepContract', 'DebugBoardBelow', 0, 0, 90)</c></summary>
+        [JSInvokable]
+        public static void DebugBoardBelow(float x, float z, float yawDegrees) => DeepContractGame.RequestBoard(x, z, yawDegrees, below: true);
+
+        /// <summary>Testing aid: look this way (degrees), wherever you are.</summary>
+        [JSInvokable]
+        public static void DebugLook(float yawDegrees, float pitchDegrees) => DeepContractGame.RequestLook(yawDegrees, pitchDegrees);
 
         /// <summary>Testing aid: phase, day, clock and money. <c>DotNet.invokeMethod('DeepContract', 'DebugRun')</c></summary>
         [JSInvokable]

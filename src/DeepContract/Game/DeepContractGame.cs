@@ -84,11 +84,14 @@ namespace DeepContract.Game
 
         /// <summary>Moves the diver (testing aid). Yaw/pitch in degrees; yaw 90 looks along +X (towards the deep).</summary>
         /// <summary>Testing aid: stand the diver on the boat at (x, z) in boat space.</summary>
-        public static void RequestBoard(float x, float z, float yawDegrees)
+        public static void RequestBoard(float x, float z, float yawDegrees, bool below = false)
         {
-            _pendingBoard = new Vector3(x, 0f, z);
+            _pendingBoard = new Vector3(x, below ? Boat.BelowFloor + 0.1f : 99f, z);
             _pendingYaw = MathHelper.ToRadians(yawDegrees);
         }
+
+        public static void RequestLook(float yawDegrees, float pitchDegrees) => _pendingLook = new Vector2(yawDegrees, pitchDegrees);
+        private static Vector2? _pendingLook;
 
         private static Vector3? _pendingBoard;
 
@@ -240,6 +243,9 @@ namespace DeepContract.Game
 
         /// <summary>Puts a tool in the diver's hands (testing aid).</summary>
         public static void RequestTool(string id) => _pendingTool = id;
+        private static int _pendingGrab;
+        /// <summary>Debug: puts up to <paramref name="count"/> loose salvage items straight into your hands.</summary>
+        public static void RequestGrabSalvage(int count) => _pendingGrab = count;
 
         /// <summary>Presses Use / interact for one frame (testing aid; pointer lock is awkward in automation).</summary>
         public static void RequestUse() => _pendingUse = true;
@@ -553,6 +559,7 @@ namespace DeepContract.Game
 
         protected override void Draw(GameTime gameTime)
         {
+            SyncBackBuffer();
             _camera.Update(GraphicsDevice.Viewport.AspectRatio);
             bool diving = _state.Phase == GamePhase.Diving;
             _atmosphere.Compute(_env, _camera, _time, diving ? _viewTorchPower : 0f, _viewTorchDir);
@@ -631,15 +638,21 @@ namespace DeepContract.Game
             if (buy == clockOut)
             {
                 _state.TerminalIndex = buy;
-                if (IsClient)
-                {
-                    _state.TerminalMessage = "Only the host can clock the crew out.";
-                }
-                else if (_clockOutArmed)
+                if (_clockOutArmed)
                 {
                     _clockOutArmed = false;
-                    EndDay("Clocked out", $"You clocked out at {FormatHour(_shift.Hour)}. Early departures are noted, neutrally, in your file.");
-                    return;
+                    if (IsClient)
+                    {
+                        // Anyone in the crew can call it a day: the host ends it for everyone.
+                        _w.Begin(Net.MsgType.ReqClockOut);
+                        SendHost();
+                        _state.TerminalMessage = "Clocking the crew out…";
+                    }
+                    else
+                    {
+                        ClockOut(Coop ? _players[_mySlot].Name : null);
+                        return;
+                    }
                 }
                 else
                 {
@@ -662,6 +675,17 @@ namespace DeepContract.Game
 
         private bool _clockOutArmed;
 
+        /// <summary>Ends the day early from the terminal (in co-op, <paramref name="by"/> is who asked).</summary>
+        private void ClockOut(string by)
+        {
+            string at = FormatHour(_shift.Hour);
+            string reason = by == null
+                ? $"You clocked out at {at}. Early departures are noted, neutrally, in your file."
+                : $"{by} clocked the crew out at {at}. Early departures are noted, neutrally, in everyone's file.";
+            if (Coop) Announce($"{by} clocked the crew out.");
+            EndDay("Clocked out", reason);
+        }
+
         private static string FormatHour(float hour)
         {
             int minutes = (int)(hour * 60f);
@@ -678,9 +702,15 @@ namespace DeepContract.Game
             if (_pendingBoard.HasValue)
             {
                 Vector3 at = _pendingBoard.Value;
-                Boat.FloorAt(at.X, at.Z, 99f, out float floor);
+                Boat.FloorAt(at.X, at.Z, at.Y, out float floor);
                 _diver.SpawnOnBoat(new Vector3(at.X, floor, at.Z), _pendingYaw, _world.Boat);
                 _pendingBoard = null;
+            }
+            if (_pendingLook.HasValue)
+            {
+                _diver.Yaw = MathHelper.ToRadians(_pendingLook.Value.X);
+                _diver.Pitch = MathHelper.ToRadians(_pendingLook.Value.Y);
+                _pendingLook = null;
             }
             if (_pendingTeleport.HasValue)
             {
@@ -713,6 +743,21 @@ namespace DeepContract.Game
                 }
                 catch (ArgumentException) { }
                 _pendingTool = null;
+            }
+            if (_pendingGrab > 0)
+            {
+                foreach (WorldItem it in _salvage.Items.Items)
+                {
+                    if (_pendingGrab <= 0) break;
+                    if (it.State != ItemState.InWorld || !it.Def.IsSalvage) continue;
+                    if (_salvage.Net != null) { _salvage.Net.PickUp(it.Id); _pendingGrab--; continue; }
+                    if (!_salvage.Inventory.TryAdd(it)) break;
+                    it.State = ItemState.Carried;
+                    it.Holder = _mySlot;
+                    _pendingGrab--;
+                }
+                _pendingGrab = 0;
+                _salvage.ItemsDirty = true;
             }
             if (_pendingUse) { _input.UsePressed = true; _pendingUse = false; }
             if (_pendingInteract) { _input.InteractPressed = true; _pendingInteract = false; }
@@ -817,6 +862,29 @@ namespace DeepContract.Game
             _state.Toast = "";
         }
 
+        /// <summary>
+        /// The page sizes the canvas (its on-screen size times the quality's render scale), but
+        /// the graphics device only hears about window resizes. Without this, lowering the render
+        /// scale left the device drawing a full-size frame into a smaller canvas, so the player
+        /// saw a magnified bottom-left corner of the view, out of line with the HUD markers.
+        /// </summary>
+        private void SyncBackBuffer()
+        {
+            int packed = BrowserInput.CanvasSize();
+            int w = packed >> 16, h = packed & 0xFFFF;
+            if (w <= 0 || h <= 0) return;
+            var pp = GraphicsDevice.PresentationParameters;
+            if (pp.BackBufferWidth != w || pp.BackBufferHeight != h)
+            {
+                _graphics.PreferredBackBufferWidth = w;
+                _graphics.PreferredBackBufferHeight = h;
+                _graphics.ApplyChanges();
+            }
+            var vp = GraphicsDevice.Viewport;
+            if (vp.X != 0 || vp.Y != 0 || vp.Width != w || vp.Height != h)
+                GraphicsDevice.Viewport = new Viewport(0, 0, w, h);
+        }
+
         private void ApplyRenderScale(float scale)
         {
             if (_state.Settings.AutoResolution) scale *= _autoScale;
@@ -890,6 +958,7 @@ namespace DeepContract.Game
             _state.Battery = _torch.Battery;
             _state.BatteryLow = _torch.Low;
             _state.DistanceToBoat = _world.Boat.DistanceTo(_diver.Position);
+            if (_state.Phase == GamePhase.Diving) HudBridge.Compass(_state.Heading, _state.BoatBearing, _state.DistanceToBoat);
 
             _state.Oxygen = _oxygen.Oxygen;
             _state.OxygenCapacity = _oxygen.Capacity;
