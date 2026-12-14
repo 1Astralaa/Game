@@ -1,0 +1,22 @@
+name: Feature idea
+description: Suggest something new for DEEP CONTRACT.
+title: "[Idea] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Got an idea? Tell us about it. You can also send this from inside the game (title screen or pause menu → **Feedback**).
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: How would it work? Why would it make the game more fun (or more frightening)?
+    validations:
+      required: true
+  - type: textarea
+    id: system
+    attributes:
+      label: Build and browser
+      description: Filled in by the game. Optional.
+      render: text

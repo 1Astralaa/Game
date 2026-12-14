@@ -237,6 +237,8 @@ namespace DeepContract.Game.Core
         public float ToastAt = -100f;
         public bool ToastUrgent;
         public int ToastId;
+        /// <summary>Bumped when a bestiary entry is found (menus redraw their NEW badge).</summary>
+        public int BestiaryChanged;
 
         // ---- Input ----
         public InputDevice ActiveDevice = InputDevice.Unknown;

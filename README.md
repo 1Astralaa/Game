@@ -14,11 +14,13 @@ Written in **C#** with **KNI** (a MonoGame/XNA-compatible framework) compiled to
 - **Air is the clock:** surface or find a vent before you drown. Sprinting, depth, weight and fear all burn it faster.
 - **Salvage and the shop:** carry salvage back to meet the Company's quota, then spend the money at the boat terminal on tanks, a suit, a scooter, a winch basket and tools.
 - **Eight creatures,** each beaten a different way, plus flares, noise-makers, a stun harpoon and sonar to deal with them.
+- **A bestiary:** each creature gets a page (habitat, danger, Company advice) the first time you meet it. Open it from the title screen or the pause menu. It stays filled in between runs.
 - **The run:** 12-hour shifts and 3-day contracts. A sarcastic performance review, then harder contracts at new sites until you're let go. Saved runs and a best-runs table.
 - **Co-op for 1–4 players** with a room code: no accounts, no game server.
 - **The boat:** the *Quarterly Outlook*, a 28 m Company dive-support vessel. Every shift starts on its deck. Walk down to the dive platform at the stern and step off to dive, or jump in through one of the gates in the side rails. Climb back aboard by swimming into the back of the platform or into one of the four yellow ladders on the sides (two each side). A yellow **BOAT** marker on screen shows where it is and how far, even from far away.
 - **The map:** M (D-pad up, or the MAP button on touch screens) opens a survey chart around you, north up, coloured by depth with contour lines. It marks you, the boat, your crew, every wreck and air vent you've come across, and the beacons of lost cargo pods. Z (D-pad down) zooms between 240 m, 600 m and 1.5 km across. The world keeps going while it's open.
-- **Sound** synthesised live in the browser: an uneasy title theme, ambience, breathing, a heartbeat, alarms, creature calls and the Company's favourite "ka-ching".
+- **Sound** synthesised live in the browser: an uneasy title theme, a living sea (snapping shrimp, dolphins, clicking echolocation, grunting fish, far-off whale song, fewer friendly voices the deeper you go), every few minutes a short horror piece underwater, breathing, a heartbeat, alarms, creature calls and the Company's favourite "ka-ching".
+- **Feedback from inside the game:** title screen or pause menu → **Feedback**. Write a bug report or a feature idea and the game opens a filled-in GitHub issue (with your build and browser) ready to submit, or copies it as text.
 - **Performance:** Low / Medium / High quality, plus optional automatic resolution to hold 60 FPS.
 
 **Play it:** `https://<username>.github.io/<repo-name>/` (for this repo: https://1astralaa.github.io/Game/)
@@ -131,6 +133,8 @@ Look speed follows **Settings → Controls → Mouse sensitivity**.
 | Co-op: your role, slot and where each crewmate is | `DotNet.invokeMethod('DeepContract', 'DebugCrew')` |
 | Memory allocated inside the game loop since the last call | `DotNet.invokeMethod('DeepContract', 'DebugAlloc')` |
 | Audio state and current loudness | `dcAudio.status()`, `dcAudio.level()` |
+| Play a sea-life sound (0 shrimp, 1 dolphin, 2 clicks, 3 fish, 4 whale, 5 bubbles) | `dcAudio.testLife(1)` |
+| Start a horror track now (0 Pressure, 1 Drowned Lullaby, 2 Choir Below) | `dcAudio.testHorror(0)` |
 
 The boat is at x = 0 and the seabed falls away towards +x.
 

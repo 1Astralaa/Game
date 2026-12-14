@@ -1,0 +1,225 @@
+@using System.Text
+@using DeepContract.Game.Core
+@inject GameStateService GameState
+@inject IJSRuntime JS
+
+@* Feedback: report a bug or suggest a feature. It becomes a GitHub issue on the game's
+   page (opened in a new tab, filled in, ready to submit), or is copied to paste anywhere. *@
+
+<div class="dc-panel feedback">
+    <div class="dc-head">FEEDBACK · REPORT A BUG OR SUGGEST AN IDEA</div>
+
+    <div class="dc-row @(Focus == 0 ? "sel" : "")" @onmouseover="() => Focus = 0" @onclick="ToggleKind">
+        <span class="cursor">@(Focus == 0 ? ">" : "")</span>
+        <span class="label">Type</span>
+        <span class="kinds">
+            <span class="kind @(_bug ? "on" : "")">Bug report</span>
+            <span class="kind @(!_bug ? "on" : "")">Feature idea</span>
+        </span>
+    </div>
+
+    <div class="field @(Focus == 1 ? "sel" : "")" @onmouseover="() => Focus = 1">
+        <label>@(_bug ? "What went wrong? (one line)" : "Your idea, in one line")</label>
+        <input class="dc-input wide" @ref="_titleInput" maxlength="100" value="@_title"
+               placeholder="@(_bug ? "e.g. Fell through the boat after jumping" : "e.g. A camera you can leave on the reef")"
+               @oninput="e => { _title = e.Value?.ToString() ?? string.Empty; _message = string.Empty; }" @onfocus="() => { _typing = true; Focus = 1; }" @onblur="() => _typing = false"
+               @onkeydown="TitleKey" spellcheck="true" autocomplete="off" />
+    </div>
+
+    <div class="field @(Focus == 2 ? "sel" : "")" @onmouseover="() => Focus = 2">
+        <label>@(_bug ? "What happened, and what did you expect?" : "Tell us more: how would it work, why would it be fun?")</label>
+        <textarea class="dc-input wide" @ref="_detailsInput" maxlength="@MaxText" rows="4" value="@_details"
+                  @oninput="e => _details = e.Value?.ToString() ?? string.Empty" @onfocus="() => { _typing = true; Focus = 2; }" @onblur="() => _typing = false"></textarea>
+    </div>
+
+    @if (_bug)
+    {
+        <div class="field @(Focus == 3 ? "sel" : "")" @onmouseover="() => Focus = 3">
+            <label>Steps to make it happen again (optional)</label>
+            <textarea class="dc-input wide" @ref="_stepsInput" maxlength="@MaxText" rows="3" value="@_steps"
+                      placeholder="1. Climb onto the boat from the back&#10;2. Jump a few times by the steps&#10;3. ..."
+                      @oninput="e => _steps = e.Value?.ToString() ?? string.Empty" @onfocus="() => { _typing = true; Focus = 3; }" @onblur="() => _typing = false"></textarea>
+        </div>
+    }
+
+    <div class="dc-sub info">Sent with it: build @GameState.BuildId, your browser, @DeviceName, @GameState.Settings.Quality quality@(Where). Nothing else.</div>
+
+    <div class="dc-row big @(Focus == SendRow ? "sel" : "")" @onmouseover="() => Focus = SendRow" @onclick="Send">
+        <span class="cursor">@(Focus == SendRow ? ">" : "")</span>
+        <span class="label">Send on GitHub</span>
+    </div>
+    <div class="dc-sub">Opens the game's GitHub page in a new tab with all of this filled in: press Submit there. Needs a free GitHub account.</div>
+    <div class="dc-row @(Focus == CopyRow ? "sel" : "")" @onmouseover="() => Focus = CopyRow" @onclick="Copy">
+        <span class="cursor">@(Focus == CopyRow ? ">" : "")</span>
+        <span class="label">Copy as text instead</span>
+        @if (_copied)
+        {
+            <span class="dc-mini">COPIED</span>
+        }
+    </div>
+    <div class="dc-row @(Focus == BackRow ? "sel" : "")" @onmouseover="() => Focus = BackRow" @onclick="() => OnBack.InvokeAsync()">
+        <span class="cursor">@(Focus == BackRow ? ">" : "")</span>
+        <span class="label">Back</span>
+    </div>
+    @if (!string.IsNullOrEmpty(_message))
+    {
+        <p class="dc-note msg">@_message</p>
+    }
+</div>
+
+@code {
+    [Parameter] public EventCallback OnBack { get; set; }
+
+    public const string Repo = "https://github.com/1Astralaa/Game";
+    private const int MaxText = 1500;
+
+    private int Focus;
+    private bool _typing, _bug = true, _copied;
+    private string _title = "", _details = "", _steps = "", _message = "";
+    private ElementReference _titleInput, _detailsInput, _stepsInput;
+
+    private int SendRow => 4;
+    private int CopyRow => 5;
+    private int BackRow => 6;
+
+    private string DeviceName => GameState.ActiveDevice switch
+    {
+        InputDevice.Gamepad => "controller",
+        InputDevice.Touch => "touch screen",
+        _ => "keyboard & mouse",
+    };
+
+    private string Where => GameState.Phase == GamePhase.Menu
+        ? ", on the title screen"
+        : $", contract {GameState.ContractNumber} day {GameState.Day}{(GameState.Coop ? " in co-op" : "")}";
+
+    /// <summary>Keyboard / controller navigation from the menu. Returns true to go back.</summary>
+    public bool Nav(NavKey key)
+    {
+        if (_typing) return false; // keys belong to the text box
+        switch (key)
+        {
+            case NavKey.Up: Focus = Step(-1); break;
+            case NavKey.Down: Focus = Step(1); break;
+            case NavKey.Left:
+            case NavKey.Right:
+                if (Focus == 0) ToggleKind();
+                break;
+            case NavKey.Back: return true;
+            case NavKey.Select:
+                switch (Focus)
+                {
+                    case 0: ToggleKind(); break;
+                    case 1: _ = _titleInput.FocusAsync(); break;
+                    case 2: _ = _detailsInput.FocusAsync(); break;
+                    case 3: _ = _stepsInput.FocusAsync(); break;
+                    case 4: Send(); break;
+                    case 5: Copy(); break;
+                    case 6: return true;
+                }
+                break;
+        }
+        return false;
+    }
+
+    private int Step(int dir)
+    {
+        int f = Focus;
+        do { f = (f + dir + 7) % 7; } while (f == 3 && !_bug);
+        return f;
+    }
+
+    private void ToggleKind()
+    {
+        Focus = 0;
+        _bug = !_bug;
+        _message = "";
+    }
+
+    private async Task TitleKey(KeyboardEventArgs e)
+    {
+        if (e.Key != "Enter") return;
+        // Wait for the key to finish, or the Enter lands in the next box as a blank line.
+        await Task.Delay(60);
+        await _detailsInput.FocusAsync();
+    }
+
+    private bool Ready()
+    {
+        if (string.IsNullOrWhiteSpace(_title))
+        {
+            _message = _bug ? "Give the bug a one-line title first." : "Give your idea a one-line title first.";
+            Focus = 1;
+            return false;
+        }
+        _message = "";
+        return true;
+    }
+
+    private async Task<string> SystemInfo()
+    {
+        string ua = "";
+        try { ua = await JS.InvokeAsync<string>("dcUserAgent"); } catch { }
+        return $"Build {GameState.BuildId} · {DeviceName} · {GameState.Settings.Quality} quality · {GameState.Fps:0} fps{Where}\n{ua}";
+    }
+
+    private static string Trim(string s, int max) => (s ?? "").Trim() is var t && t.Length > max ? t.Substring(0, max) : (s ?? "").Trim();
+
+    private async void Send()
+    {
+        if (!Ready()) { StateHasChanged(); return; }
+        string info = await SystemInfo();
+        var url = new StringBuilder(Repo + "/issues/new?");
+        if (_bug)
+        {
+            url.Append("template=bug_report.yml&labels=bug");
+            Add(url, "title", "[Bug] " + Trim(_title, 100));
+            Add(url, "what", Trim(_details, MaxText));
+            Add(url, "steps", Trim(_steps, MaxText));
+        }
+        else
+        {
+            url.Append("template=feature_request.yml&labels=enhancement");
+            Add(url, "title", "[Idea] " + Trim(_title, 100));
+            Add(url, "idea", Trim(_details, MaxText));
+        }
+        Add(url, "system", info);
+        try
+        {
+            await JS.InvokeVoidAsync("open", url.ToString(), "_blank", "noopener");
+            _message = "Opened in a new tab. Press Submit there to send it. Thanks!";
+        }
+        catch
+        {
+            _message = "Couldn't open a new tab. Use Copy as text instead.";
+        }
+        StateHasChanged();
+    }
+
+    private static void Add(StringBuilder url, string field, string value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return;
+        url.Append('&').Append(field).Append('=').Append(Uri.EscapeDataString(value));
+    }
+
+    private async void Copy()
+    {
+        if (!Ready()) { StateHasChanged(); return; }
+        var text = new StringBuilder();
+        text.Append(_bug ? "Bug: " : "Idea: ").AppendLine(Trim(_title, 100)).AppendLine();
+        if (!string.IsNullOrWhiteSpace(_details)) text.AppendLine(Trim(_details, MaxText)).AppendLine();
+        if (_bug && !string.IsNullOrWhiteSpace(_steps)) text.AppendLine("Steps:").AppendLine(Trim(_steps, MaxText)).AppendLine();
+        text.AppendLine(await SystemInfo());
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", text.ToString());
+            _copied = true;
+            _message = $"Copied. Paste it into a new issue at {Repo}/issues, or send it to the developer.";
+        }
+        catch
+        {
+            _message = "The browser wouldn't let us copy. Use Send on GitHub instead.";
+        }
+        StateHasChanged();
+    }
+}

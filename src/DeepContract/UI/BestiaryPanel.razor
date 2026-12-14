@@ -1,0 +1,113 @@
+@using DeepContract.Game.Company
+@using DeepContract.Game.Core
+@inject GameStateService GameState
+
+@* The bestiary: a page for every creature you've met, "???" for the ones still out there. *@
+
+<div class="dc-panel bestiary">
+    <div class="dc-head">BESTIARY · @Bestiary.FoundCount(GameState.Settings) / @Bestiary.Total FOUND</div>
+    <div class="cols">
+        <div class="list">
+            @for (int i = 0; i <= Bestiary.Entries.Length; i++)
+            {
+                int index = i;
+                <div class="dc-row @(index == _focus ? "sel" : "") @(index == Bestiary.Entries.Length ? "back" : "")" @onmouseover="() => Focus(index)" @onclick="() => Click(index)">
+                    <span class="cursor">@(index == _focus ? ">" : "")</span>
+                    @if (index < Bestiary.Entries.Length)
+                    {
+                        var e = Bestiary.Entries[index];
+                        bool found = Bestiary.Found(GameState.Settings, e.Kind);
+                        <span class="label @(found ? "" : "unknown")">@(found ? e.Name : "???")</span>
+                        @if (found && _unread.Contains(e.Kind))
+                        {
+                            <span class="dc-badge">NEW</span>
+                        }
+                    }
+                    else
+                    {
+                        <span class="label">Back</span>
+                    }
+                </div>
+            }
+        </div>
+        <div class="page">
+            @if (_focus < Bestiary.Entries.Length)
+            {
+                var e = Bestiary.Entries[_focus];
+                if (Bestiary.Found(GameState.Settings, e.Kind))
+                {
+                    <div class="name">@e.Name</div>
+                    <div class="filed">@e.Filed</div>
+                    <div class="facts">
+                        <span>Danger <span class="pips">@for (int p = 1; p <= 5; p++) { <span class="pip @(p <= e.Danger ? "on" : "")"></span> }</span></span>
+                        <span>@e.Habitat</span>
+                    </div>
+                    <p>@e.Notes</p>
+                    <div class="sub">COMPANY ADVICE</div>
+                    <ul>
+                        @foreach (var a in e.Advice)
+                        {
+                            <li>@a</li>
+                        }
+                    </ul>
+                    <div class="quote">@e.Quote</div>
+                }
+                else
+                {
+                    <div class="name unknown">???</div>
+                    <p class="dc-note">Not yet encountered. Entries fill in when you get a good look at something, or when it gets a good look at you.</p>
+                    <div class="redacted"><span></span><span></span><span></span><span></span></div>
+                }
+            }
+            else
+            {
+                <p class="dc-note">Creatures you've met stay in the bestiary between runs.</p>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public EventCallback OnBack { get; set; }
+
+    private int _focus;
+    /// <summary>Entries that were unread when the panel opened (they keep their badge while it's open).</summary>
+    private readonly System.Collections.Generic.HashSet<DeepContract.Game.Creatures.CreatureKind> _unread = new();
+
+    protected override void OnInitialized()
+    {
+        foreach (var e in Bestiary.Entries)
+            if (Bestiary.Unread(GameState.Settings, e.Kind)) _unread.Add(e.Kind);
+        Focus(0);
+    }
+
+    private void Focus(int index)
+    {
+        _focus = index;
+        if (index < Bestiary.Entries.Length && Bestiary.Unread(GameState.Settings, Bestiary.Entries[index].Kind))
+        {
+            Bestiary.MarkRead(GameState.Settings, Bestiary.Entries[index].Kind);
+            GameState.SaveSettings();
+        }
+    }
+
+    private void Click(int index)
+    {
+        if (index == Bestiary.Entries.Length) OnBack.InvokeAsync();
+        else Focus(index);
+    }
+
+    /// <summary>Keyboard / controller navigation. Returns true to close the panel.</summary>
+    public bool Nav(NavKey key)
+    {
+        int n = Bestiary.Entries.Length + 1;
+        switch (key)
+        {
+            case NavKey.Up: Focus((_focus + n - 1) % n); break;
+            case NavKey.Down: Focus((_focus + 1) % n); break;
+            case NavKey.Select: return _focus == n - 1;
+            case NavKey.Back: return true;
+        }
+        return false;
+    }
+}

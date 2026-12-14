@@ -104,7 +104,10 @@
             if ([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'F2'].indexOf(event.key) > -1)
                 event.preventDefault();
         });
-        window.addEventListener('wheel', e => e.preventDefault(), { passive: false });
+        // (Menu panels with long text still scroll.)
+        window.addEventListener('wheel', e => { if (!(e.target.closest && e.target.closest('.dc-panel'))) e.preventDefault(); }, { passive: false });
+        // For the feedback form: which browser this is.
+        window.dcUserAgent = () => navigator.userAgent;
     </script>
 </body>
 

@@ -33,6 +33,7 @@
     const layers = {};
     let nextBreath = 0, nextBeat = 0, nextAlarm = 0, nextVentBubble = 0;
     let ambVerb = null, nextSting = 0, stingSeed = 1;
+    let nextLife = 0, nextHorror = 0, horrorBus = null, horrorVerb = null, horrorUntil = 0;
     let lastFrame = 0, hidden = false;
 
     // ---------- Setup ----------
@@ -126,10 +127,17 @@
         ef.connect(throb); throb.connect(engine); engine.connect(amb);
         layers.engine = engine;
 
-        // Water rushing past while swimming.
-        const swish = gain(0), sw = loopNoise(false), swf = filter('bandpass', 700, 0.8);
+        // Water moving past when you swim hard: a soft, low rush (no hiss: it read as wind).
+        const swish = gain(0), sw = loopNoise(true), swf = filter('lowpass', 220, 0.7);
         sw.connect(swf); swf.connect(swish); swish.connect(sfx);
         layers.swish = swish; layers.swishFilter = swf;
+
+        // The sea itself: a very low, slowly swelling murmur you feel more than hear.
+        const sea = gain(0), sn0 = loopNoise(true), seaf = filter('lowpass', 120, 0.7);
+        lfo(seaf.frequency, 0.06, 35);
+        const swell = gain(0.75); lfo(swell.gain, 0.045, 0.25);
+        sn0.connect(seaf); seaf.connect(swell); swell.connect(sea); sea.connect(amb);
+        layers.sea = sea;
 
         // Dread: a dissonant pad that creeps in with fear.
         const dread = gain(0), df = filter('lowpass', 700);
@@ -564,6 +572,285 @@
         o.connect(fl); fl.connect(e); e.connect(dest); o.start(t); o.stop(t + dur + 0.05);
     }
 
+
+    // ---------- Sea life ----------
+    // Every few seconds underwater, something alive makes a noise somewhere around you:
+    // snapping shrimp crackling on the reef, dolphins whistling and clicking, fish
+    // grunting, whales singing far off, a stream of bubbles. The deeper you go, the fewer
+    // friendly voices and the more of the old, wrong sounds (see stingers above).
+
+    function lifeDest(t, under, depth01, level) {
+        const pan = (Math.random() * 2 - 1) * 0.9;
+        const p = ctx.createStereoPanner(); p.pan.value = pan;
+        const g = gain(level);
+        const tf = filter('lowpass', 3800 - 2200 * depth01, 0.6);
+        g.connect(tf); tf.connect(p);
+        const wet = gain(0.6), dry = gain(0.7);
+        p.connect(wet); wet.connect(ambVerb); p.connect(dry); dry.connect(amb);
+        setTimeout(() => { g.disconnect(); tf.disconnect(); p.disconnect(); wet.disconnect(); dry.disconnect(); }, 16000);
+        return g;
+    }
+
+    function seaLife(t, depth01) {
+        if (nextLife === 0) { nextLife = t + 2 + Math.random() * 3; return; }
+        if (t < nextLife) return;
+        nextLife = t + 4 + depth01 * 6 + Math.random() * 7;
+        const r = Math.random();
+        if (depth01 < 0.25) {
+            // The reef: busy and alive.
+            const g = lifeDest(t, true, depth01, 0.55);
+            if (r < 0.3) shrimp(g, t, 1);
+            else if (r < 0.5) dolphin(g, t);
+            else if (r < 0.65) clickTrain(g, t);
+            else if (r < 0.85) fishGrunt(g, t);
+            else bubbleStream(g, t);
+        } else if (depth01 < 0.6) {
+            // The kelp and the wrecks: quieter, bigger animals further off.
+            const g = lifeDest(t, true, depth01, 0.5);
+            if (r < 0.3) whaleSong(g, t, depth01);
+            else if (r < 0.45) fishGrunt(g, t);
+            else if (r < 0.6) clickTrain(g, t);
+            else if (r < 0.75) shrimp(g, t, 0.5);
+            else if (r < 0.88) bubbleStream(g, t);
+            else metalGroan(g, t);
+        } else {
+            // The deep: hardly anything alive, and what there is sounds wrong.
+            const g = lifeDest(t, true, depth01, 0.45);
+            if (r < 0.35) whaleSong(g, t, depth01);
+            else if (r < 0.5) bubbleStream(g, t);
+            else if (r < 0.65) clickTrain(g, t, 0.6);
+            else if (r < 0.8) knocks(g, t);
+            else scrape(g, t);
+        }
+    }
+
+    /** A burst of sharp clicks on one noise source (cheap: one node, many envelope spikes). */
+    function clicks(dest, times, ftype, freq, q, amp) {
+        if (!times.length) return;
+        const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
+        const fl = filter(ftype, freq, q), e = gain(0);
+        e.gain.setValueAtTime(0, Math.max(0, times[0][0] - 0.01));
+        for (const [tc, a] of times) {
+            e.gain.setValueAtTime(amp * a, tc);
+            e.gain.setTargetAtTime(0, tc + 0.0008, 0.0025);
+        }
+        s.connect(fl); fl.connect(e); e.connect(dest);
+        const end = times[times.length - 1][0] + 0.1;
+        s.start(Math.max(0, times[0][0] - 0.01), Math.random() * 2); s.stop(end);
+    }
+
+    /** Snapping shrimp: the reef's endless crackle, swelling and fading. */
+    function shrimp(dest, t, density) {
+        const dur = 1.5 + Math.random() * 2.5, n = Math.floor((50 + Math.random() * 90) * density);
+        const times = [];
+        for (let i = 0; i < n; i++) {
+            const x = Math.random();
+            times.push([t + x * dur, (0.3 + Math.random() * 0.7) * Math.sin(Math.PI * x)]);
+        }
+        times.sort((a, b) => a[0] - b[0]);
+        clicks(dest, times, 'highpass', 2200, 0.7, 0.5);
+    }
+
+    /** Echolocation: a click train that speeds up as it closes in on something. */
+    function clickTrain(dest, t, level) {
+        const n = 18 + Math.floor(Math.random() * 30);
+        let at = t, gap = 0.07 + Math.random() * 0.05;
+        const times = [];
+        for (let i = 0; i < n; i++) { times.push([at, 0.6 + 0.4 * Math.random()]); at += gap; gap *= 0.94 + Math.random() * 0.03; gap = Math.max(0.008, gap); }
+        clicks(dest, times, 'bandpass', 1900 + Math.random() * 900, 3, 0.55 * (level || 1));
+    }
+
+    /** Dolphins chattering: rising and falling whistles, two or three in a row. */
+    function dolphin(dest, t) {
+        const n = 1 + Math.floor(Math.random() * 3);
+        let at = t;
+        for (let i = 0; i < n; i++) {
+            const dur = 0.35 + Math.random() * 0.6, f0 = 1500 + Math.random() * 900, f1 = f0 * (0.7 + Math.random() * 0.9);
+            const o = ctx.createOscillator(), e = ctx.createGain(), vib = ctx.createOscillator(), vg = gain(f0 * 0.03);
+            o.type = 'sine';
+            o.frequency.setValueAtTime(f0, at);
+            o.frequency.exponentialRampToValueAtTime(Math.max(600, f0 * 1.35), at + dur * 0.4);
+            o.frequency.exponentialRampToValueAtTime(Math.max(500, f1), at + dur);
+            vib.frequency.value = 9 + Math.random() * 8; vib.connect(vg); vg.connect(o.frequency);
+            e.gain.setValueAtTime(0, at); e.gain.linearRampToValueAtTime(0.09, at + 0.04); e.gain.linearRampToValueAtTime(0, at + dur);
+            o.connect(e); e.connect(dest);
+            o.start(at); vib.start(at); o.stop(at + dur + 0.05); vib.stop(at + dur + 0.05);
+            at += dur + 0.1 + Math.random() * 0.4;
+        }
+        if (Math.random() < 0.5) clickTrain(dest, at + 0.2, 0.6);
+    }
+
+    /** A grunting fish: a run of low, buzzy croaks. */
+    function fishGrunt(dest, t) {
+        const n = 3 + Math.floor(Math.random() * 7), f0 = 80 + Math.random() * 70, lp = filter('lowpass', 420, 2);
+        lp.connect(dest);
+        let at = t;
+        for (let i = 0; i < n; i++) {
+            const o = ctx.createOscillator(), e = ctx.createGain();
+            o.type = 'square'; o.frequency.setValueAtTime(f0 * (0.95 + Math.random() * 0.1), at);
+            o.frequency.linearRampToValueAtTime(f0 * 0.85, at + 0.07);
+            e.gain.setValueAtTime(0, at); e.gain.linearRampToValueAtTime(0.25, at + 0.008); e.gain.exponentialRampToValueAtTime(0.001, at + 0.08);
+            o.connect(e); e.connect(lp); o.start(at); o.stop(at + 0.1);
+            at += 0.09 + Math.random() * 0.05;
+        }
+    }
+
+    /** A far-off whale singing a short phrase: moans, up-sweeps and a low groan. */
+    function whaleSong(dest, t, depth01) {
+        const n = 2 + Math.floor(Math.random() * 3);
+        let at = t;
+        for (let i = 0; i < n; i++) {
+            whaleMoan(dest, at, depth01);
+            at += 2.2 + Math.random() * 2.5;
+        }
+    }
+
+    /** Bubbles rising from somewhere: a vent, a wreck breathing out. */
+    function bubbleStream(dest, t) {
+        bubbles(dest, t, 18 + Math.floor(Math.random() * 20), 1.5 + Math.random() * 2, 0.12);
+    }
+
+    // ---------- Horror tracks ----------
+    // Every few minutes underwater, a piece of music creeps in for about a minute, then
+    // goes. Three pieces, each generated on the fly (so never quite the same twice):
+    // "Pressure" (a crushing drone and a slow heartbeat), "Drowned Lullaby" (a warped music
+    // box) and "Choir Below" (voices that shouldn't be down here). Music volume.
+
+    function buildHorrorBus() {
+        if (!musicVol) buildMusicBus();
+        horrorBus = gain(0); horrorBus.connect(musicVol);
+        horrorVerb = ctx.createConvolver();
+        const len = Math.floor(ctx.sampleRate * 5);
+        const ir = ctx.createBuffer(2, len, ctx.sampleRate);
+        for (let c = 0; c < 2; c++) {
+            const d = ir.getChannelData(c);
+            for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.8);
+        }
+        horrorVerb.buffer = ir;
+        const vt = filter('lowpass', 2000, 0.5), vo = gain(0.7);
+        horrorVerb.connect(vt); vt.connect(vo); vo.connect(horrorBus);
+    }
+
+    function horror(t, depth01) {
+        if (!horrorBus) buildHorrorBus();
+        if (nextHorror === 0) { nextHorror = t + 90 + Math.random() * 90; return; }
+        if (t < nextHorror || t < horrorUntil) return;
+        nextHorror = t + 200 + Math.random() * 200 - depth01 * 60;
+        const pick = Math.floor(Math.random() * 3);
+        const dur = pick === 0 ? pressure(t) : pick === 1 ? lullaby(t) : choir(t);
+        horrorUntil = t + dur;
+        horrorBus.gain.cancelScheduledValues(t);
+        horrorBus.gain.setValueAtTime(horrorBus.gain.value, t);
+        horrorBus.gain.linearRampToValueAtTime(1, t + 0.5);
+    }
+
+    function stopHorror(t) {
+        if (!horrorBus || horrorUntil <= t) return;
+        horrorUntil = 0;
+        horrorBus.gain.cancelScheduledValues(t);
+        horrorBus.gain.setTargetAtTime(0, t, 0.8);
+    }
+
+    /** A gain envelope: 0 -> peak over `rise`, hold, -> 0 by `end` (seconds after t). */
+    function swellGain(t, peak, rise, hold, end) {
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(peak, t + rise);
+        g.gain.setValueAtTime(peak, t + hold);
+        g.gain.linearRampToValueAtTime(0, t + end);
+        return g;
+    }
+
+    function horrorOut(node, wet) {
+        node.connect(horrorBus);
+        const w = gain(wet === undefined ? 0.8 : wet); node.connect(w); w.connect(horrorVerb);
+    }
+
+    /** "Pressure": a crushing low drone, glassy beating up high, a slow heartbeat. ~50 s. */
+    function pressure(t) {
+        const D = 50;
+        const g = swellGain(t, 0.2, 18, 38, D), lp = filter('lowpass', 70, 1.4);
+        lp.frequency.setValueAtTime(70, t); lp.frequency.linearRampToValueAtTime(420, t + 30); lp.frequency.linearRampToValueAtTime(90, t + D);
+        for (const [m, det] of [[26, -7], [26, 6], [27, 0], [33, 3]]) {
+            const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(m); o.detune.value = det;
+            o.connect(lp); o.start(t); o.stop(t + D + 0.2);
+        }
+        lp.connect(g); horrorOut(g, 0.6);
+        const glass = swellGain(t + 12, 0.018, 18, 30, D - 12);
+        for (const m of [88, 89]) {
+            const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = hz(m);
+            const v = ctx.createOscillator(), vg = gain(5); v.frequency.value = 4 + Math.random() * 2; v.connect(vg); vg.connect(o.frequency);
+            o.connect(glass); o.start(t + 12); v.start(t + 12); o.stop(t + D); v.stop(t + D);
+        }
+        horrorOut(glass, 1);
+        for (let at = 10, k = 0; at < D - 6; at += 2.4 - Math.min(1, k * 0.04), k++) {
+            const o = ctx.createOscillator(), e = ctx.createGain(), lvl = 0.12 + 0.25 * Math.min(1, k / 12);
+            o.type = 'sine'; o.frequency.setValueAtTime(58, t + at); o.frequency.exponentialRampToValueAtTime(30, t + at + 0.35);
+            e.gain.setValueAtTime(0, t + at); e.gain.linearRampToValueAtTime(lvl, t + at + 0.01); e.gain.exponentialRampToValueAtTime(0.001, t + at + 0.45);
+            o.connect(e); horrorOut(e, 0.3); o.start(t + at); o.stop(t + at + 0.5);
+        }
+        const b = ctx.createOscillator(), be = ctx.createGain();
+        b.type = 'sine'; b.frequency.setValueAtTime(50, t + D - 5); b.frequency.exponentialRampToValueAtTime(24, t + D - 2);
+        be.gain.setValueAtTime(0, t + D - 5); be.gain.linearRampToValueAtTime(0.45, t + D - 4.97); be.gain.exponentialRampToValueAtTime(0.001, t + D - 1.5);
+        b.connect(be); horrorOut(be, 1); b.start(t + D - 5); b.stop(t + D - 1.4);
+        return D;
+    }
+
+    /** "Drowned Lullaby": a music box, out of tune and sagging, over a low pad. ~46 s. */
+    function lullaby(t) {
+        const D = 46;
+        const pad = swellGain(t, 0.05, 8, 38, D), plp = filter('lowpass', 600, 0.7);
+        for (const m of [38, 45, 50, 53]) for (const det of [-9, 9]) {
+            const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = hz(m); o.detune.value = det;
+            o.connect(plp); o.start(t); o.stop(t + D + 0.1);
+        }
+        plp.connect(pad); horrorOut(pad, 0.7);
+        const tune = [74, 77, 81, 79, 77, 76, 74, 73, 74, 77, 82, 81, 79, 77, 76, 77, 74];
+        let at = 3, i = 0, step = 1.25;
+        while (at < D - 4) {
+            const m = tune[i % tune.length], sag = 1 + Math.min(0.5, at / D * 0.5);
+            const f0 = hz(m) * Math.pow(2, (Math.random() - 0.5) * 0.06) / Math.pow(1.03, at / 10);
+            const e = ctx.createGain();
+            e.gain.setValueAtTime(0, t + at); e.gain.linearRampToValueAtTime(0.07, t + at + 0.004); e.gain.exponentialRampToValueAtTime(0.0008, t + at + 2.4);
+            for (const [mul, lv] of [[1, 1], [2.76, 0.2], [5.4, 0.05]]) {
+                const o = ctx.createOscillator(); o.type = 'sine';
+                o.frequency.setValueAtTime(f0 * mul, t + at); o.frequency.exponentialRampToValueAtTime(f0 * mul * 0.97, t + at + 2.2);
+                const og = gain(lv); o.connect(og); og.connect(e); o.start(t + at); o.stop(t + at + 2.5);
+            }
+            horrorOut(e, 1);
+            at += step * sag * (Math.random() < 0.2 ? 1.5 : 1);
+            i++;
+        }
+        return D;
+    }
+
+    /** "Choir Below": slow, close-clustered voices that drift and fall. ~56 s. */
+    function choir(t) {
+        const D = 56;
+        const notes = [50, 51, 55, 56];
+        notes.forEach((m, i) => {
+            const start = t + i * 6, end = t + D;
+            const o = ctx.createOscillator(); o.type = 'sawtooth';
+            o.frequency.setValueAtTime(hz(m), start);
+            o.frequency.setValueAtTime(hz(m), t + 34);
+            o.frequency.exponentialRampToValueAtTime(hz(m - 5), t + 46);
+            const v = ctx.createOscillator(), vg = gain(hz(m) * 0.012); v.frequency.value = 4.6 + Math.random(); v.connect(vg); vg.connect(o.frequency);
+            const e = swellGain(start, 0.035, 9, D - i * 6 - 10, D - i * 6);
+            // Formants: "ah" opening to "oo".
+            for (const [fa, fo, lv] of [[700, 320, 1], [1220, 870, 0.5], [2600, 2240, 0.2]]) {
+                const bp = filter('bandpass', fa, 9); bp.frequency.setValueAtTime(fa, start); bp.frequency.linearRampToValueAtTime(fo, t + 40);
+                const bg = gain(lv * 3); o.connect(bp); bp.connect(bg); bg.connect(e);
+            }
+            horrorOut(e, 1);
+            o.start(start); v.start(start); o.stop(end); v.stop(end);
+        });
+        const b = ctx.createOscillator(), be = ctx.createGain();
+        b.type = 'sine'; b.frequency.setValueAtTime(46, t); b.frequency.exponentialRampToValueAtTime(25, t + 3);
+        be.gain.setValueAtTime(0, t); be.gain.linearRampToValueAtTime(0.35, t + 0.03); be.gain.exponentialRampToValueAtTime(0.001, t + 4);
+        b.connect(be); horrorOut(be, 1); b.start(t); b.stop(t + 4.1);
+        return D;
+    }
+
     // ---------- Menu music ----------
     // "Company Hold Music": a slow, cold piece for the title screen and between shifts.
     // A low drone with a creeping tritone, a minor chord loop (Dm, Bb, Gm, A with a flat
@@ -791,8 +1078,12 @@
         layers.verbOut.gain.setTargetAtTime(under ? 1.1 : 0.7, t, 0.5);
         if (inGame && !menu && !dead) stingers(t, under, depth01, f[F_BOAT]);
         else nextSting = Math.max(nextSting, t + 8);
-        set(layers.swish, under && !dead ? Math.min(0.12, f[F_SPEED] * 0.018) * d : 0, t, k);
-        layers.swishFilter.frequency.setTargetAtTime(500 + f[F_SPEED] * 120, t, k);
+        set(layers.swish, under && !dead ? Math.min(0.08, Math.max(0, f[F_SPEED] - 2.5) * 0.02) * d : 0, t, k);
+        layers.swishFilter.frequency.setTargetAtTime(160 + f[F_SPEED] * 25, t, k);
+        set(layers.sea, under && !dead && !menu ? (0.05 + 0.04 * depth01) * d : 0, t, 1.5);
+        if (under && !menu && !dead) { seaLife(t, depth01); horror(t, depth01); }
+        else { nextLife = Math.max(nextLife, t + 3); if (nextHorror) nextHorror = Math.max(nextHorror, t + 30); }
+        if (menu || dead || !inGame) stopHorror(t);
         set(layers.dread, inGame ? Math.min(0.15, f[F_FEAR] * 0.2) * d : 0, t, 1.2);
         set(layers.levi, inGame ? Math.pow(f[F_LEVI], 1.5) * 0.35 * d : 0, t, 0.8);
         set(layers.swarm, inGame && f[F_SWARM] > 0.5 ? 0.35 : 0, t, 0.1);
@@ -808,7 +1099,7 @@
                 const bpm = 13 + f[F_SPRINT] * 7 + f[F_FEAR] * 10;
                 const period = 60 / bpm;
                 const inhale = period * 0.38, exhale = period * 0.45;
-                hiss(sfx, t, 'bandpass', 1700, 2300, 1.4, inhale, 0.07, inhale * 0.4);
+                hiss(sfx, t, 'bandpass', 1150, 1450, 2.2, inhale, 0.03, inhale * 0.4);
                 hiss(sfx, t + inhale + 0.1, 'lowpass', 500, 300, 0.8, exhale, 0.08, 0.08, true);
                 bubbles(sfx, t + inhale + 0.1, Math.round(9 + f[F_SPRINT] * 5), exhale, 0.05);
                 nextBreath = t + period;
@@ -864,6 +1155,16 @@
             vol.master = m; vol.effects = e; vol.ambience = a;
             if (mu !== undefined) vol.music = mu;
             applyVolumes();
+        },
+        // Testing aid: start a horror track now (0, 1 or 2) or play a sea-life sound.
+        testHorror(i) { if (!ensure() || ctx.state !== 'running') return 0; if (!horrorBus) buildHorrorBus(); const t = ctx.currentTime; const d = i === 0 ? pressure(t) : i === 1 ? lullaby(t) : choir(t); horrorUntil = t + d; horrorBus.gain.setTargetAtTime(1, t, 0.1); return d; },
+        testLife(i) {
+            if (!ensure() || ctx.state !== 'running') return '';
+            const t = ctx.currentTime + 0.05, g = lifeDest(t, true, 0.2, 0.55);
+            const all = [shrimp, dolphin, clickTrain, fishGrunt, whaleSong, bubbleStream];
+            const f = all[i % all.length];
+            f(g, t, f === shrimp ? 1 : f === whaleSong ? 0.3 : undefined);
+            return f.name;
         },
         // Testing aid: is the audio graph running?
         status() { return ctx ? ctx.state : 'none'; },

@@ -13,6 +13,13 @@ namespace DeepContract.Game.Core
 
         public static readonly Entry[] Entries =
         {
+            new("0.16", "2026-12-14", "Field notes", new[]
+            {
+                "A new underwater soundscape: no more hissing wind. The sea is alive with snapping shrimp, dolphins, clicking, grunting fish and far-off whales, and goes quieter and stranger the deeper you dive.",
+                "Every few minutes underwater, a short horror piece creeps in: Pressure, Drowned Lullaby or Choir Below. They follow the Music volume setting.",
+                "New: a bestiary (title screen or pause menu). Each creature's page unlocks the first time you meet it, and stays between runs.",
+                "New: Feedback (title screen or pause menu). Report a bug or suggest an idea; the game fills in a GitHub issue for you, or copies it as text.",
+            }),
             new("0.15", "2026-12-14", "Deeper trouble", new[]
             {
                 "Three new creatures: the Silt Ray (buried in the sand), the Glass Eel (blind, hunts by sound) and Drift Bells (stinging jellyfish).",

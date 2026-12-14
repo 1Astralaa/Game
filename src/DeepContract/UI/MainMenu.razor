@@ -1,4 +1,5 @@
 @inherits MenuBase
+@using DeepContract.Game.Company
 
 @* The title screen: continue / new run / settings / how to play / best runs / what's new. *@
 
@@ -28,6 +29,10 @@
                         <div class="dc-row big @(row == _focus ? "sel" : "")" @onmouseover="() => _focus = row" @onclick="() => Activate(row)">
                             <span class="cursor">@(row == _focus ? ">" : "")</span>
                             <span class="label">@Items[row]</span>
+                            @if (Items[row] == "Bestiary" && Bestiary.AnyUnread(GameState.Settings))
+                            {
+                                <span class="dc-badge" title="New creatures to read about">NEW</span>
+                            }
                             @if (Items[row] == "What's new" && HasNewUpdate)
                             {
                                 <span class="dc-badge" title="There's been an update since you last looked">NEW</span>
@@ -76,6 +81,12 @@
                 <BestRunsPanel OnBack="ToMain" />
                 break;
 
+            case Screen.Bestiary:
+                <BestiaryPanel @ref="_bestiary" OnBack="ToMain" />
+                break;
+            case Screen.Feedback:
+                <FeedbackPanel @ref="_feedback" OnBack="ToMain" />
+                break;
             case Screen.News:
                 <ChangelogPanel @ref="_news" Seen="@_newsSeen" OnBack="ToMain" />
                 break;
@@ -86,7 +97,7 @@
 }
 
 @code {
-    private enum Screen { Main, ConfirmNew, Coop, Settings, Help, Runs, FirstRun, News }
+    private enum Screen { Main, ConfirmNew, Coop, Settings, Help, Runs, FirstRun, News, Bestiary, Feedback }
     /// <summary>What to do once the first-run How to play is closed.</summary>
     private string _afterHelp;
     private Screen _screen;
@@ -94,6 +105,8 @@
     private SettingsPanel _settings;
     private CoopPanel _coop;
     private ChangelogPanel _news;
+    private BestiaryPanel _bestiary;
+    private FeedbackPanel _feedback;
     /// <summary>What the player had seen before opening What's new (so the new entries stay marked while they read).</summary>
     private string _newsSeen = "";
 
@@ -113,8 +126,10 @@
             _items.Add("Play with friends");
             _items.Add("Settings");
             _items.Add("How to play");
+            _items.Add("Bestiary");
             _items.Add("Best runs");
             _items.Add("What's new");
+            _items.Add("Feedback");
             return _items;
         }
     }
@@ -144,6 +159,12 @@
             case Screen.News:
                 if (_news != null && _news.Nav(key)) ToMain();
                 break;
+            case Screen.Bestiary:
+                if (_bestiary != null && _bestiary.Nav(key)) ToMain();
+                break;
+            case Screen.Feedback:
+                if (_feedback != null && _feedback.Nav(key)) ToMain();
+                break;
             case Screen.FirstRun:
                 if (key == NavKey.Select) FinishFirstRunHelp();
                 else if (key == NavKey.Back) ToMain();
@@ -171,6 +192,8 @@
             case "Settings": _screen = Screen.Settings; break;
             case "How to play": _screen = Screen.Help; break;
             case "Best runs": _screen = Screen.Runs; break;
+            case "Bestiary": _screen = Screen.Bestiary; break;
+            case "Feedback": _screen = Screen.Feedback; break;
             case "What's new":
                 _newsSeen = GameState.Settings.SeenUpdate;
                 _screen = Screen.News;
