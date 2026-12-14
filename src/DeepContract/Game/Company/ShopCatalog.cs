@@ -46,7 +46,7 @@ namespace DeepContract.Game.Company
             new ShopItem { Id = "battery", Name = "Lithium Torch Cell", Kind = ShopKind.Upgrade, Price = 150,
                 Blurb = "Torch lasts 10 minutes instead of 5.", Apply = g => g.TorchBatterySeconds = System.MathF.Max(g.TorchBatterySeconds, 600f) },
             new ShopItem { Id = "basket", Name = "Winch Basket", Kind = ShopKind.Upgrade, Price = 250,
-                Blurb = "Hangs off the stern winch. Take it down, fill it, send it up. Paid on arrival." },
+                Blurb = "Hangs off the A-frame at the stern. Take it down, fill it, send it up. Paid on arrival." },
             new ShopItem { Id = "flares", Name = "Flares (3)", Kind = ShopKind.Item, ItemId = "flares", Price = 35,
                 Blurb = "Throw with Use. 30 s of red light. Scares most things. Not the big one." },
             new ShopItem { Id = "noise_maker", Name = "Noise-maker", Kind = ShopKind.Item, ItemId = "noise_maker", Price = 45,

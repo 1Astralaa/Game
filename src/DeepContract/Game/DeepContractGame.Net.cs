@@ -1227,6 +1227,7 @@ namespace DeepContract.Game
             if (_diver.Sprinting) flags |= DiverFlags.Sprinting;
             if (_prey.Prey.GrabbedBy != null) flags |= DiverFlags.Grabbed;
             if (_torch.On) flags |= DiverFlags.TorchOn;
+            if (_diver.OnBoat) flags |= DiverFlags.OnBoat;
             me.Flags = flags;
             me.Position = me.DrawPos = _diver.Position;
             me.Velocity = _diver.Velocity;
@@ -1358,6 +1359,7 @@ namespace DeepContract.Game
                 m.Torch = p.Torch;
                 m.Color = NetConst.SlotColors[i];
                 m.Swim = p.Velocity.Length();
+                m.Standing = p.OnBoat;
             }
         }
 
@@ -1592,5 +1594,7 @@ namespace DeepContract.Game
         public float Torch;
         public Vector3 Color;
         public float Swim;
+        /// <summary>On the boat's deck: drawn upright, walking.</summary>
+        public bool Standing;
     }
 }

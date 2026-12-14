@@ -98,36 +98,36 @@ namespace DeepContract.Game.Creatures
             }
 
             // Shiver swarms on the reef and in the kelp, not right under the boat.
-            for (int k = 0; k < 6 + extra; k++)
+            for (int k = 0; k < 9 + extra; k++)
             {
                 float x = x0 + rng.Range(6f, WorldLayout.RegionSize - 6f), z = z0 + rng.Range(6f, WorldLayout.RegionSize - 6f);
                 float roll = rng.NextFloat();
                 Zone zone = WorldLayout.ZoneAt(x, z);
-                if (zone > Zone.Kelp || roll > 0.5f || x * x + z * z < 18f * 18f) continue;
+                if (zone > Zone.Kelp || roll > 0.6f || x * x + z * z < 18f * 18f) continue;
                 All.Add(new ReefShiver(Ground(world, x, z, 4f), n++));
             }
 
             // Kelp Stranglers in the kelp forest, not inside a wreck.
-            for (int k = 0; k < 15 + extra * 2; k++)
+            for (int k = 0; k < 22 + extra * 2; k++)
             {
                 float x = x0 + rng.Range(4f, WorldLayout.RegionSize - 4f), z = z0 + rng.Range(4f, WorldLayout.RegionSize - 4f);
                 float roll = rng.NextFloat();
-                if (WorldLayout.ZoneAt(x, z) != Zone.Kelp || roll > 0.68f) continue;
+                if (WorldLayout.ZoneAt(x, z) != Zone.Kelp || roll > 0.75f) continue;
                 if (WorldLayout.ProfileX(x, z) < WorldLayout.KelpStartX + 10f) continue;
                 Vector3 root = Ground(world, x, z, 0f);
                 if (world.InWreck(root, 4f)) continue;
                 All.Add(new KelpStrangler(root, n++));
             }
 
-            // A Hull Crawler in each big wreck.
+            // A Hull Crawler in each big wreck, and in half the small ones.
             foreach (var w in region.Wrecks)
-                if (!w.IsSmall) All.Add(new HullCrawler(w, n++));
+                if (!w.IsSmall || rng.NextFloat() < 0.5f) All.Add(new HullCrawler(w, n++));
 
             // And now and then, the thing in the abyss.
             {
                 float x = x0 + rng.Range(16f, WorldLayout.RegionSize - 16f), z = z0 + rng.Range(16f, WorldLayout.RegionSize - 16f);
                 float roll = rng.NextFloat();
-                if (WorldLayout.ProfileX(x, z) > Leviathan.TerritoryX + 70f && roll < 0.45f)
+                if (WorldLayout.ProfileX(x, z) > Leviathan.TerritoryX + 70f && roll < 0.6f)
                 {
                     Vector3 home = new Vector3(x, 0f, z);
                     home.Y = world.Seabed.HeightAt(x, z) + 25f;

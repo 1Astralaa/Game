@@ -8,8 +8,29 @@ namespace DeepContract.Game.Core
     {
         public sealed record Entry(string Version, string Date, string Title, string[] Changes);
 
+        /// <summary>The newest update's version.</summary>
+        public static string Latest => Entries[0].Version;
+
+        /// <summary>How many updates are newer than <paramref name="seen"/> (all of them if it's empty or unknown).</summary>
+        public static int NewerThan(string seen)
+        {
+            for (int i = 0; i < Entries.Length; i++)
+                if (Entries[i].Version == seen) return i;
+            return Entries.Length;
+        }
+
         public static readonly Entry[] Entries =
         {
+            new("0.12", "2026-12-14", "All aboard", new[]
+            {
+                "The boat is bigger again: 28 m long, with a long open work deck.",
+                "Every shift starts on board. Walk around the deck, take the steps down to the dive platform and step off to dive. Swim into the back of the platform to climb out.",
+                "Footsteps on deck, a splash when you go in, the engine idling while you're aboard.",
+                "The sea sounds and the underwater rumble are gone. Out there it's quiet now, apart from your breathing and the odd distant sound you'd rather not place.",
+                "More salvage and more creatures everywhere, and salvage is bigger and easier to spot.",
+                "The Company terminal is now always the same size.",
+                "What's new shows a NEW badge when there's an update you haven't read.",
+            }),
             new("0.11", "2026-12-14", "Tidier menus", new[]
             {
                 "Settings are split into sections: Graphics, Sound, Controls and Gameplay.",

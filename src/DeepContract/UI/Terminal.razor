@@ -23,7 +23,7 @@
                     <div class="note">
                         @(GameState.Deposited >= GameState.Quota
                             ? "Quota met. Further salvage is noted and appreciated in a non-binding way."
-                            : "Hand in salvage at the stern hatch, or send it up in the winch basket. Payment on receipt.")
+                            : "Hand in salvage at the hatch on the dive platform, or send it up in the winch basket. Payment on receipt.")
                     </div>
                     <div class="note dim">The boat leaves at 18:00. At the end of the last day your output is reviewed. Missing the quota ends your employment.</div>
                 </div>
@@ -49,6 +49,7 @@
                         <span class="name">CLOCK OUT · end today's shift</span>
                         <span class="price"></span>
                     </div>
+                    <div class="info">
                     @if (GameState.TerminalIndex >= clockOut)
                     {
                         <div class="blurb">Ends the day now. Salvage in your hands is handed in and the basket is winched up.</div>
@@ -63,6 +64,7 @@
                             <div class="blurb dim">@selStatus</div>
                         }
                     }
+                    </div>
                 </div>
             </div>
 

@@ -8,17 +8,22 @@ namespace DeepContract.Game.Loot
 {
     /// <summary>
     /// Builds one low-poly mesh per item kind, in item space: resting on y = 0, centred
-    /// on x/z, longest side along x. Tiny items are scaled up a little so they can be
-    /// seen and grabbed underwater.
+    /// on x/z, longest side along x. Salvage is drawn at least 1.6× life size (and
+    /// never under half a metre) so it can be seen and grabbed underwater.
     /// </summary>
     public static class ItemMeshes
     {
-        /// <summary>Smallest size (m) an item is drawn at.</summary>
+        /// <summary>Smallest size (m) a tool is drawn at.</summary>
         private const float MinVisibleSize = 0.26f;
+        /// <summary>Salvage is drawn larger than life so it reads from a distance in murky water.</summary>
+        private const float SalvageScale = 1.6f;
+        /// <summary>Smallest size (m) a piece of salvage is drawn at.</summary>
+        private const float MinSalvageSize = 0.5f;
 
         public static float DisplayScale(ItemDef def)
         {
             float max = MathF.Max(def.Size.X, MathF.Max(def.Size.Y, def.Size.Z));
+            if (def.Category == ItemCategory.Salvage) return MathF.Max(SalvageScale, MinSalvageSize / max);
             return MathF.Max(1f, MinVisibleSize / max);
         }
 

@@ -106,6 +106,10 @@ namespace DeepContract.Game.Core
         public string ZoneName = "";
         public float Speed;
         public bool Surfaced = true;
+        /// <summary>Standing on the boat (walking, not swimming).</summary>
+        public bool OnBoat;
+        /// <summary>The local diver's position (for testing).</summary>
+        public Microsoft.Xna.Framework.Vector3 DiverPosition;
         public bool Sprinting;
         public bool TorchOn;
         public float DistanceToBoat;

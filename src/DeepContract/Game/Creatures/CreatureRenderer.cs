@@ -107,8 +107,18 @@ namespace DeepContract.Game.Creatures
                 ref MateView m = ref mates[i];
                 if (!m.Visible || Vector3.DistanceSquared(m.Position, env.CamPos) > maxSq) continue;
                 if (!frustum.Intersects(new BoundingSphere(m.Position, 1.8f))) continue;
-                Vector3 fwd = Rendering.Camera.DirectionFrom(m.Yaw, m.Pitch * 0.6f);
-                Matrix body = Creature.Basis(m.Position, fwd);
+                Matrix body;
+                if (m.Standing)
+                {
+                    // Upright on deck: head at eye height, fins down by the feet, facing where they look.
+                    Vector3 facing = new Vector3(MathF.Sin(m.Yaw), 0f, -MathF.Cos(m.Yaw));
+                    body = Matrix.Identity;
+                    body.Right = Vector3.Up;
+                    body.Up = -facing;
+                    body.Backward = Vector3.Cross(Vector3.Up, -facing);
+                    body.Translation = m.Position - new Vector3(0f, 0.3f, 0f);
+                }
+                else body = Creature.Basis(m.Position, Rendering.Camera.DirectionFrom(m.Yaw, m.Pitch * 0.6f));
                 Part(CreaturePart.DiverBody, body, Vector3.Zero);
                 Part(CreaturePart.DiverStripe, body, m.Color * 0.55f);
                 Part(CreaturePart.DiverLamp, body, m.Torch > 0.05f ? new Vector3(1.6f, 1.5f, 1.2f) * m.Torch : Vector3.Zero);

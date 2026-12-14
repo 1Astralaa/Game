@@ -16,7 +16,7 @@ Written in **C#** with **KNI** (a MonoGame/XNA-compatible framework) compiled to
 - **Five creatures,** each beaten a different way, plus flares, noise-makers, a stun harpoon and sonar to deal with them.
 - **The run:** 12-hour shifts and 3-day contracts. A sarcastic performance review, then harder contracts at new sites until you're let go. Saved runs and a best-runs table.
 - **Co-op for 1–4 players** with a room code: no accounts, no game server.
-- **The boat:** the *Quarterly Outlook*, a 21 m Company dive-support vessel. You climb out onto its stern dive platform, where the salvage hatch and the terminal are.
+- **The boat:** the *Quarterly Outlook*, a 28 m Company dive-support vessel. Every shift starts on its deck. Walk down to the dive platform at the stern, step off to dive, and swim back into the platform to climb aboard.
 - **Sound** synthesised live in the browser: an uneasy title theme, ambience, breathing, a heartbeat, alarms, creature calls and the Company's favourite "ka-ching".
 - **Performance:** Low / Medium / High quality, plus optional automatic resolution to hold 60 FPS.
 
@@ -73,9 +73,9 @@ On first launch the game asks which device you're playing on. After that it swit
 
 | Action | Keyboard & mouse | Controller |
 |---|---|---|
-| Swim | W A S D | Left stick |
+| Swim (walk, on the boat) | W A S D | Left stick |
 | Look | Mouse (the game takes the pointer when you clock in or resume) | Right stick |
-| Ascend / descend | Space / C | A / B |
+| Ascend / descend (jump, on the boat) | Space / C | A / B |
 | Sprint-swim (uses almost twice the air) | Shift | LT or click the left stick |
 | Torch | F | Y |
 | Interact: pick up, hand in, terminal, basket | E | X |
@@ -161,11 +161,11 @@ All the oxygen numbers live in `Game/Oxygen/OxygenTuning.cs` and `DiveGear.cs`. 
 
 ## Salvage, the quota and the shop
 
-- **Salvage** lies all over the seabed: about 65 items across 20 kinds, worth more the deeper you go. The best pieces are inside the four **wrecks**. Each wreck has a hole torn in its side and gaps in the deck to get in through. Every item carries a small blinking yellow Company tag so you can spot it in the dark.
+- **Salvage** lies all over the seabed, across 20 kinds, worth more the deeper you go. It's drawn larger than life (at least 1.6×, never under half a metre) so you can spot it in murky water. The best pieces are inside the **wrecks** (up to 11 in a big one). Each wreck has a hole torn in its side and gaps in the deck to get in through. Every item carries a small blinking yellow Company tag so you can spot it in the dark.
 - **Your hands** hold 4 items. Each has a value and a weight. Weight slows your swimming (to 68% with an 18 kg ship's bell), drags you downwards and makes you breathe faster.
-- **Handing in:** swim to the yellow-and-black hatch in the middle of the dive platform at the boat's stern and press E. You're paid immediately, and the value counts towards your **quota**.
+- **Handing in:** go to the yellow-and-black hatch on the dive platform at the boat's stern (from the water or from the platform) and press E. You're paid immediately, and the value counts towards your **quota**.
 - **The contract:** reach the quota ($600 for contract #1) within 3 days. There's also a **target item** (contract #1: a Ship's Bell, inside one of the wrecks) worth a bonus. See "The run" below for days and reviews.
-- **The terminal** is the yellow kiosk with a green screen on the left (port) side of the dive platform, facing out over the water. Float up to it and press E.
+- **The terminal** is the yellow kiosk with a green screen on the work deck, against the back of the deckhouse on the left (port) side. Walk up to it and press E. It's always the same size on screen, whatever you select.
 
 | Shop item | Price | What it does |
 |---|---|---|
@@ -196,7 +196,7 @@ Starting money is $150. Prices, values and the quota are all in `Game/Company/Sh
 
 - **Title screen:** Continue (if you have a saved run), New run, Play with friends, Settings, How to play, Best runs, What's new (a list of updates: pick one to see what it changed). The first time someone starts a run (or opens "Play with friends"), How to play comes up first, with a "Start diving" button.
 - **A day** is a 12-hour shift, 06:00 to 18:00, which takes 10 real minutes. The clock is in the contract panel (top left). The Company warns you at 16:00 and 17:30, and from 17:00 a red banner counts down to departure.
-- **The boat leaves at 18:00.** If you're floating at the surface within 8 m of its hull, the day ends normally. If not, you're left behind, which counts as a death.
+- **The boat leaves at 18:00.** If you're aboard, or floating at the surface within 8 m of its hull, the day ends normally. If not, you're left behind, which counts as a death.
 - **Clocking out early:** the last row of the terminal ends the day straight away (select it twice to confirm).
 - **End of day:** anything in your hands is handed in automatically, the winch basket is winched up and paid for, air vents refill, and you get a shift report.
 - **After day 3: the performance review.**
@@ -236,11 +236,12 @@ The creature numbers (speeds, senses, damage) live in `Game/Creatures/CreatureTy
 
 There are no audio files. Every sound is synthesised live with the browser's Web Audio API, from oscillators, filtered noise and envelopes (`wwwroot/js/audio-bridge.js`).
 
-- **Ambience:** waves and wind at the surface. Underwater, a rumble and hum that deepen as you go down, with everything muffled more the deeper you are.
+- **Quiet, mostly.** There's no background bed of sea sound. Out on the water you hear yourself (breathing, footsteps on the deck), the boat's diesel idling while you're near it, the creatures, and the sounds below.
+- **Distant sounds:** every half a minute or so (more often the deeper you are), something far away makes a noise: a long moan from something very big, knocking on metal, a sunken hull groaning, a sonar ping that isn't yours, something dragging itself along rock, a heavy thud. Each comes from a random direction through a long, cold reverb. Topside, it's the boat's steel creaking. Underwater, everything is muffled more the deeper you go.
 - **You:** a regulator hiss and a stream of bubbles with every breath (faster when you sprint or panic, silent while you hold your breath). A heartbeat when you're scared or short of air. A beeping gauge below 25% air.
 - **The world:** each creature has its own call and attack sound, positioned left/right and fading with distance. The Leviathan is a sub-bass you feel before you see it. Flares, harpoons, sonar, the winch, the boat's horn (17:00 and departure) and the Company's "ka-ching" when salvage is handed in, including your crewmates' salvage in co-op.
-- **Music:** one track, "Company Hold Music", on the title screen, in the co-op lobby and on the end-of-day screens. It's a slow music box in D minor, played through a long reverb and echo over a low drone, with a tritone that drifts in and out, a deep boom about every 40 seconds and the odd groan from somewhere below. It's generated note by note, so it never loops exactly. The menus play only the music, with no sea under it. Out on the water it's the other way round: no music, only the sea.
-- **Volumes:** Settings → Sound → Master / Effects / Ambience / Music. Sound fades out when the tab is hidden.
+- **Music:** one track, "Company Hold Music", on the title screen, in the co-op lobby and on the end-of-day screens. It's a slow music box in D minor, played through a long reverb and echo over a low drone, with a tritone that drifts in and out, a deep boom about every 40 seconds and the odd groan from somewhere below. It's generated note by note, so it never loops exactly. The menus play only the music. Out on the water there's no music at all.
+- **Volumes:** Settings → Sound → Master / Effects / Ambience (the engine and the distant sounds) / Music. Sound fades out when the tab is hidden.
 - Browsers only start audio after a click, tap or key press. A controller-only player hears nothing until they press a key or click once.
 
 The C# side (`Game/Audio/GameAudio.cs`) mostly watches the game state for changes. So the same code makes the sounds in single player and for every diver in co-op.

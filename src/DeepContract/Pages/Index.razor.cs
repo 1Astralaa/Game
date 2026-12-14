@@ -130,6 +130,10 @@ namespace DeepContract.Pages
         [JSInvokable]
         public static void DebugTime(float hour) => DeepContractGame.RequestHour(hour);
 
+        /// <summary>Testing aid: stands the diver on the boat at (x, z) in boat space. <c>DotNet.invokeMethod('DeepContract', 'DebugBoard', -12, 0, -90)</c></summary>
+        [JSInvokable]
+        public static void DebugBoard(float x, float z, float yawDegrees) => DeepContractGame.RequestBoard(x, z, yawDegrees);
+
         /// <summary>Testing aid: phase, day, clock and money. <c>DotNet.invokeMethod('DeepContract', 'DebugRun')</c></summary>
         [JSInvokable]
         public static string DebugRun() => DeepContractGame.DescribeRun();
