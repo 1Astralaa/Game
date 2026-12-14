@@ -148,6 +148,46 @@ namespace DeepContract.Game.World
         /// <summary>How far in from the side a walking diver can go: the rails along the deck edge.</summary>
         public static float DeckHalfWidthAt(float x) => HalfWidthAt(x) - 0.45f;
 
+        /// <summary>Boarding ladders on both sides of the work deck (x in boat space), each with a gate in the rail.</summary>
+        public static readonly float[] SideLadderX = { -11.65f, -4.15f };
+        private const float GateHalfWidth = 0.5f;
+
+        /// <summary>True if x (boat space) is in one of the rail gates over a side ladder.</summary>
+        public static bool AtGate(float x)
+        {
+            foreach (float lx in SideLadderX) if (MathF.Abs(x - lx) < GateHalfWidth - 0.15f) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Can a surfaced swimmer here (boat space), pushing in <paramref name="wish"/> (boat space),
+        /// climb aboard? At the back of the dive platform, or at one of the side ladders.
+        /// Gives where they end up (eye position on deck) and the point their eyes pass over
+        /// the edge on the way.
+        /// </summary>
+        public static bool TryBoard(Vector3 local, Vector3 wish, bool upHeld, float eyeHeight, out Vector3 to, out Vector3 edge)
+        {
+            if (AtBoardingEdge(local) && (wish.X > 0.25f || upHeld))
+            {
+                float z = MathHelper.Clamp(local.Z, -PlatformHalfWidth + 0.4f, PlatformHalfWidth - 0.4f);
+                to = new Vector3(PlatformAftX + 0.45f, PlatformTop + eyeHeight, z);
+                edge = new Vector3(PlatformAftX - 0.05f, to.Y + 0.25f, z);
+                return true;
+            }
+            foreach (float lx in SideLadderX)
+            {
+                if (MathF.Abs(local.X - lx) > 0.9f) continue;
+                float side = local.Z >= 0f ? 1f : -1f, hw = HalfWidthAt(lx);
+                if (MathF.Abs(local.Z) > hw + 1.4f) continue;
+                if (wish.Z * side > -0.25f && !upHeld) continue;
+                to = new Vector3(lx, MainDeck + eyeHeight, side * (DeckHalfWidthAt(lx) - 0.3f));
+                edge = new Vector3(lx, to.Y + 0.3f, side * (hw + 0.05f));
+                return true;
+            }
+            to = edge = default;
+            return false;
+        }
+
         /// <summary>True if a swimmer here (boat space) is at the back of the dive platform, where you climb out.</summary>
         public static bool AtBoardingEdge(Vector3 local) =>
             local.X > PlatformAftX - 1.4f && local.X < PlatformAftX + 0.3f && MathF.Abs(local.Z) < PlatformHalfWidth - 0.2f;
@@ -240,7 +280,7 @@ namespace DeepContract.Game.World
             new Station(6.0f, 3.45f, -2.5f, 2.1f),
             new Station(8.2f, 2.4f, -2.1f, 2.6f),
             new Station(9.8f, 1.15f, -1.5f, 3.0f),
-            new Station(10.9f, 0.1f, -0.4f, 3.2f),
+            new Station(10.9f, 0.0f, -0.4f, 3.2f),
         };
 
         private const float WaterlineY = 0.0f;
@@ -296,6 +336,12 @@ namespace DeepContract.Game.World
                 }
             }
 
+            // The stem: a solid bar where the two sides meet, keel to the top of the bulwark.
+            {
+                Station st2 = Stations[^1];
+                Shapes.Prism(b, new Vector3(st2.X, st2.Keel - 0.1f, 0f), new Vector3(st2.X, st2.Sheer + 1.0f, 0f), 0.12f, 0.12f, 4, Palette.HullNavy, capTop: true);
+            }
+
             // Rub rails along the sheer.
             for (int i = 0; i < Stations.Length - 2; i++)
             {
@@ -312,10 +358,13 @@ namespace DeepContract.Game.World
                     float w = HalfWidthAt(x) * 0.985f + 0.02f;
                     b.AddBoxFromTo(new Vector3(x - 0.2f, 0.95f, side * w - 0.05f), new Vector3(x + 0.2f, 1.25f, side * w + 0.05f), Palette.Glass);
                 }
-                Vector3 logo = new Vector3(7.3f, 1.55f, side * (HalfWidthAt(7.3f) * 0.97f + 0.05f));
-                b.Transform = Matrix.CreateRotationX(MathHelper.PiOver4) * Matrix.CreateTranslation(logo);
-                b.AddBox(Vector3.Zero, new Vector3(0.1f, 0.95f, 0.95f), Palette.CompanyYellow);
-                b.AddBox(new Vector3(side * 0.02f, 0f, 0f), new Vector3(0.1f, 0.5f, 0.5f), Palette.HullNavy);
+                // A flat diamond lying on the plating, turned to follow the hull as it narrows to the bow.
+                const float lx = 6.6f;
+                Vector3 logo = new Vector3(lx, 1.45f, side * (HalfWidthAt(lx) * 0.975f + 0.03f));
+                float slope = (HalfWidthAt(lx + 0.5f) - HalfWidthAt(lx - 0.5f)) / 1f;
+                b.Transform = Matrix.CreateRotationZ(MathHelper.PiOver4) * Matrix.CreateRotationY(-side * MathF.Atan(slope)) * Matrix.CreateTranslation(logo);
+                b.AddBox(Vector3.Zero, new Vector3(0.8f, 0.8f, 0.06f), Palette.CompanyYellow);
+                b.AddBox(new Vector3(0f, 0f, side * 0.02f), new Vector3(0.42f, 0.42f, 0.06f), Palette.HullNavy);
                 b.Transform = Matrix.Identity;
             }
         }
@@ -415,13 +464,35 @@ namespace DeepContract.Game.World
                     float w = HalfWidthAt(x) - 0.1f, y = SheerAt(x);
                     b.AddBoxFromTo(new Vector3(x - 0.05f, y, side * w - 0.05f), new Vector3(x + 0.05f, y + 1.1f, side * w + 0.05f), Palette.HullWhite);
                 }
-                Vector3 r0 = new Vector3(railX0, MainDeck, side * (HalfWidthAt(railX0) - 0.1f));
-                Vector3 r1 = new Vector3(railX1, SheerAt(railX1), side * (HalfWidthAt(railX1) - 0.1f));
-                Vector3 rm = new Vector3(-13.5f, MainDeck, side * (HalfWidthAt(-13.5f) - 0.1f));
-                foreach (float h in new[] { 1.1f, 0.55f })
+                // The rail bars, broken by a gate over each side ladder.
+                var breaks = new System.Collections.Generic.List<(float x, bool gap)> { (railX0, false), (-13.5f, false) };
+                foreach (float lx in SideLadderX) { breaks.Add((lx - GateHalfWidth, true)); breaks.Add((lx + GateHalfWidth, false)); }
+                breaks.Add((railX1, false));
+                for (int k = 0; k < breaks.Count - 1; k++)
                 {
-                    Shapes.Prism(b, r0 + new Vector3(0f, h, 0f), rm + new Vector3(0f, h, 0f), 0.045f, 0.045f, 4, Palette.HullWhite);
-                    Shapes.Prism(b, rm + new Vector3(0f, h, 0f), r1 + new Vector3(0f, h, 0f), 0.045f, 0.045f, 4, Palette.HullWhite);
+                    if (breaks[k].gap) continue;
+                    float xa = breaks[k].x, xb = breaks[k + 1].x;
+                    Vector3 ra = new Vector3(xa, SheerAt(xa), side * (HalfWidthAt(xa) - 0.1f));
+                    Vector3 rb = new Vector3(xb, SheerAt(xb), side * (HalfWidthAt(xb) - 0.1f));
+                    foreach (float h in new[] { 1.1f, 0.55f })
+                        Shapes.Prism(b, ra + new Vector3(0f, h, 0f), rb + new Vector3(0f, h, 0f), 0.045f, 0.045f, 4, Palette.HullWhite);
+                }
+                // Gate posts and the side ladders down the hull into the water.
+                foreach (float lx in SideLadderX)
+                {
+                    float hw = HalfWidthAt(lx);
+                    foreach (float gx in new[] { lx - GateHalfWidth, lx + GateHalfWidth })
+                        b.AddBoxFromTo(new Vector3(gx - 0.05f, MainDeck, side * (hw - 0.1f) - 0.05f), new Vector3(gx + 0.05f, MainDeck + 1.25f, side * (hw - 0.1f) + 0.05f), Palette.CompanyYellow);
+                    float zo = side * (hw + 0.12f);
+                    for (int r = -1; r <= 1; r += 2)
+                    {
+                        b.AddBoxFromTo(new Vector3(lx + r * 0.3f - 0.035f, -1.6f, zo - 0.04f), new Vector3(lx + r * 0.3f + 0.035f, MainDeck + 0.9f, zo + 0.04f), Palette.CompanyYellow);
+                        // Stand-offs to the hull plating.
+                        foreach (float y in new[] { -0.8f, 1.2f })
+                            b.AddBoxFromTo(new Vector3(lx + r * 0.3f - 0.03f, y, MathF.Min(zo, side * (hw - 0.1f)) - 0.01f), new Vector3(lx + r * 0.3f + 0.03f, y + 0.06f, MathF.Max(zo, side * (hw - 0.1f)) + 0.01f), Palette.DarkMetal);
+                    }
+                    for (float y = -1.45f; y < MainDeck; y += 0.4f)
+                        b.AddBoxFromTo(new Vector3(lx - 0.3f, y, zo - 0.04f), new Vector3(lx + 0.3f, y + 0.06f, zo + 0.04f), Palette.CompanyYellow);
                 }
                 // A stern rail either side of the steps.
                 float sz = side * (HalfWidthAt(SternX) - 0.1f);
@@ -634,7 +705,8 @@ namespace DeepContract.Game.World
         /// <summary>Yellow anchor line from the bow down to the seabed: a handy "way home" marker.</summary>
         private void BuildAnchorLine(MeshBuilder b, Seabed seabed)
         {
-            Vector3 bow = new Vector3(10.4f, 2.4f, 0f);
+            // Out over the stem head, where the windlass leads it.
+            Vector3 bow = new Vector3(10.95f, 3.3f, 0f);
             Vector3 anchorWorld = Position + new Vector3(34f, 0f, 4f);
             anchorWorld.Y = seabed.HeightAt(anchorWorld.X, anchorWorld.Z);
             Vector3 anchor = anchorWorld - Position;

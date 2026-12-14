@@ -21,6 +21,19 @@ namespace DeepContract.Game.Loot
         /// <summary>Region salvage ids start here (tools count up from 1, far below).</summary>
         private const int RegionIdBase = 0x01000000;
         private const int IdsPerRegion = 192;
+
+        /// <summary>Within this distance of the boat the seabed has been picked over: less loose salvage.</summary>
+        private const float NearBoatRadius = 90f;
+
+        /// <summary>
+        /// Salvage is worth more the further it is from the boat: full price out to 60 m,
+        /// then rising steadily to 2.5 times at about 660 m and beyond. Exploring pays.
+        /// </summary>
+        public static float DistanceBonus(Vector3 p)
+        {
+            float d = MathF.Sqrt(p.X * p.X + p.Z * p.Z);
+            return 1f + Math.Clamp((d - 60f) / 400f, 0f, 1.5f);
+        }
         private const int TargetIdOffset = 176;
 
         public readonly List<WorldItem> Items = new List<WorldItem>(256);
@@ -116,6 +129,9 @@ namespace DeepContract.Game.Loot
                 Zone zone = WorldLayout.ZoneAt(x, z);
                 if (roll > LooseDensity[(int)zone]) continue;
                 if (MathF.Abs(x) < 10f && MathF.Abs(z) < 8f) continue;
+                // Picked over near the boat: the further out, the more there is (up to the zone's usual amount at 90 m).
+                float fromBoat = MathF.Sqrt(x * x + z * z);
+                if (fromBoat < NearBoatRadius && rng.NextFloat() > 0.3f + 0.7f * fromBoat / NearBoatRadius) continue;
                 Vector3 p = new Vector3(x, world.Seabed.HeightAt(x, z), z);
                 if (world.InWreck(p, 1.5f)) continue;
                 ItemDef def = PickDef(ref rng, zone, inWreck: false);
@@ -207,7 +223,8 @@ namespace DeepContract.Game.Loot
             {
                 Id = id,
                 Def = def,
-                Value = rng.RangeInt(def.MinValue, def.MaxValue + 1),
+                Value = def == _target ? rng.RangeInt(def.MinValue, def.MaxValue + 1)
+                      : (int)MathF.Round(rng.RangeInt(def.MinValue, def.MaxValue + 1) * DistanceBonus(position)),
                 State = _collected.Contains(id) ? ItemState.Deposited : ItemState.InWorld,
                 Position = position,
                 Yaw = rng.Angle(),

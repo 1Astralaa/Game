@@ -49,7 +49,8 @@ namespace DeepContract.Game.Player
         private bool _airborne;
         /// <summary>Climbing the ladder out of the water: progress 0..1 (negative when not climbing).</summary>
         private float _climb = -1f;
-        private Vector3 _climbFrom, _climbTo;
+        private Vector3 _climbFrom, _climbTo, _climbEdge;
+        private float _climbTime = ClimbTime;
         /// <summary>Climbing the ladder out of the water right now.</summary>
         public bool Climbing => _climb >= 0f;
         /// <summary>Distance walked, for footsteps.</summary>
@@ -194,15 +195,18 @@ namespace DeepContract.Game.Player
             world.Colliders.Resolve(ref Position, Radius, ref Velocity);
             world.Boat.Resolve(ref Position, Radius, ref Velocity);
 
-            // --- Climbing out: swim into the back of the dive platform ---
+            // --- Climbing out: swim into the back of the dive platform, or a side ladder ---
             if (Surfaced && !_airborne && GrabAnchor == null)
             {
                 Vector3 l = Vector3.Transform(Position, world.Boat.Inverse);
                 Vector3 wishLocal = Vector3.TransformNormal(wish, world.Boat.Inverse);
-                if (Boat.AtBoardingEdge(l) && (wishLocal.X > 0.25f || input.Move.Y > 0.5f))
+                if (Boat.TryBoard(l, wishLocal, input.Move.Y > 0.5f, EyeHeight, out Vector3 to, out Vector3 edge))
                 {
                     _climbFrom = l;
-                    _climbTo = new Vector3(Boat.PlatformAftX + 0.45f, Boat.PlatformTop + EyeHeight, MathHelper.Clamp(l.Z, -Boat.PlatformHalfWidth + 0.4f, Boat.PlatformHalfWidth - 0.4f));
+                    _climbTo = to;
+                    _climbEdge = edge;
+                    // Taller climbs take longer: about a second onto the platform, 1.6 s up the side.
+                    _climbTime = 0.7f + 0.33f * MathF.Max(0f, to.Y - l.Y);
                     _climb = 0f;
                 }
             }
@@ -223,13 +227,19 @@ namespace DeepContract.Game.Player
         /// <summary>Hauling yourself up the ladder onto the dive platform.</summary>
         private void UpdateClimb(float dt, Boat boat)
         {
-            _climb = MathF.Min(1f, _climb + dt / ClimbTime);
-            float t = _climb * _climb * (3f - 2f * _climb);
-            // Up first, then over the edge.
-            Vector3 p = new Vector3(
-                MathHelper.Lerp(_climbFrom.X, _climbTo.X, MathF.Max(0f, (t - 0.4f) / 0.6f)),
-                MathHelper.Lerp(_climbFrom.Y, _climbTo.Y, MathF.Min(1f, t / 0.7f)),
-                MathHelper.Lerp(_climbFrom.Z, _climbTo.Z, t));
+            _climb = MathF.Min(1f, _climb + dt / _climbTime);
+            // Eased in and out, along a curve: up the ladder close to the hull, over the
+            // edge, and down onto your feet, with no corners in the path.
+            float t = _climb * _climb * _climb * (_climb * (_climb * 6f - 15f) + 10f);
+            Vector3 p0 = _climbFrom, p3 = _climbTo, p2 = _climbEdge;
+            Vector3 p1 = new Vector3(
+                MathHelper.Lerp(p2.X, p0.X, 0.25f),
+                MathHelper.Lerp(p0.Y, p2.Y, 0.85f),
+                MathHelper.Lerp(p2.Z, p0.Z, 0.25f));
+            float u = 1f - t;
+            Vector3 p = u * u * u * p0 + 3f * u * u * t * p1 + 3f * u * t * t * p2 + t * t * t * p3;
+            // A gentle hand-over-hand rhythm on the way up (none with reduced motion).
+            if (!ReduceMotion) p.Y += MathF.Sin(_climb * MathF.PI * 4f) * 0.035f * (1f - _climb);
             Position = Vector3.Transform(p, boat.World);
             Velocity = Vector3.Zero;
             Surfaced = true;
@@ -279,7 +289,8 @@ namespace DeepContract.Game.Player
             }
             if (_local.X >= Boat.SternX - 0.05f && feet > Boat.MainDeck - 0.3f)
             {
-                float limit = Boat.DeckHalfWidthAt(_local.X);
+                // The rails stop you, except at the gates over the side ladders: step through to jump in.
+                float limit = Boat.AtGate(_local.X) ? Boat.DeckHalfWidthAt(_local.X) + 2f : Boat.DeckHalfWidthAt(_local.X);
                 if (_local.X > 10.2f) { _local.X = 10.2f; _localVel.X = MathF.Min(_localVel.X, 0f); }
                 if (_local.Z > limit) { _local.Z = limit; _localVel.Z = MathF.Min(_localVel.Z, 0f); }
                 if (_local.Z < -limit) { _local.Z = -limit; _localVel.Z = MathF.Max(_localVel.Z, 0f); }

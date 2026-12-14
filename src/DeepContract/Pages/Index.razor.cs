@@ -114,6 +114,10 @@ namespace DeepContract.Pages
         [JSInvokable]
         public static string DebugCreatures() => DeepContractGame.DescribeCreatures();
 
+        /// <summary>Testing aid: gives the run a shop upgrade (e.g. 'belt').</summary>
+        [JSInvokable]
+        public static void DebugOwn(string id) => DeepContractGame.RequestOwn(id);
+
         /// <summary>Testing aid: moves creature number <c>index</c> (and its home) to a point.</summary>
         [JSInvokable]
         public static void DebugMoveCreature(int index, float x, float y, float z)

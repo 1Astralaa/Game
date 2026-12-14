@@ -67,8 +67,12 @@ namespace DeepContract.Game.Loot
 
 
         /// <summary>Runs every frame. <paramref name="active"/> is false while dead or in a menu.</summary>
+        /// <summary>Tool-belt slots come from the shop (shared by the crew in co-op).</summary>
+        public void RefreshBelt() => Inventory.BeltSlots = Run.Owns("belt2") ? 2 : Run.Owns("belt") ? 1 : 0;
+
         public void Update(float dt, bool active, InputManager input, DiverController diver, Camera camera, GameWorld world)
         {
+            RefreshBelt();
             Items.Update(dt, world);
             // Only the host (or a solo diver) gets paid for a basket; crew members just watch it rise.
             if (Items.Basket.Update(dt, world.Seabed, world.Colliders, world.Boat) && (Net == null || Net.Authority))
@@ -81,7 +85,7 @@ namespace DeepContract.Game.Loot
             if (active)
             {
                 if (input.SlotPressed >= 0) Inventory.Select(input.SlotPressed);
-                if (input.SlotCycle != 0) Inventory.Select(Inventory.Active + input.SlotCycle);
+                if (input.SlotCycle != 0) Inventory.Cycle(input.SlotCycle);
 
                 FindTarget(camera, world, diver);
                 if (input.InteractPressed && !InteractBlocked) Interact(diver);
@@ -193,7 +197,7 @@ namespace DeepContract.Game.Loot
                 case InteractKind.PickUp:
                     if (Net != null)
                     {
-                        if (!Inventory.HasFreeSlot) { _state.ShowToast(Memos.HandsFull); return; }
+                        if (!Inventory.HasRoomFor(TargetItem)) { _state.ShowToast(Memos.HandsFull); return; }
                         Net.PickUp(TargetItem.Id);
                         Audio.Sfx.Play(Audio.SfxId.PickUp);
                         _promptKey = -1;
@@ -604,8 +608,8 @@ namespace DeepContract.Game.Loot
         /// <summary>Buys a shop item. Returns a message for the terminal.</summary>
         public string Buy(int index)
         {
-            if (Net != null) return Net.Buy(index, Inventory.HasFreeSlot);
-            return BuyFor(MySlot, index, Inventory.HasFreeSlot);
+            if (Net != null) return Net.Buy(index, Inventory.HasRoomForTool);
+            return BuyFor(MySlot, index, Inventory.HasRoomForTool);
         }
 
         /// <summary>

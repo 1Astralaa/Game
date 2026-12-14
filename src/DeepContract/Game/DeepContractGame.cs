@@ -138,6 +138,52 @@ namespace DeepContract.Game
         /// <summary>Creatures for testing ("kind, x, y, z, state" per line).</summary>
         public static string DescribeCreatures() => _currentCreatures?.Describe() ?? "";
 
+        /// <summary>
+        /// The boat marker on the HUD: over the top of the mast when it's in view, otherwise on
+        /// the edge of the screen pointing the way. Hidden when you're aboard or right beside it.
+        /// </summary>
+        private void PublishBoatMarker()
+        {
+            float dist = _world.Boat.DistanceTo(_diver.Position);
+            _state.BoatMarkVisible = !_diver.OnBoat && !_diver.Climbing && !_oxygen.Dead && dist > 25f;
+            if (!_state.BoatMarkVisible) return;
+            Vector3 mast = Vector3.Transform(new Vector3(-1f, 12.5f, 0f), _world.Boat.World);
+            _state.BoatMarkDist = (int)dist;
+            Vector3 v = Vector3.Transform(mast, _camera.View);
+            Vector4 clip = Vector4.Transform(new Vector4(mast, 1f), _camera.View * _camera.Projection);
+            if (v.Z < -0.2f && clip.W > 0.01f)
+            {
+                float x = clip.X / clip.W, y = clip.Y / clip.W;
+                if (x > -0.94f && x < 0.94f && y > -0.88f && y < 0.88f)
+                {
+                    _state.BoatMarkEdge = false;
+                    _state.BoatMarkX = (x * 0.5f + 0.5f) * 100f;
+                    _state.BoatMarkY = (0.5f - y * 0.5f) * 100f;
+                    return;
+                }
+            }
+            // Off screen or behind you: slide round the edge in the boat's direction.
+            float dx = v.X, dy = v.Y;
+            if (v.Z > 0f && MathF.Abs(dx) < 0.01f) dx = 0.01f; // straight behind: pick a side
+            float len = MathF.Max(MathF.Abs(dx) / 0.92f, MathF.Abs(dy) / 0.84f);
+            if (len < 1e-4f) { dx = 0f; dy = -1f; len = 1f / 0.84f; }
+            float ex = dx / len, ey = dy / len;
+            _state.BoatMarkEdge = true;
+            // Keep clear of the HUD panels in the corners: along the sides, between the
+            // depth gauge and the air panel; along the top and bottom, between the panels.
+            _state.BoatMarkX = MathHelper.Clamp((ex * 0.5f + 0.5f) * 100f, 3f, 97f);
+            _state.BoatMarkY = MathHelper.Clamp((0.5f - ey * 0.5f) * 100f, 46f, 80f);
+            // In front but off the top or bottom: point at it. To the side or behind: point the way to turn.
+            _state.BoatMarkAngle = v.Z < 0f && MathF.Abs(dx) < MathF.Abs(dy) ? MathHelper.ToDegrees(MathF.Atan2(dx, dy)) : dx < 0f ? -90f : 90f;
+        }
+
+        /// <summary>Gives the run a shop upgrade for free (testing aid).</summary>
+        public static void RequestOwn(string id)
+        {
+            int i = Company.ShopCatalog.IndexOf(id);
+            if (i >= 0 && _currentSalvage != null) _currentSalvage.Run.Owned[i] = true;
+        }
+
         /// <summary>Moves a creature (and its home) somewhere (testing aid).</summary>
         public static void MoveCreature(int index, Vector3 to)
         {
@@ -300,6 +346,7 @@ namespace DeepContract.Game
                 settings.Quality = (QualityLevel)(((int)settings.Quality + 1) % 3);
                 _state.SaveSettings();
             }
+            UpdateMap(dt, gameplay);
 
             bool wasClimbing = _diver.Climbing;
             _diver.ReduceMotion = settings.ReduceMotion;
@@ -825,6 +872,7 @@ namespace DeepContract.Game
             _state.CreaturesDrawn = _renderer.CreaturesDrawn;
             PublishCreatures();
             PublishCrew();
+            PublishBoatMarker();
             _audio.Update(MathF.Min((float)gameTime.ElapsedGameTime.TotalSeconds, 0.1f), _camera, _creatures);
         }
 
@@ -875,6 +923,7 @@ namespace DeepContract.Game
             _state.TargetBonus = c.TargetBonus;
 
             var inv = _salvage.Inventory;
+            _state.BeltSlots = inv.BeltSlots;
             for (int i = 0; i < Inventory.SlotCount; i++)
             {
                 WorldItem it = inv[i];
@@ -927,7 +976,7 @@ namespace DeepContract.Game
                 if (_state.ShopStatus.Length != ShopCatalog.All.Length)
                     _state.ShopStatus = new string[ShopCatalog.All.Length];
                 for (int i = 0; i < ShopCatalog.All.Length; i++)
-                    _state.ShopStatus[i] = run.CannotBuy(i, inv.HasFreeSlot);
+                    _state.ShopStatus[i] = run.CannotBuy(i, inv.HasRoomForTool);
             }
         }
 

@@ -58,6 +58,7 @@ namespace DeepContract.Game
                 _world?.Dispose();
                 _state.WorldSeed = seed;
                 _world = new GameWorld(seed);
+                ClearChart();
                 _world.Build(GraphicsDevice, QualityProfile.For(_state.Settings.Quality).DrawDistance + 30f);
                 if (first) _renderer = new WorldRenderer(GraphicsDevice, _world);
                 else _renderer.SetWorld(_world);
@@ -142,6 +143,7 @@ namespace DeepContract.Game
                 BuildSite(save.SiteSeed);
                 // Item ids changed in version 3 (more salvage per region), so older lists no longer match.
                 if (save.Version >= 4) _salvage.MarkCollected(save.CollectedItemIds);
+                _salvage.RefreshBelt();
                 foreach (var t in save.Tools)
                 {
                     try
@@ -170,6 +172,9 @@ namespace DeepContract.Game
         // ---------- Days ----------
 
         /// <summary>Morning: diver at the boat with a full tank, vents full, creatures reset, clock at 06:00.</summary>
+        /// <summary>The quota before the Company raised it at the end of yesterday (0 = it didn't).</summary>
+        private int _quotaRevisedFrom;
+
         private void StartDay(bool save = true)
         {
             var run = _salvage.Run;
@@ -185,8 +190,15 @@ namespace DeepContract.Game
             run.EarnedAtDayStart = run.TotalEarned;
             _state.Phase = GamePhase.Diving;
             _state.ShiftNotStarted = true;
+            _state.MapOpen = false;
             _state.TerminalOpen = false;
-            _state.ShowToast($"Day {run.Contract.Day} of {run.Contract.DaysTotal}. {Memos.Pick(Memos.DayStart, _memoCounter++)} The boat leaves at 18:00.");
+            if (_quotaRevisedFrom > 0)
+            {
+                _state.ShowToast($"Day {run.Contract.Day} of {run.Contract.DaysTotal}. Quota revised: ${_quotaRevisedFrom} is now ${run.Contract.Quota}. The boat leaves at 18:00.", urgent: true);
+                _quotaRevisedFrom = 0;
+            }
+            else
+                _state.ShowToast($"Day {run.Contract.Day} of {run.Contract.DaysTotal}. {Memos.Pick(Memos.DayStart, _memoCounter++)} The boat leaves at 18:00.");
             if (save) SaveRun();
             BroadcastSite();
         }
@@ -227,6 +239,13 @@ namespace DeepContract.Game
 
             run.Contract.DaysLeft--;
             run.DaysDived++;
+            // Quota met with days to spare: the Company moves the goalposts.
+            int oldQuota = run.Contract.ReviseIfMetEarly();
+            if (oldQuota > 0)
+            {
+                extra += $" {Memos.QuotaRevised(oldQuota, run.Contract.Quota)}";
+                _quotaRevisedFrom = oldQuota;
+            }
             _state.TerminalOpen = false;
             _state.DayEndTitle = title;
             _state.DayEndReason = reason + extra;

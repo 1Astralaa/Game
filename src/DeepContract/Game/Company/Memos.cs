@@ -73,6 +73,10 @@ namespace DeepContract.Game.Company
         public const string Grabbed = "Something has your leg. MASH interact to break free.";
         public const string BrokeFree = "You tore free.";
         public const string Clawed = "Hull Crawler! Light scares it off.";
+        /// <summary>The quota was met early, so it went up.</summary>
+        public static string QuotaRevised(int from, int to) =>
+            $"QUOTA REVISED: you met it early, so the Company has raised it from ${from} to ${to}. Congratulations on your new target.";
+
         public const string GraceOver = "The water's waking up. Mind the wildlife.";
         public const string LeviathanNear = "Something very large is nearby. Stay quiet.";
         public const string LeviathanHunting = "IT HEARD YOU. Go quiet or throw a noise-maker.";

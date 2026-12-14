@@ -57,6 +57,10 @@ namespace DeepContract.Game.Company
                 Blurb = "Shows salvage, vents and creatures within 60 m for a few seconds. Very loud." },
             new ShopItem { Id = "scooter", Name = "DPV Scooter", Kind = ShopKind.Item, ItemId = "scooter", Price = 400,
                 Blurb = "Hold Use to be dragged along at 7 m/s. 90 s battery, charges at the boat." },
+            new ShopItem { Id = "belt", Name = "Tool Belt", Kind = ShopKind.Upgrade, Price = 120,
+                Blurb = "An extra slot at your side for tools (key 5). Keeps your hands free for salvage. The whole crew gets one." },
+            new ShopItem { Id = "belt2", Name = "Tool Belt II", Kind = ShopKind.Upgrade, Price = 260, Requires = "belt",
+                Blurb = "A second tool slot on the belt (key 6). More pouches, same dignity." },
         };
 
         static ShopCatalog()

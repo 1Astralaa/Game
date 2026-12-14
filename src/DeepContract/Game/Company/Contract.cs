@@ -51,5 +51,22 @@ namespace DeepContract.Game.Company
         }
 
         public static Contract First() => For(1);
+
+        /// <summary>How much the quota rises for each day still to go when it's met early (a share of the contract's original quota).</summary>
+        public const float RevisionPerDay = 0.4f;
+
+        /// <summary>
+        /// Met the quota with days to spare? Then the Company raises it, so every day of the
+        /// contract counts: what you've handed in, plus 40% of the original quota for each
+        /// day still to go. Returns the old quota, or 0 if nothing changed.
+        /// </summary>
+        public int ReviseIfMetEarly()
+        {
+            if (DaysLeft <= 0 || !QuotaMet) return 0;
+            int old = Quota;
+            float raised = Deposited + For(Number).Quota * RevisionPerDay * DaysLeft;
+            Quota = (int)MathF.Ceiling(raised / 50f) * 50;
+            return old;
+        }
     }
 }

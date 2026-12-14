@@ -1,0 +1,119 @@
+@implements IDisposable
+@inject GameStateService GameState
+
+@* The map screen: the Company's depth chart around you (north up) with the boat, the crew,
+   and the wrecks and air vents found so far. M / D-pad up toggles it, Z / D-pad down zooms.
+   The world doesn't stop while it's open. *@
+
+@if (GameState.InShift && GameState.ShowMapButton)
+{
+    <button class="map-btn" @onclick="Toggle">MAP</button>
+}
+@if (GameState.InShift && GameState.MapOpen && GameState.MapImage.Length > 0)
+{
+    <div class="map-wrap">
+        <div class="dc-panel map-panel">
+            <div class="dc-head">SURVEY CHART <span class="sub">@Span(GameState.MapSpan) across · contours every @GameState.MapContour.ToString("0") m</span></div>
+            <div class="chart">
+                <img src="@GameState.MapImage" alt="Depth chart" draggable="false" />
+                <svg viewBox="0 0 100 100" preserveAspectRatio="none" class="grid">
+                    @foreach (var gx in GameState.MapGridX)
+                    {
+                        <line x1="@F(gx)" y1="0" x2="@F(gx)" y2="100" />
+                    }
+                    @foreach (var gy in GameState.MapGridY)
+                    {
+                        <line x1="0" y1="@F(gy)" x2="100" y2="@F(gy)" />
+                    }
+                </svg>
+                @foreach (var m in GameState.MapMarks)
+                {
+                    <div class="mark @Kind(m.Kind) @(m.Clamped ? "clamped" : "")" style="left:@F(m.X)%;top:@F(m.Y)%;@(m.Css != null ? "--c:" + m.Css + ";" : "")">
+                        @switch (m.Kind)
+                        {
+                            case MapMarkKind.Me:
+                                <span class="icon" style="transform:rotate(@F(m.Angle)deg)">▲</span>
+                                break;
+                            case MapMarkKind.Boat:
+                                <span class="icon">⛴</span>
+                                break;
+                            case MapMarkKind.Wreck:
+                                <span class="icon">✕</span>
+                                break;
+                            case MapMarkKind.Vent:
+                                <span class="icon">◦</span>
+                                break;
+                            default:
+                                <span class="icon">●</span>
+                                break;
+                        }
+                        @if (m.Kind != MapMarkKind.Vent)
+                        {
+                            <span class="label">@m.Label</span>
+                        }
+                    </div>
+                }
+                <div class="north">N ▲</div>
+                <div class="scale" style="width:@F(GameState.MapGridStep / GameState.MapSpan * 100f)%"><span>@GameState.MapGridStep.ToString("0") m</span><span class="bar"></span></div>
+            </div>
+            <div class="legend">
+                <span><b class="k me">▲</b> you</span>
+                <span><b class="k boat">⛴</b> boat</span>
+                <span><b class="k wreck">✕</b> wreck found</span>
+                <span><b class="k vent">◦</b> air vent found</span>
+                @if (GameState.Coop)
+                {
+                    <span><b class="k crew">●</b> crew</span>
+                }
+            </div>
+            <div class="dc-note">
+                <span class="zoom" @onclick="Zoom">@Hint</span>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private System.Threading.Timer _timer;
+    private int _seen = -1;
+    private bool _wasOpen;
+
+    private static string F(float v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+    private static string Span(float m) => m >= 1000f ? (m / 1000f).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " km" : m.ToString("0") + " m";
+
+    private static string Kind(MapMarkKind k) => k switch
+    {
+        MapMarkKind.Me => "me",
+        MapMarkKind.Boat => "boat",
+        MapMarkKind.Crew => "crew",
+        MapMarkKind.Wreck => "wreck",
+        _ => "vent",
+    };
+
+    private string Hint => GameState.ActiveDevice switch
+    {
+        InputDevice.Gamepad => "D-pad ↓ zoom · D-pad ↑ close",
+        InputDevice.Touch => "Tap here to zoom · MAP to close",
+        _ => "Z zoom · M close",
+    };
+
+    private void Toggle() => GameState.MapOpen = !GameState.MapOpen;
+
+    private void Zoom() => GameState.MapZoom = (GameState.MapZoom + 1) % GameStateService.MapSpans.Length;
+
+    protected override void OnInitialized()
+    {
+        _timer = new System.Threading.Timer(_ =>
+        {
+            bool open = GameState.MapOpen && GameState.InShift;
+            if (open != _wasOpen || (open && GameState.MapVersion != _seen))
+            {
+                _wasOpen = open;
+                _seen = GameState.MapVersion;
+                InvokeAsync(StateHasChanged);
+            }
+        }, null, 100, 100);
+    }
+
+    public void Dispose() => _timer?.Dispose();
+}

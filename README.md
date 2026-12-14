@@ -16,7 +16,8 @@ Written in **C#** with **KNI** (a MonoGame/XNA-compatible framework) compiled to
 - **Five creatures,** each beaten a different way, plus flares, noise-makers, a stun harpoon and sonar to deal with them.
 - **The run:** 12-hour shifts and 3-day contracts. A sarcastic performance review, then harder contracts at new sites until you're let go. Saved runs and a best-runs table.
 - **Co-op for 1–4 players** with a room code: no accounts, no game server.
-- **The boat:** the *Quarterly Outlook*, a 28 m Company dive-support vessel. Every shift starts on its deck. Walk down to the dive platform at the stern, step off to dive, and swim back into the platform to climb aboard.
+- **The boat:** the *Quarterly Outlook*, a 28 m Company dive-support vessel. Every shift starts on its deck. Walk down to the dive platform at the stern and step off to dive, or jump in through one of the gates in the side rails. Climb back aboard by swimming into the back of the platform or into one of the four yellow ladders on the sides (two each side). A yellow **BOAT** marker on screen shows where it is and how far, even from far away.
+- **The map:** M (D-pad up, or the MAP button on touch screens) opens a survey chart around you, north up, coloured by depth with contour lines. It marks you, the boat, your crew, and every wreck and air vent you've come across. Z (D-pad down) zooms between 240 m, 600 m and 1.5 km across. The world keeps going while it's open.
 - **Sound** synthesised live in the browser: an uneasy title theme, ambience, breathing, a heartbeat, alarms, creature calls and the Company's favourite "ka-ching".
 - **Performance:** Low / Medium / High quality, plus optional automatic resolution to hold 60 FPS.
 
@@ -82,7 +83,8 @@ On first launch the game asks which device you're playing on, then how much the 
 | Drop the item in your hand | Q | RB |
 | Use the item in your hand (canister, scooter, basket, flare, noise-maker, harpoon, sonar) | Left click | RT |
 | Break free when something grabs you | Mash E | Mash X |
-| Inventory slots | 1–4 or mouse wheel | D-pad left / right |
+| Inventory slots (5–6 are the tool belt, once bought) | 1–6 or mouse wheel | D-pad left / right |
+| Map / zoom the map | M / Z | D-pad up / down |
 | Pause (settings, help, quit) | Esc | Start / Menu |
 | Menus | Arrow keys or W/S, A/D or ←/→ to change a setting, Enter to choose, Esc to go back, or the mouse | D-pad or left stick, A to choose, B to go back |
 | Terminal | W/S or arrows, Enter to buy, E to close | D-pad, A to buy, B to close |
@@ -123,6 +125,7 @@ Look speed follows **Settings → Controls → Mouse sensitivity**.
 | Press Use once (handy if pointer lock is awkward) | `DotNet.invokeMethod('DeepContract', 'DebugUse')` |
 | Set the shift clock (e.g. 17.9 = 17:54) | `DotNet.invokeMethod('DeepContract', 'DebugTime', 17.9)` |
 | Count money towards the quota | `DotNet.invokeMethod('DeepContract', 'DebugQuota', 900)` |
+| Give the run a shop upgrade for free | `DotNet.invokeMethod('DeepContract', 'DebugOwn', 'belt')` |
 | Show the run state (phase, day, hour, quota...) | `DotNet.invokeMethod('DeepContract', 'DebugRun')` |
 | Don't pause when the pointer isn't locked | `DotNet.invokeMethod('DeepContract', 'DebugNoPause', true)` |
 | Co-op: your role, slot and where each crewmate is | `DotNet.invokeMethod('DeepContract', 'DebugCrew')` |
@@ -161,10 +164,10 @@ All the oxygen numbers live in `Game/Oxygen/OxygenTuning.cs` and `DiveGear.cs`. 
 
 ## Salvage, the quota and the shop
 
-- **Salvage** lies all over the seabed, across 20 kinds, worth more the deeper you go. It's drawn larger than life (at least 2×, never under 70 cm) so you can spot it in murky water. The best pieces are inside the **wrecks** (up to 14 in a big one, 8 in a small one). Each wreck has a hole torn in its side and gaps in the deck to get in through. Every item carries a small blinking yellow Company tag so you can spot it in the dark.
-- **Your hands** hold 4 items. Each has a value and a weight. Weight slows your swimming (to 68% with an 18 kg ship's bell), drags you downwards and makes you breathe faster.
+- **Salvage** lies all over the seabed, across 20 kinds, worth more the deeper you go and the further from the boat you find it: full price within 60 m, rising to 2.5 times at about 660 m. Within 90 m of the boat the seabed has been picked over, so there's less of it there. It's drawn larger than life (at least 2×, never under 70 cm) so you can spot it in murky water. The best pieces are inside the **wrecks** (up to 14 in a big one, 8 in a small one). Each wreck has a hole torn in its side and gaps in the deck to get in through. Every item carries a small blinking yellow Company tag so you can spot it in the dark.
+- **Your hands** hold 4 items. A **tool belt** from the shop adds one or two slots off to the side that hold only tools (flares, harpoon, sonar...), so your hands stay free for salvage. Tools you buy or pick up go on the belt first. Each has a value and a weight. Weight slows your swimming (to 68% with an 18 kg ship's bell), drags you downwards and makes you breathe faster.
 - **Handing in:** go to the yellow-and-black hatch on the dive platform at the boat's stern (from the water or from the platform) and press E. You're paid immediately, and the value counts towards your **quota**.
-- **The contract:** reach the quota ($600 for contract #1) within 3 days. There's also a **target item** (contract #1: a Ship's Bell, inside one of the wrecks) worth a bonus. See "The run" below for days and reviews.
+- **The contract:** reach the quota ($600 for contract #1) within 3 days. Meet it with days to spare and, at the end of that day, the Company **raises it**: to what you've handed in plus 40% of the original quota for each day left (rounded up to $50). So meeting $600 on day 1 with $650 makes it $1,150; meeting it on day 2 adds 40%. Every day counts. There's also a **target item** (contract #1: a Ship's Bell, inside one of the wrecks) worth a bonus. See "The run" below for days and reviews.
 - **The terminal** is the yellow kiosk with a green screen on the work deck, against the back of the deckhouse on the left (port) side. Walk up to it and press E. It's always the same size on screen, whatever you select.
 
 | Shop item | Price | What it does |
@@ -181,6 +184,8 @@ All the oxygen numbers live in `Game/Oxygen/OxygenTuning.cs` and `DiveGear.cs`. 
 | Stun Harpoon | $300 | 3 shots, 14 m range, stuns for 6 s. Reloads at the boat |
 | Sonar Pinger | $150 | Marks salvage, vents and creatures within 60 m for 6 s. Very loud. Recharges in 8 s |
 | DPV Scooter | $400 | Hold Use to be pulled along at 7 m/s; 90 s battery, charges at the boat |
+| Tool Belt | $120 | One extra slot at your side, for tools only (key 5). The whole crew gets one |
+| Tool Belt II | $260 | Needs the Tool Belt. A second belt slot (key 6) |
 
 **Winch basket:**
 1. It hangs off the yellow A-frame at the stern. Swim up to it and press E to take it.

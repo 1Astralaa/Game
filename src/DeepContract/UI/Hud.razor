@@ -159,8 +159,9 @@ else if (GameState.InShift)
 
         @* ---- Hands ---- *@
         <div class="hands">
+            <div class="slot-row">
             <div class="slots">
-                @for (int i = 0; i < GameStateService.SlotCount; i++)
+                @for (int i = 0; i < GameStateService.HandSlots; i++)
                 {
                     int slot = i;
                     <div class="slot @(i == GameState.ActiveSlot ? "active" : "") @(GameState.SlotName[i] == null ? "empty" : "") @(GameState.SlotIsTarget[i] ? "target" : "") @(GameState.ActiveDevice == InputDevice.Touch ? "tap" : "")"
@@ -177,6 +178,30 @@ else if (GameState.InShift)
                         }
                     </div>
                 }
+            </div>
+            @if (GameState.BeltSlots > 0)
+            {
+                <div class="slots belt" title="Tool belt: tools only">
+                    <span class="belt-label">BELT</span>
+                    @for (int i = GameStateService.HandSlots; i < GameStateService.HandSlots + GameState.BeltSlots; i++)
+                    {
+                        int slot = i;
+                        <div class="slot @(i == GameState.ActiveSlot ? "active" : "") @(GameState.SlotName[i] == null ? "empty" : "") @(GameState.SlotIsTarget[i] ? "target" : "") @(GameState.ActiveDevice == InputDevice.Touch ? "tap" : "")"
+                             @onclick="() => GameState.SlotRequest = slot">
+                            <span class="num">@(i + 1)</span>
+                            @if (GameState.SlotName[i] != null)
+                            {
+                                <span class="name">@GameState.SlotName[i]</span>
+                                <span class="meta">@(GameState.SlotIsTool[i] ? "tool" : "$" + GameState.SlotValue[i]) · @GameState.SlotKg[i].ToString("0.#") kg</span>
+                                @if (GameState.SlotCharge[i] >= 0f)
+                                {
+                                    <div class="charge"><div class="fill" style="width:@Pct(GameState.SlotCharge[i] * 100f)"></div></div>
+                                }
+                            }
+                        </div>
+                    }
+                </div>
+            }
             </div>
             <div class="load @(GameState.LoadFactor < 0.7f ? "heavy" : "")">
                 Load @GameState.LoadKg.ToString("0.#") kg@(GameState.LoadKg > 0f ? $" · swim speed {GameState.LoadFactor * 100f:0}%" : "")
@@ -322,14 +347,14 @@ else if (GameState.InShift)
 
     private static string Hints(InputDevice d, bool onBoat) => onBoat ? d switch
     {
-        InputDevice.Gamepad => "L-stick walk · R-stick look · A jump · LT run · X interact · RB drop · RT use · D-pad slots · Start pause · step off the platform to dive",
-        InputDevice.Touch => "Tap a slot to hold it · ❚❚ pause · ⛶ full screen",
-        _ => "WASD walk · Mouse look · Space jump · Shift run · E interact · Q drop · Click use · 1–4 slots · Esc pause · step off the platform to dive",
+        InputDevice.Gamepad => "L-stick walk · R-stick look · A jump · LT run · X interact · RB drop · RT use · D-pad ←/→ slots · D-pad ↑ map · Start pause · step off the platform or through a rail gate to dive",
+        InputDevice.Touch => "Tap a slot to hold it · MAP for the map · ❚❚ pause · ⛶ full screen",
+        _ => "WASD walk · Mouse look · Space jump · Shift run · E interact · Q drop · Click use · 1–4 slots (5–6 belt) · M map · Esc pause · step off the platform or through a rail gate to dive",
     } : d switch
     {
-        InputDevice.Gamepad => "L-stick swim · R-stick look · A up · B down · LT sprint · Y torch · X interact · RB drop · RT use · D-pad slots · Start pause",
-        InputDevice.Touch => "Tap a slot to hold it · ❚❚ pause · ⛶ full screen",
-        _ => "WASD swim · Mouse look · Space up · C down · Shift sprint · F torch · E interact · Q drop · Click use · 1–4 slots · F2 quality · Esc pause",
+        InputDevice.Gamepad => "L-stick swim · R-stick look · A up · B down · LT sprint · Y torch · X interact · RB drop · RT use · D-pad ←/→ slots · D-pad ↑ map · Start pause",
+        InputDevice.Touch => "Tap a slot to hold it · MAP for the map · ❚❚ pause · ⛶ full screen",
+        _ => "WASD swim · Mouse look · Space up · C down · Shift sprint · F torch · E interact · Q drop · Click use · 1–4 slots (5–6 belt) · M map · F2 quality · Esc pause",
     };
 
     private static string SonarClass(int kind) => kind switch
