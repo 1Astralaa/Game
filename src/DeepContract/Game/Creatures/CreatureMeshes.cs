@@ -29,6 +29,12 @@ namespace DeepContract.Game.Creatures
         private static readonly Color Brass = new Color(176, 140, 70);
         private static readonly Color Visor = new Color(20, 34, 40);
         private static readonly Color TankYellow = new Color(220, 176, 40);
+        private static readonly Color RaySand = new Color(150, 134, 102);
+        private static readonly Color RayDark = new Color(104, 92, 70);
+        private static readonly Color EelGlass = new Color(150, 192, 204);
+        private static readonly Color EelCore = new Color(205, 230, 236);
+        private static readonly Color BellSkin = new Color(196, 150, 220);
+        private static readonly Color BellThread = new Color(150, 96, 176);
 
         public static Mesh[] BuildAll(GraphicsDevice device)
         {
@@ -217,6 +223,59 @@ namespace DeepContract.Game.Creatures
                     Shapes.Blade(b, new Vector3(0.8f, 1.1f, 0f), Vector3.Normalize(new Vector3(-0.7f, 1f, 0f)), Vector3.UnitX, 1.6f, 1.3f, LeviBelly, 0f, 0f);
                     Shapes.Blade(b, new Vector3(0.8f, -0.4f, 1.1f), Vector3.Normalize(new Vector3(-0.8f, -0.2f, 1f)), Vector3.UnitX, 1.8f, 0.9f, LeviSkin, 0f, 0f);
                     Shapes.Blade(b, new Vector3(0.8f, -0.4f, -1.1f), Vector3.Normalize(new Vector3(-0.8f, -0.2f, -1f)), Vector3.UnitX, 1.8f, 0.9f, LeviSkin, 0f, 0f);
+                    break;
+
+                case CreaturePart.RayBody:
+                    // A low, flat body with a whip of a tail ending in a barb.
+                    b.Transform = Matrix.CreateScale(0.55f, 0.11f, 0.32f);
+                    Shapes.Blob(b, ref rng, RaySand, 0.08f, 0.2f);
+                    b.Transform = Matrix.Identity;
+                    Shapes.Prism(b, new Vector3(-0.45f, 0f, 0f), new Vector3(-1.7f, 0.03f, 0f), 0.05f, 0.012f, 4, RayDark);
+                    Shapes.Blade(b, new Vector3(-1.2f, 0.02f, 0f), Vector3.Normalize(new Vector3(-0.5f, 1f, 0f)), Vector3.UnitX, 0.18f, 0.06f, RayDark, 0f, 0f);
+                    break;
+
+                case CreaturePart.RayWing:
+                {
+                    // One wing (+Z side); drawn mirrored for the other. Speckled like the sand.
+                    Vector3 root0 = new Vector3(0.45f, 0f, 0.12f), root1 = new Vector3(-0.42f, 0f, 0.14f);
+                    Vector3 tip = new Vector3(-0.08f, -0.02f, 0.98f), mid = new Vector3(0.1f, 0.03f, 0.5f);
+                    b.AddTriangle(root0, mid, root1, RaySand); b.AddTriangle(root0, root1, mid, RaySand);
+                    b.AddTriangle(mid, tip, root1, RayDark); b.AddTriangle(mid, root1, tip, RayDark);
+                    b.AddTriangle(root0, tip, mid, MeshBuilder.Shade(RaySand, 0.9f)); b.AddTriangle(root0, mid, tip, MeshBuilder.Shade(RaySand, 0.9f));
+                    break;
+                }
+
+                case CreaturePart.EelHead:
+                    Shapes.Prism(b, new Vector3(-0.25f, 0f, 0f), new Vector3(0.38f, -0.02f, 0f), 0.13f, 0.05f, 6, EelGlass, capTop: true);
+                    // A thin glowing core and a needle-toothed underbite.
+                    Shapes.Prism(b, new Vector3(-0.25f, 0.02f, 0f), new Vector3(0.2f, 0.02f, 0f), 0.04f, 0.03f, 4, EelCore);
+                    Teeth(b, 0.05f, 0.33f, -0.05f, 1f, 3, 0.06f, 0.07f);
+                    break;
+
+                case CreaturePart.EelSegment:
+                    Shapes.Prism(b, Vector3.Zero, new Vector3(0.36f, 0f, 0f), 0.11f, 0.12f, 6, EelGlass);
+                    Shapes.Prism(b, new Vector3(0f, 0.01f, 0f), new Vector3(0.36f, 0.01f, 0f), 0.035f, 0.035f, 4, EelCore);
+                    Shapes.Blade(b, new Vector3(0.05f, 0.1f, 0f), Vector3.Normalize(new Vector3(0.3f, 1f, 0f)), Vector3.UnitX, 0.14f, 0.3f, EelGlass, 0f, 0f);
+                    break;
+
+                case CreaturePart.BellCap:
+                    // A soft dome with a frilled rim.
+                    Shapes.Prism(b, new Vector3(0f, -0.08f, 0f), new Vector3(0f, 0.22f, 0f), 0.55f, 0.42f, 8, BellSkin);
+                    Shapes.Prism(b, new Vector3(0f, 0.22f, 0f), new Vector3(0f, 0.42f, 0f), 0.42f, 0.12f, 8, BellSkin, capTop: true);
+                    for (int i = 0; i < 8; i++)
+                    {
+                        float a = i * MathF.PI / 4f;
+                        Vector3 rim = new Vector3(MathF.Cos(a) * 0.52f, -0.08f, MathF.Sin(a) * 0.52f);
+                        Shapes.Blade(b, rim, Vector3.Normalize(new Vector3(MathF.Cos(a) * 0.3f, -1f, MathF.Sin(a) * 0.3f)),
+                            new Vector3(-MathF.Sin(a), 0f, MathF.Cos(a)), 0.22f, 0.2f, MeshBuilder.Shade(BellSkin, 0.85f), 0f, 0f);
+                    }
+                    break;
+
+                case CreaturePart.BellThread:
+                    // A thin, wavy thread: three short bends.
+                    Shapes.Prism(b, Vector3.Zero, new Vector3(0.08f, -0.5f, 0f), 0.022f, 0.018f, 3, BellThread);
+                    Shapes.Prism(b, new Vector3(0.08f, -0.5f, 0f), new Vector3(-0.05f, -1.0f, 0.04f), 0.018f, 0.012f, 3, BellThread);
+                    Shapes.Prism(b, new Vector3(-0.05f, -1.0f, 0.04f), new Vector3(0.04f, -1.45f, -0.03f), 0.012f, 0.005f, 3, BellThread);
                     break;
 
                 case CreaturePart.LeviTail:

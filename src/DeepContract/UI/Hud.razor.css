@@ -909,3 +909,114 @@
     }
     .belt-label { left: 0; }
 }
+
+.contract .bonus { color: #cfe3e8; }
+.contract .bonus.up { color: #ffd96a; }
+.contract .bonus.high { color: #ffb347; font-weight: bold; }
+
+/* =====================================================================
+   v0.15 look: one consistent "dive computer" panel style across the HUD.
+   Frosted dark glass, rounded corners, a soft shadow, a thin inner edge,
+   and bars and numbers that ease instead of jumping.
+   ===================================================================== */
+.brand, .contract, .depth-panel, .o2-panel, .gear-panel, .crew {
+    background: linear-gradient(180deg, rgba(10, 30, 40, 0.78), rgba(4, 14, 20, 0.7));
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+    border-radius: 4px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+/* Contract: a clear header, roomier rows, a proper progress bar. */
+.contract { padding: 8px 12px 9px; font-size: 0.76rem; }
+.contract .row { line-height: 1.55; }
+.contract .row span:first-child { opacity: 0.55; color: #bfe3ea; }
+.contract .row.head {
+    margin: -1px 0 4px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.contract .row.head span:first-child { color: var(--dc-yellow); opacity: 1; }
+.contract .bar { height: 6px; border-radius: 3px; overflow: hidden; margin: 3px 0 6px; background: rgba(255, 255, 255, 0.1); }
+.contract .bar .fill {
+    border-radius: 3px;
+    background: linear-gradient(90deg, #d9a91f, var(--dc-yellow));
+    box-shadow: 0 0 8px rgba(244, 196, 48, 0.45);
+    transition: width 0.4s ease-out;
+}
+.contract .bar .fill.met { background: linear-gradient(90deg, #4fc47e, #7fe6a2); box-shadow: 0 0 8px rgba(127, 230, 162, 0.45); }
+.contract .clock.soon span:last-child { color: #ffd96a; }
+.contract .clock.late span:last-child { color: #ff8a7e; animation: pulse 1.2s ease-in-out infinite; }
+
+/* Depth: a crisper big number with a glow. */
+.depth .value { text-shadow: 0 0 14px rgba(127, 214, 230, 0.35); }
+.zone { letter-spacing: 0.12em; }
+
+/* Air: rounded segments with a glow, red and pulsing when it's low. */
+.o2-bar { gap: 2px; }
+.seg { border-radius: 2px; transition: background 0.3s, box-shadow 0.3s; }
+.seg.lit { box-shadow: 0 0 5px rgba(127, 214, 230, 0.45); }
+.o2-panel.low .seg.lit, .o2-panel.critical .seg.lit { box-shadow: 0 0 6px rgba(255, 106, 92, 0.6); }
+
+/* Torch battery: rounded, eased. */
+.battery { border-radius: 3px; overflow: hidden; }
+.battery .fill { border-radius: 3px; transition: width 0.5s linear; }
+
+/* Hands: rounded cards with key-cap numbers; the one in use glows. */
+.slots { gap: 6px; }
+.slot {
+    border-radius: 5px;
+    background: linear-gradient(180deg, rgba(12, 32, 42, 0.78), rgba(4, 14, 20, 0.72));
+    border-color: rgba(255, 255, 255, 0.14);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+    transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+.slot.active {
+    border-color: var(--dc-yellow);
+    background: linear-gradient(180deg, rgba(56, 46, 10, 0.82), rgba(28, 22, 4, 0.78));
+    box-shadow: 0 0 0 1px rgba(244, 196, 48, 0.35), 0 0 14px rgba(244, 196, 48, 0.3);
+    transform: translateY(-2px);
+}
+.slot.empty { opacity: 0.45; }
+.slot .num {
+    top: 3px;
+    right: 4px;
+    min-width: 13px;
+    padding: 0 3px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.12);
+    text-align: center;
+    opacity: 0.85;
+}
+.slot.active .num { background: var(--dc-yellow); color: #111; }
+.slot .name { font-weight: bold; }
+.slot .charge { border-radius: 2px; overflow: hidden; }
+.slot .charge .fill { transition: width 0.3s; }
+
+/* Prompts: rounded, with a soft shadow. */
+.prompt { border-radius: 5px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.prompt .key { border-radius: 3px; }
+
+/* Company messages: a memo card with an accent edge. */
+.toast {
+    border: none;
+    border-left: 3px solid var(--dc-yellow);
+    border-radius: 4px;
+    background: linear-gradient(180deg, rgba(14, 34, 44, 0.9), rgba(6, 18, 26, 0.88));
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+    line-height: 1.4;
+}
+.toast.urgent { border-left-color: #e0463a; background: linear-gradient(180deg, rgba(48, 14, 14, 0.9), rgba(26, 8, 8, 0.88)); }
+
+/* Threat banners: a little more presence. */
+.threat, .grab { border-radius: 5px; box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45); }
+
+/* The controls line: a quiet pill, and shorter after the first minute. */
+.hints {
+    bottom: 4px;
+    padding: 2px 12px;
+    border-radius: 10px;
+    background: rgba(4, 14, 20, 0.45);
+}
+.hints.short { opacity: 0.55; }
+.slot .name { margin-right: 22px; }

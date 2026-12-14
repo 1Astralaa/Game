@@ -208,8 +208,15 @@ namespace DeepContract.Game.Rendering
                 Vector3 p = it.Position + new Vector3(0f, top + 0.3f + MathF.Sin(env.Time * 1.7f + it.Id) * 0.05f, 0f);
                 if (!_frustum.Intersects(new BoundingSphere(p, 0.2f))) continue;
                 float blink = 0.45f + 0.55f * MathF.Max(0f, MathF.Sin(env.Time * 3f + it.Id * 1.37f));
-                _world.SetEmissive(new Vector3(1.6f, 1.25f, 0.4f) * blink);
-                _world.World = Matrix.CreateRotationY(env.Time * 1.5f + it.Id) * Matrix.CreateTranslation(p);
+                bool cargo = it.Def == ItemCatalog.CargoPod;
+                if (cargo)
+                {
+                    // A lost cargo pod's beacon: bigger, higher, and a fast red-orange strobe.
+                    blink = MathF.Sin(env.Time * 7f) > 0.6f ? 1.6f : 0.35f;
+                    p.Y += 0.6f;
+                }
+                _world.SetEmissive((cargo ? new Vector3(2.2f, 0.7f, 0.25f) : new Vector3(1.6f, 1.25f, 0.4f)) * blink);
+                _world.World = Matrix.CreateScale(cargo ? 2.6f : 1f) * Matrix.CreateRotationY(env.Time * 1.5f + it.Id) * Matrix.CreateTranslation(p);
                 _world.Apply();
                 _tagMesh.Draw(_device);
             }

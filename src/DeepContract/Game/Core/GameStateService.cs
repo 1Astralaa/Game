@@ -44,6 +44,8 @@ namespace DeepContract.Game.Core
         public GamePhase Phase = GamePhase.Menu;
         /// <summary>Diving, but the game is paused (pause menu showing).</summary>
         public bool Paused;
+        /// <summary>Real seconds since this shift began (the HUD shortens its hints after a while).</summary>
+        public float ShiftElapsed;
         /// <summary>The shift hasn't started yet (first pause of the day says "clock in").</summary>
         public bool ShiftNotStarted;
         /// <summary>
@@ -301,6 +303,8 @@ namespace DeepContract.Game.Core
         public bool BoatMarkEdge;
         /// <summary>Which way the marker's arrow points (degrees, 0 = up, clockwise) when on the edge.</summary>
         public float BoatMarkAngle;
+        /// <summary>0 = over the boat, 1 = on the screen edge; eased, so the diamond and arrow cross-fade.</summary>
+        public float BoatMarkEdgeAmount;
         public int BoatMarkDist;
         public readonly float[] TagX = new float[MaxCrew];
         public readonly float[] TagY = new float[MaxCrew];
@@ -335,7 +339,7 @@ namespace DeepContract.Game.Core
         }
     }
 
-    public enum MapMarkKind { Me, Boat, Crew, Wreck, Vent }
+    public enum MapMarkKind { Me, Boat, Crew, Wreck, Vent, Cargo }
 
     /// <summary>A marker on the map screen: where (percent of the chart), which way it faces, and a label.</summary>
     public struct MapMark

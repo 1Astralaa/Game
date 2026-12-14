@@ -2,7 +2,7 @@ using Microsoft.Xna.Framework;
 
 namespace DeepContract.Game.Creatures
 {
-    public enum CreatureKind { Lanternjaw, ReefShiver, KelpStrangler, HullCrawler, Leviathan }
+    public enum CreatureKind { Lanternjaw, ReefShiver, KelpStrangler, HullCrawler, Leviathan, SiltRay, GlassEel, DriftBell }
 
     /// <summary>The shared behaviour states every creature moves between.</summary>
     public enum CreatureState { Idle, Patrol, Investigate, Chase, Attack, Flee, Stunned }
@@ -77,6 +77,32 @@ namespace DeepContract.Game.Creatures
             PatrolSpeed = 3.2f, ChaseSpeed = 6.4f, Agility = 0.7f,
             SightRange = 10f, SightCos = 0.3f, DarkSight = 1f, HearingRange = 60f, HitRadius = 3f, Clearance = 6f,
             AirDamage = 0f, StunImmune = true, FlareImmune = true,
+        };
+
+        public static readonly CreatureDef SiltRay = new CreatureDef
+        {
+            Kind = CreatureKind.SiltRay, Name = "Silt Ray",
+            PatrolSpeed = 1.6f, ChaseSpeed = 7f, Agility = 4f,
+            SightRange = 0f, SightCos = 1f, HearingRange = 0f, HitRadius = 1.3f, Clearance = 0.1f,
+            AirDamage = 18f,
+        };
+
+        public static readonly CreatureDef GlassEel = new CreatureDef
+        {
+            Kind = CreatureKind.GlassEel, Name = "Glass Eel",
+            PatrolSpeed = 2.2f, ChaseSpeed = 5.2f, Agility = 2.4f,
+            // Blind: it finds you by sound alone.
+            SightRange = 0f, SightCos = 1f, DarkSight = 0f, HearingRange = 26f, HitRadius = 1.0f, Clearance = 1.5f,
+            AirDamage = 22f, FlareImmune = true,
+        };
+
+        public static readonly CreatureDef DriftBell = new CreatureDef
+        {
+            Kind = CreatureKind.DriftBell, Name = "Drift Bell",
+            PatrolSpeed = 0.45f, ChaseSpeed = 0.9f, Agility = 0.8f,
+            SightRange = 0f, SightCos = 1f, HearingRange = 0f, HitRadius = 0.9f, Clearance = 3f,
+            AirDamage = 4f, // per second while tangled
+            FlareImmune = true,
         };
     }
 

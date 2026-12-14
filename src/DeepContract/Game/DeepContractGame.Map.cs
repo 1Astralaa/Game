@@ -17,6 +17,9 @@ namespace DeepContract.Game
     {
         /// <summary>Wrecks and vents count as found once a diver has been this close.</summary>
         private const float ChartWreckRange = 60f, ChartVentRange = 35f;
+        /// <summary>A lost cargo pod's beacon is heard (and charted) from much further away.</summary>
+        private const float ChartCargoRange = 150f;
+        private readonly HashSet<int> _chartedCargo = new HashSet<int>();
 
         private readonly HashSet<Wreck> _chartedWrecks = new HashSet<Wreck>();
         private readonly HashSet<AirVent> _chartedVents = new HashSet<AirVent>();
@@ -28,6 +31,7 @@ namespace DeepContract.Game
         {
             _chartedWrecks.Clear();
             _chartedVents.Clear();
+            _chartedCargo.Clear();
             _chartCx = float.NaN;
             _state.MapOpen = false;
         }
@@ -62,6 +66,16 @@ namespace DeepContract.Game
                 if (!_chartedWrecks.Contains(w) && Flat(w.Position - p) < ChartWreckRange) _chartedWrecks.Add(w);
             foreach (var v in _world.Vents.Vents)
                 if (!_chartedVents.Contains(v) && Flat(v.Position - p) < ChartVentRange) _chartedVents.Add(v);
+            var items = _salvage.Items.Items;
+            for (int i = 0; i < items.Count; i++)
+            {
+                var it = items[i];
+                if (it.Def != Loot.ItemCatalog.CargoPod || it.State != Loot.ItemState.InWorld) continue;
+                if (_chartedCargo.Contains(it.Id) || Flat(it.Position - p) > ChartCargoRange) continue;
+                _chartedCargo.Add(it.Id);
+                int d = (int)Flat(it.Position - _diver.Position);
+                _state.ShowToast($"Cargo beacon picked up: a lost Company pod about {d} m away, worth a lot. It's on your map (M).");
+            }
         }
 
         private static float Flat(Vector3 d) => MathF.Sqrt(d.X * d.X + d.Z * d.Z);
@@ -92,6 +106,11 @@ namespace DeepContract.Game
                 if (In(v.Position, out float x, out float y)) marks.Add(new MapMark { Kind = MapMarkKind.Vent, X = x, Y = y, Label = "Air vent" });
             foreach (var w in _chartedWrecks)
                 if (In(w.Position, out float x, out float y)) marks.Add(new MapMark { Kind = MapMarkKind.Wreck, X = x, Y = y, Angle = MathHelper.ToDegrees(w.Yaw), Label = w.Name });
+
+            foreach (var it in _salvage.Items.Items)
+                if (it.Def == Loot.ItemCatalog.CargoPod && it.State == Loot.ItemState.InWorld && _chartedCargo.Contains(it.Id)
+                    && In(it.Position, out float x, out float y))
+                    marks.Add(new MapMark { Kind = MapMarkKind.Cargo, X = x, Y = y, Label = "Cargo beacon" });
 
             // The boat always shows: on the edge, pointing the way, if it's off the chart.
             {

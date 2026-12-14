@@ -335,6 +335,7 @@ html, body {
 
 .paper .memo { font-style: italic; border-left: 3px solid rgba(0, 0, 0, 0.25); padding-left: 10px; opacity: 0.85; }
 .paper .next { margin-top: 10px; padding: 8px 10px; background: rgba(0, 0, 0, 0.06); }
+.paper .next .dim { opacity: 0.7; font-size: 0.85em; margin-top: 4px; }
 .paper .record { margin: 8px 0; font-weight: bold; color: #a3201a; }
 
 .paper .dc-panel.runs { background: transparent; border: none; box-shadow: none; padding: 0; min-width: 0; color: #222; }
@@ -538,6 +539,9 @@ html, body {
     color: var(--dc-yellow);
     text-shadow: 0 0 4px rgba(0, 0, 0, 0.9);
 }
+.boat-mark { transition: left 0.05s linear, top 0.05s linear; will-change: left, top; }
+.boat-mark .mark-icon { position: relative; width: 18px; height: 18px; display: flex; align-items: center; justify-content: center; }
+.boat-mark .mark-icon > span { position: absolute; }
 .boat-mark .diamond {
     width: 12px;
     height: 12px;
@@ -548,7 +552,8 @@ html, body {
 .boat-mark .arrow { font-size: 1.1rem; line-height: 1; display: inline-block; }
 .boat-mark .label { font-size: 0.72rem; letter-spacing: 0.08em; white-space: nowrap; background: rgba(4, 16, 24, 0.5); padding: 0 5px; }
 .boat-mark .dist { color: #e8f2f4; letter-spacing: 0; }
-.boat-mark.edge { opacity: 0.85; }
+.boat-mark .label { transition: opacity 0.2s; }
+.boat-mark.edge .label { opacity: 0.85; }
 
 /* ---------- Map ---------- */
 .map-wrap {
@@ -605,6 +610,9 @@ html, body {
 .map-panel .mark.wreck .icon { color: #ff9b6b; font-size: 0.85rem; font-weight: bold; }
 .map-panel .mark.wreck .label { font-size: 0.6rem; opacity: 0.75; }
 .map-panel .mark.vent .icon { color: #bff4ff; font-size: 1.1rem; }
+.map-panel .mark.cargo .icon { color: #ff7a3c; font-size: 1rem; animation: dc-beacon 0.9s steps(2, jump-none) infinite; }
+.map-panel .mark.cargo .label { color: #ffb08a; font-size: 0.6rem; }
+@keyframes dc-beacon { from { opacity: 1; } to { opacity: 0.35; } }
 .map-panel .north {
     position: absolute;
     top: 6px;
@@ -640,6 +648,7 @@ html, body {
 .map-panel .legend .k.wreck { color: #ff9b6b; }
 .map-panel .legend .k.vent { color: #bff4ff; }
 .map-panel .legend .k.crew { color: #7fd; }
+.map-panel .legend .k.cargo { color: #ff7a3c; }
 .map-panel .dc-note .zoom { cursor: pointer; }
 .map-btn {
     position: absolute;

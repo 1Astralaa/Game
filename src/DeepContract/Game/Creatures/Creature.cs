@@ -27,6 +27,9 @@ namespace DeepContract.Game.Creatures
         Eye,
         // Other divers (co-op).
         DiverBody, DiverFin, DiverStripe, DiverLamp,
+        RayBody, RayWing,
+        EelHead, EelSegment,
+        BellCap, BellThread,
     }
 
     /// <summary>Draws creature parts; implemented by the renderer.</summary>

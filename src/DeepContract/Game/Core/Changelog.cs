@@ -13,6 +13,17 @@ namespace DeepContract.Game.Core
 
         public static readonly Entry[] Entries =
         {
+            new("0.15", "2026-12-14", "Deeper trouble", new[]
+            {
+                "Three new creatures: the Silt Ray (buried in the sand), the Glass Eel (blind, hunts by sound) and Drift Bells (stinging jellyfish).",
+                "More creatures everywhere, and often two Hull Crawlers to a wreck.",
+                "The quota no longer rises mid-contract. Each contract starts again from $0, and the next quota is a bit higher.",
+                "Anything above the quota pays a third again as overtime at the review.",
+                "Exploring pays more: up to 3 times the value far out, and the HUD shows the value where you are.",
+                "Lost cargo pods far from the boat are worth a lot. Their beacons show on the map from 150 m away.",
+                "The BOAT marker glides smoothly instead of jumping.",
+                "A cleaner HUD: rounded, frosted panels, clearer hand slots, and a shorter controls line after the first minute.",
+            }),
             new("0.14.2", "2026-12-14", "Crew fix", new[]
             {
                 "Fixed: in co-op the screen could flicker between the pause menu and the game. Resume now takes you straight back in.",

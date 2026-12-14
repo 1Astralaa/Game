@@ -142,39 +142,74 @@ namespace DeepContract.Game
         /// The boat marker on the HUD: over the top of the mast when it's in view, otherwise on
         /// the edge of the screen pointing the way. Hidden when you're aboard or right beside it.
         /// </summary>
-        private void PublishBoatMarker()
+        // The marker's smoothed screen position (%), arrow angle and how far it's switched to "edge" mode (0..1).
+        private float _markX = 50f, _markY = 50f, _markAngle, _markEdge;
+        private bool _markShown;
+
+        /// <summary>
+        /// Places the BOAT marker. It glides rather than jumps: the target position is worked out each
+        /// frame (over the mast when it's on screen, on the screen edge in its direction when it isn't),
+        /// then the marker eases towards it, and the arrow turns the short way round.
+        /// </summary>
+        private void PublishBoatMarker(float dt)
         {
             float dist = _world.Boat.DistanceTo(_diver.Position);
-            _state.BoatMarkVisible = !_diver.OnBoat && !_diver.Climbing && !_oxygen.Dead && dist > 25f;
-            if (!_state.BoatMarkVisible) return;
+            bool show = !_diver.OnBoat && !_diver.Climbing && !_oxygen.Dead && dist > 25f;
+            _state.BoatMarkVisible = show;
+            if (!show) { _markShown = false; return; }
             Vector3 mast = Vector3.Transform(new Vector3(-1f, 12.5f, 0f), _world.Boat.World);
             _state.BoatMarkDist = (int)dist;
             Vector3 v = Vector3.Transform(mast, _camera.View);
             Vector4 clip = Vector4.Transform(new Vector4(mast, 1f), _camera.View * _camera.Projection);
+
+            float tx, ty, tAngle;
+            bool edge = true;
             if (v.Z < -0.2f && clip.W > 0.01f)
             {
                 float x = clip.X / clip.W, y = clip.Y / clip.W;
                 if (x > -0.94f && x < 0.94f && y > -0.88f && y < 0.88f)
-                {
-                    _state.BoatMarkEdge = false;
-                    _state.BoatMarkX = (x * 0.5f + 0.5f) * 100f;
-                    _state.BoatMarkY = (0.5f - y * 0.5f) * 100f;
-                    return;
-                }
+                    edge = false;
             }
-            // Off screen or behind you: slide round the edge in the boat's direction.
-            float dx = v.X, dy = v.Y;
-            if (v.Z > 0f && MathF.Abs(dx) < 0.01f) dx = 0.01f; // straight behind: pick a side
-            float len = MathF.Max(MathF.Abs(dx) / 0.92f, MathF.Abs(dy) / 0.84f);
-            if (len < 1e-4f) { dx = 0f; dy = -1f; len = 1f / 0.84f; }
-            float ex = dx / len, ey = dy / len;
-            _state.BoatMarkEdge = true;
-            // Keep clear of the HUD panels in the corners: along the sides, between the
-            // depth gauge and the air panel; along the top and bottom, between the panels.
-            _state.BoatMarkX = MathHelper.Clamp((ex * 0.5f + 0.5f) * 100f, 3f, 97f);
-            _state.BoatMarkY = MathHelper.Clamp((0.5f - ey * 0.5f) * 100f, 46f, 80f);
-            // In front but off the top or bottom: point at it. To the side or behind: point the way to turn.
-            _state.BoatMarkAngle = v.Z < 0f && MathF.Abs(dx) < MathF.Abs(dy) ? MathHelper.ToDegrees(MathF.Atan2(dx, dy)) : dx < 0f ? -90f : 90f;
+            if (!edge)
+            {
+                tx = (clip.X / clip.W * 0.5f + 0.5f) * 100f;
+                ty = (0.5f - clip.Y / clip.W * 0.5f) * 100f;
+                tAngle = 0f;
+            }
+            else
+            {
+                // Off screen or behind you: on the edge, in the boat's direction.
+                float dx = v.X, dy = v.Y;
+                if (v.Z > 0f) dy = MathF.Min(dy, 0f) * 0.3f; // behind: keep to the sides, where turning will bring it in
+                if (MathF.Abs(dx) < 0.01f && MathF.Abs(dy) < 0.01f) dx = _markX < 50f ? -0.01f : 0.01f;
+                float len = MathF.Max(MathF.Abs(dx) / 0.92f, MathF.Abs(dy) / 0.84f);
+                float ex = dx / len, ey = dy / len;
+                // Keep clear of the HUD panels in the corners.
+                tx = MathHelper.Clamp((ex * 0.5f + 0.5f) * 100f, 3f, 97f);
+                ty = MathHelper.Clamp((0.5f - ey * 0.5f) * 100f, 46f, 80f);
+                // The arrow points from the middle of the screen out towards the boat.
+                tAngle = MathHelper.ToDegrees(MathF.Atan2(dx, dy));
+            }
+
+            if (!_markShown)
+            {
+                _markX = tx; _markY = ty; _markAngle = tAngle; _markEdge = edge ? 1f : 0f;
+                _markShown = true;
+            }
+            else
+            {
+                float k = 1f - MathF.Exp(-10f * dt);
+                _markX += (tx - _markX) * k;
+                _markY += (ty - _markY) * k;
+                float turn = ((tAngle - _markAngle) % 360f + 540f) % 360f - 180f;
+                _markAngle += turn * (1f - MathF.Exp(-8f * dt));
+                _markEdge += ((edge ? 1f : 0f) - _markEdge) * (1f - MathF.Exp(-12f * dt));
+            }
+            _state.BoatMarkX = _markX;
+            _state.BoatMarkY = _markY;
+            _state.BoatMarkAngle = _markAngle;
+            _state.BoatMarkEdge = _markEdge > 0.5f;
+            _state.BoatMarkEdgeAmount = _markEdge;
         }
 
         /// <summary>Gives the run a shop upgrade for free (testing aid).</summary>
@@ -503,10 +538,15 @@ namespace DeepContract.Game
             if (dist < 50f && !_warnedLeviathan) { _warnedLeviathan = true; _state.ShowToast(Memos.LeviathanNear, urgent: true); }
             if (dist > 80f) _warnedLeviathan = false;
             bool hunted = levi != null && levi.State == CreatureState.Chase && levi.Target == _prey.Prey;
+            // A Glass Eel on your trail is hunting by ear too: the same warning, without the Leviathan memo.
+            bool eel = false;
+            if (alive)
+                foreach (var c in _creatures.All)
+                    if (c is GlassEel g && g.State == CreatureState.Chase && g.Target == _prey.Prey) { eel = true; break; }
+            _state.Hunted = hunted || eel;
             if (hunted && !_warnedHunted) { _warnedHunted = true; _state.ShowToast(Memos.LeviathanHunting, urgent: true); }
             if (!hunted) _warnedHunted = false;
             _state.LeviathanNear = near;
-            _state.Hunted = hunted;
         }
 
         protected override void Draw(GameTime gameTime)
@@ -872,10 +912,11 @@ namespace DeepContract.Game
             _state.DaysTotal = _salvage.Run.Contract.DaysTotal;
             _state.Hour = _shift.Hour;
             _state.ShiftSecondsLeft = _shift.SecondsLeft;
+            _state.ShiftElapsed = _shift.Elapsed;
             _state.CreaturesDrawn = _renderer.CreaturesDrawn;
             PublishCreatures();
             PublishCrew();
-            PublishBoatMarker();
+            PublishBoatMarker(MathF.Min((float)gameTime.ElapsedGameTime.TotalSeconds, 0.1f));
             _audio.Update(MathF.Min((float)gameTime.ElapsedGameTime.TotalSeconds, 0.1f), _camera, _creatures);
         }
 
