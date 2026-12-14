@@ -634,11 +634,11 @@
         const life = dead ? 0.6 : 1;
         const d = 1 - 0.6 * duck;
         const menu = f[F_MENU] > 0.5;
-        // On the menus the sea sits quietly under the music.
-        set(layers.surf, (!inGame ? (menu ? 0.1 : 0.25) : under ? 0 : 0.4) * d, t, 0.6);
+        // On the menus there's only the music: no sea, no hum.
+        set(layers.surf, (menu ? 0 : !inGame ? 0.25 : under ? 0 : 0.4) * d, t, 0.6);
         music(menu, t);
         set(layers.deep, (under ? 0.09 + 0.16 * depth01 : 0) * d * life, t, 0.6);
-        set(layers.hum, 0.02 + 0.06 * depth01, t, 1);
+        set(layers.hum, menu ? 0 : 0.02 + 0.06 * depth01, t, 1);
         set(layers.swish, under && !dead ? Math.min(0.25, f[F_SPEED] * 0.035) * d : 0, t, k);
         layers.swishFilter.frequency.setTargetAtTime(500 + f[F_SPEED] * 120, t, k);
         set(layers.dread, inGame ? Math.min(0.15, f[F_FEAR] * 0.2) * d : 0, t, 1.2);

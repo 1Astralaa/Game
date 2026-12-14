@@ -2,6 +2,12 @@
 
 What changed in each update of DEEP CONTRACT, newest first. The same list is in the game: title screen → **What's new**. (It lives in `src/DeepContract/Game/Core/Changelog.cs`; keep the two in step.)
 
+## v0.11: Tidier menus (2026-12-14)
+
+- **Settings in sections:** Graphics (quality, field of view, frame rate, performance stats), Sound (master, effects, ambience, music), Controls (device, mouse and controller sensitivity, invert look) and Gameplay (single-player death). Pick a section to see its settings.
+- **What's new is a list:** every update is listed newest first. Pick one to read what it changed, and step to newer or older updates from there.
+- **Menus play only the music:** the sea and the deep hum no longer play under the title screen, the lobby or the end-of-day screens.
+
 ## v0.10: A bigger boat and something to listen to (2026-12-14)
 
 - **New boat:** the *Quarterly Outlook*, a 21 m dive-support vessel (the old boat was about 13 m). It has a bridge with wraparound windows, a radar mast, a funnel, life rafts, a working deck with a Company container and a rack of tanks, and a yellow A-frame at the stern that lowers the winch basket.

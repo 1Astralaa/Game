@@ -232,6 +232,9 @@ html, body {
 .dc-panel.settings .dc-row.setting .value .text { flex: 1; text-align: center; white-space: nowrap; }
 .dc-panel.settings .dc-row .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dc-panel.settings .dc-note { height: 4.4em; overflow: hidden; }
+.dc-panel.settings .rows { min-height: 14.2em; }
+.dc-panel.settings .dc-row.setting .value.section { justify-content: flex-end; gap: 1ch; opacity: 0.6; }
+.dc-panel.settings .dc-row.setting .value.section .text { text-align: right; }
 @media (max-width: 600px) { .dc-panel.settings .dc-note { height: 5.8em; } }
 .dc-row.setting.sel .arrow { opacity: 1; color: var(--dc-yellow); }
 
@@ -260,15 +263,18 @@ html, body {
 @media (max-width: 640px) { .help-cols { grid-template-columns: 1fr; } }
 
 /* What's new */
-.dc-panel.changelog { width: min(640px, 94vw); }
-.dc-panel.changelog .log { height: min(52vh, 420px); overflow-y: auto; margin-bottom: 8px; padding-right: 6px; }
-.dc-panel.changelog .more { font-size: 0.8rem; opacity: 0.6; margin-bottom: 6px; }
-.dc-panel.changelog .entry { margin-bottom: 12px; }
-.dc-panel.changelog .ver { color: var(--dc-yellow); }
-.dc-panel.changelog .ver .num { display: inline-block; min-width: 4.2ch; }
-.dc-panel.changelog .ver .date { font-size: 0.75rem; opacity: 0.55; margin-left: 6px; }
-.dc-panel.changelog ul { margin: 4px 0 0; padding-left: 1.3em; font-size: 0.85rem; line-height: 1.4; }
-.dc-panel.changelog li { margin-bottom: 2px; }
+.dc-panel.changelog { width: min(640px, 94vw); height: min(76vh, 560px); display: flex; flex-direction: column; }
+.dc-panel.changelog .log { flex: 1; min-height: 0; overflow-y: auto; margin-bottom: 8px; padding-right: 6px; }
+.dc-panel.changelog .log .dc-row .num { color: var(--dc-yellow); min-width: 5ch; }
+.dc-panel.changelog .log .dc-row .label { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dc-panel.changelog .log .dc-row .date { font-size: 0.75rem; opacity: 0.55; white-space: nowrap; }
+.dc-panel.changelog .log .dc-row.back { margin-top: 6px; }
+.dc-panel.changelog .log.detail { font-size: 0.9rem; line-height: 1.5; }
+.dc-panel.changelog .log.detail .date { font-size: 0.75rem; opacity: 0.55; margin-bottom: 6px; }
+.dc-panel.changelog .log.detail ul { margin: 0; padding-left: 1.3em; }
+.dc-panel.changelog .log.detail li { margin-bottom: 8px; }
+.dc-panel.changelog .pager { display: flex; justify-content: space-between; margin-bottom: 6px; }
+.dc-panel.changelog .dc-note { height: 1.6em; overflow: hidden; }
 
 /* Best runs */
 .dc-panel.runs table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-bottom: 8px; }

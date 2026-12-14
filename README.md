@@ -105,7 +105,7 @@ On first launch the game asks which device you're playing on. After that it swit
 | Menus, terminal, death screen | Tap |
 | Co-op, after dying: switch who you watch | Tap the "watching" banner |
 
-Look speed follows **Settings → Mouse sensitivity**.
+Look speed follows **Settings → Controls → Mouse sensitivity**.
 
 **Testing tips** (paste these into the browser's developer console, F12):
 
@@ -146,7 +146,7 @@ The boat is at x = 0 and the seabed falls away towards +x.
 - **Pressure:** the standard suit is rated to 120 m. Deeper than that, suit pressure builds up. Go back up before the bar fills, or you're crushed.
 - **Torch battery** lasts 5 minutes. It flickers when low, dies when empty, and recharges while you float next to the boat.
 - **Creature attacks** knock air out of your tank (see Creatures below).
-- **Dying** shows an incident report. By default, in single player, that ends the run: you get a termination letter. Switch **Settings → Single-player death** to "Respawn, lose loot" to carry on instead; then everything you were carrying sinks where you died and you can go back for it.
+- **Dying** shows an incident report. By default, in single player, that ends the run: you get a termination letter. Switch **Settings → Gameplay → Single-player death** to "Respawn, lose loot" to carry on instead; then everything you were carrying sinks where you died and you can go back for it.
 
 The HUD shows:
 - a compass along the top, with a boat marker;
@@ -194,7 +194,7 @@ Starting money is $150. Prices, values and the quota are all in `Game/Company/Sh
 
 ## The run
 
-- **Title screen:** Continue (if you have a saved run), New run, Play with friends, Settings, How to play, Best runs, What's new (the changelog). The first time someone starts a run (or opens "Play with friends"), How to play comes up first, with a "Start diving" button.
+- **Title screen:** Continue (if you have a saved run), New run, Play with friends, Settings, How to play, Best runs, What's new (a list of updates: pick one to see what it changed). The first time someone starts a run (or opens "Play with friends"), How to play comes up first, with a "Start diving" button.
 - **A day** is a 12-hour shift, 06:00 to 18:00, which takes 10 real minutes. The clock is in the contract panel (top left). The Company warns you at 16:00 and 17:30, and from 17:00 a red banner counts down to departure.
 - **The boat leaves at 18:00.** If you're floating at the surface within 8 m of its hull, the day ends normally. If not, you're left behind, which counts as a death.
 - **Clocking out early:** the last row of the terminal ends the day straight away (select it twice to confirm).
@@ -205,7 +205,11 @@ Starting money is $150. Prices, values and the quota are all in `Game/Company/Sh
 - **Saving:** the run is saved in your browser at the start of each day (money, upgrades, tools, which salvage you've already taken). Quitting mid-day loses that day's progress.
 - **Best runs:** finished runs go into a top-10 table by money earned. The termination letter tells you if you placed.
 - **Pause:** Esc (or Start on a controller). On a keyboard and mouse the game also pauses whenever it loses the pointer. The world stops while paused.
-- **Settings** (saved automatically): graphics quality, master / effects / ambience / music volume, mouse and controller sensitivity, invert look, field of view, what death does in single player, "keep frame rate smooth" (auto resolution), a performance read-out, and the control device.
+- **Settings** (saved automatically) come in four sections:
+  - **Graphics:** quality, field of view, "keep frame rate smooth" (auto resolution), and a performance read-out.
+  - **Sound:** master, effects, ambience and music volume.
+  - **Controls:** the control device, mouse and controller sensitivity, and invert look.
+  - **Gameplay:** what death does in single player.
 
 ---
 
@@ -235,8 +239,8 @@ There are no audio files. Every sound is synthesised live with the browser's Web
 - **Ambience:** waves and wind at the surface. Underwater, a rumble and hum that deepen as you go down, with everything muffled more the deeper you are.
 - **You:** a regulator hiss and a stream of bubbles with every breath (faster when you sprint or panic, silent while you hold your breath). A heartbeat when you're scared or short of air. A beeping gauge below 25% air.
 - **The world:** each creature has its own call and attack sound, positioned left/right and fading with distance. The Leviathan is a sub-bass you feel before you see it. Flares, harpoons, sonar, the winch, the boat's horn (17:00 and departure) and the Company's "ka-ching" when salvage is handed in, including your crewmates' salvage in co-op.
-- **Music:** one track, "Company Hold Music", on the title screen, in the co-op lobby and on the end-of-day screens. It's a slow music box in D minor, played through a long reverb and echo over a low drone, with a tritone that drifts in and out, a deep boom about every 40 seconds and the odd groan from somewhere below. It's generated note by note, so it never loops exactly. Out on the water there's no music, only the sea.
-- **Volumes:** Settings → Master / Effects / Ambience / Music. Sound fades out when the tab is hidden.
+- **Music:** one track, "Company Hold Music", on the title screen, in the co-op lobby and on the end-of-day screens. It's a slow music box in D minor, played through a long reverb and echo over a low drone, with a tritone that drifts in and out, a deep boom about every 40 seconds and the odd groan from somewhere below. It's generated note by note, so it never loops exactly. The menus play only the music, with no sea under it. Out on the water it's the other way round: no music, only the sea.
+- **Volumes:** Settings → Sound → Master / Effects / Ambience / Music. Sound fades out when the tab is hidden.
 - Browsers only start audio after a click, tap or key press. A controller-only player hears nothing until they press a key or click once.
 
 The C# side (`Game/Audio/GameAudio.cs`) mostly watches the game state for changes. So the same code makes the sounds in single player and for every diver in co-op.

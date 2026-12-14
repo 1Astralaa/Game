@@ -1,25 +1,31 @@
 @inject GameStateService GameState
 
-@* Settings rows, shared by the title screen and the pause menu. Left/right (or the ◀ ▶ arrows) change a value; everything is saved straight away. *@
+@* Settings, shared by the title screen and the pause menu: a list of sections (Graphics, Sound, Controls, Gameplay), each with its own rows. Left/right (or the ◀ ▶ arrows) change a value; everything is saved straight away. *@
 
 <div class="dc-panel settings">
-    <div class="dc-head">SETTINGS</div>
-    @for (int i = 0; i < Rows.Length; i++)
+    <div class="dc-head">SETTINGS@(_section >= 0 ? " · " + Sections[_section].Name.ToUpperInvariant() : "")</div>
+    <div class="rows">
+    @for (int i = 0; i < Visible.Length; i++)
     {
-        int row = i;
-        <div class="dc-row setting @(row == Focus ? "sel" : "")" @onmouseover="() => Focus = row" @onclick="() => Activate(row)">
-            <span class="cursor">@(row == Focus ? ">" : "")</span>
-            <span class="label">@Rows[row]</span>
+        int index = i, row = Visible[i];
+        <div class="dc-row setting @(index == Focus ? "sel" : "")" @onmouseover="() => Focus = index" @onclick="() => Activate(index)">
+            <span class="cursor">@(index == Focus ? ">" : "")</span>
+            <span class="label">@Label(row)</span>
             @if (row < BackRow)
             {
                 <span class="value">
-                    <span class="arrow" @onclick="() => Adjust(row, -1)" @onclick:stopPropagation="true">◀</span>
+                    <span class="arrow" @onclick="() => Adjust(index, -1)" @onclick:stopPropagation="true">◀</span>
                     <span class="text">@ValueText(row)</span>
-                    <span class="arrow" @onclick="() => Adjust(row, 1)" @onclick:stopPropagation="true">▶</span>
+                    <span class="arrow" @onclick="() => Adjust(index, 1)" @onclick:stopPropagation="true">▶</span>
                 </span>
+            }
+            else if (row >= SectionRow)
+            {
+                <span class="value section"><span class="text">@Sections[row - SectionRow].Summary</span><span class="arrow">▶</span></span>
             }
         </div>
     }
+    </div>
     <div class="dc-note">@Note</div>
 </div>
 
@@ -34,8 +40,31 @@
     };
     private const int BackRow = 13;
     private const int DeviceRow = 12;
+    /// <summary>Row ids from here up open a section (SectionRow + section index).</summary>
+    private const int SectionRow = 100;
 
+    private sealed record Section(string Name, string Summary, string Note, int[] Rows);
+
+    private static readonly Section[] Sections =
+    {
+        new("Graphics", "quality, view", "How the game looks, and how hard it works your machine.", new[] { 0, 8, 10, 11 }),
+        new("Sound", "volumes", "Every sound is made live by your browser: there are no audio files.", new[] { 1, 2, 3, 4 }),
+        new("Controls", "device, look", "Mouse, controller and touch.", new[] { 12, 5, 6, 7 }),
+        new("Gameplay", "death", "How the run treats you.", new[] { 9 }),
+    };
+
+    private static readonly int[] SectionList = { SectionRow, SectionRow + 1, SectionRow + 2, SectionRow + 3, BackRow };
+    private static readonly int[][] SectionRows = System.Array.ConvertAll(Sections, x => System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Append(x.Rows, BackRow)));
+
+    /// <summary>-1 on the list of sections, otherwise the open section.</summary>
+    private int _section = -1;
+
+    /// <summary>The focused line on screen (an index into <see cref="Visible"/>).</summary>
     public int Focus;
+
+    private int[] Visible => _section < 0 ? SectionList : SectionRows[_section];
+
+    private static string Label(int row) => row >= SectionRow ? Sections[row - SectionRow].Name : Rows[row];
 
     private Settings S => GameState.Settings;
 
@@ -57,9 +86,14 @@
         _ => "",
     };
 
-    private string Note => Focus switch
+    private string Note => Visible[Focus] switch
     {
+        BackRow => _section < 0 ? "Saved automatically in this browser." : "Back to the list of settings.",
+        >= SectionRow and var r => Sections[r - SectionRow].Note,
         4 => "The music on the title screen and between shifts. Out on the water there's only the sea.",
+        8 => "How wide you see. Wider shows more of the dark around you.",
+        11 => "Frame rate, CPU time and render resolution in the corner of the screen.",
+        5 or 6 or 7 => "How fast the camera turns, and which way is up.",
         1 or 2 or 3 => "Every sound is made live by your browser: there are no audio files. Ambience is the sea, the hum of the deep and anything large nearby.",
         9 => "What happens when you die playing alone. \"Ends the run\" is the intended way to play: one life per run.",
         10 => "Lowers the render resolution a little when the frame rate drops below 60, and raises it again when there's headroom.",
@@ -73,36 +107,66 @@
     {
         switch (key)
         {
-            case NavKey.Up: Focus = (Focus + Rows.Length - 1) % Rows.Length; break;
-            case NavKey.Down: Focus = (Focus + 1) % Rows.Length; break;
-            case NavKey.Left: Adjust(Focus, -1); break;
-            case NavKey.Right: Adjust(Focus, 1); break;
+            case NavKey.Up: Focus = (Focus + Visible.Length - 1) % Visible.Length; break;
+            case NavKey.Down: Focus = (Focus + 1) % Visible.Length; break;
+            case NavKey.Left:
+                if (_section >= 0 && Visible[Focus] < BackRow) Adjust(Focus, -1);
+                break;
+            case NavKey.Right:
+                if (Visible[Focus] >= SectionRow) OpenSection(Visible[Focus] - SectionRow);
+                else if (Visible[Focus] < BackRow) Adjust(Focus, 1);
+                break;
             case NavKey.Select:
-                if (Focus == BackRow) return true;
+                if (Visible[Focus] == BackRow && _section < 0) return true;
                 Activate(Focus);
                 break;
-            case NavKey.Back: return true;
+            case NavKey.Back:
+                if (_section < 0) return true;
+                CloseSection();
+                break;
         }
+        // Keys arrive outside Blazor's own events, so redraw by hand.
+        StateHasChanged();
         return false;
     }
 
-    private void Activate(int row)
+    private void OpenSection(int section)
     {
-        Focus = row;
-        if (row == BackRow) { OnBack.InvokeAsync(); return; }
+        _section = section;
+        Focus = 0;
+    }
+
+    private void CloseSection()
+    {
+        int was = _section;
+        _section = -1;
+        Focus = System.Math.Max(0, was);
+    }
+
+    private void Activate(int index)
+    {
+        Focus = index;
+        int row = Visible[index];
+        if (row >= SectionRow) { OpenSection(row - SectionRow); return; }
+        if (row == BackRow)
+        {
+            if (_section >= 0) CloseSection();
+            else OnBack.InvokeAsync();
+            return;
+        }
         if (row == DeviceRow)
         {
             S.PreferredDevice = InputDevice.Unknown; // the device picker asks again
             GameState.SaveSettings();
             return;
         }
-        Adjust(row, 1);
+        Adjust(index, 1);
     }
 
-    private void Adjust(int row, int dir)
+    private void Adjust(int index, int dir)
     {
-        Focus = row;
-        switch (row)
+        Focus = index;
+        switch (Visible[index])
         {
             case 0: S.Quality = (QualityLevel)(((int)S.Quality + dir + 3) % 3); break;
             case 1: S.MasterVolume = Step(S.MasterVolume, dir * 0.1f, 0f, 1f); break;
