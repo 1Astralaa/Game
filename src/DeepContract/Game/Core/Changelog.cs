@@ -10,6 +10,12 @@ namespace DeepContract.Game.Core
 
         public static readonly Entry[] Entries =
         {
+            new("0.11", "2026-12-14", "Tidier menus", new[]
+            {
+                "Settings are split into sections: Graphics, Sound, Controls and Gameplay.",
+                "What's new is now a list of updates. Pick one to see what it changed.",
+                "The menus play only the music now: no sea underneath it.",
+            }),
             new("0.10", "2026-12-14", "A bigger boat and something to listen to", new[]
             {
                 "New boat: the Quarterly Outlook, a 21 m dive-support vessel with a bridge, mast, funnel, working deck and a stern A-frame for the winch basket.",
