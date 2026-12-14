@@ -192,7 +192,7 @@ namespace DeepContract.Game
         }
 
         /// <summary>The diver is at the boat (surfaced, close by).</summary>
-        private bool AtBoat => _diver.Surfaced && Vector3.Distance(_diver.Position, _world.Boat.Position) < 15f;
+        private bool AtBoat => _diver.Surfaced && _world.Boat.DistanceTo(_diver.Position) < 8f;
 
         private void UpdateShift(float dt)
         {
@@ -505,8 +505,8 @@ namespace DeepContract.Game
         private void UpdateMenuCamera()
         {
             float a = _time * 0.06f + 2.2f;
-            Vector3 target = _world.Boat.Position + new Vector3(0f, 1.2f, 0f);
-            Vector3 pos = _world.Boat.Position + new Vector3(MathF.Cos(a) * 17f, 3.2f, MathF.Sin(a) * 17f);
+            Vector3 target = _world.Boat.Position + new Vector3(0f, 2.8f, 0f);
+            Vector3 pos = _world.Boat.Position + new Vector3(MathF.Cos(a) * 30f, 6.5f, MathF.Sin(a) * 30f);
             Vector3 d = Vector3.Normalize(target - pos);
             _camera.Position = pos;
             _camera.Yaw = MathF.Atan2(d.X, -d.Z);

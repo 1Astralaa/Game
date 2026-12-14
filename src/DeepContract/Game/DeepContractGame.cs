@@ -25,8 +25,8 @@ namespace DeepContract.Game
         /// <summary>Fixed seed for now; contracts will pick a new one each dive (Milestone 4).</summary>
         private const int DefaultSeed = 20261213;
         /// <summary>Floating off the boat's stern, facing along the hull towards the deep.</summary>
-        private static readonly Vector3 SpawnPoint = new Vector3(-10.5f, 0.3f, -2.5f);
-        private static readonly float SpawnYaw = MathHelper.ToRadians(80f);
+        private static readonly Vector3 SpawnPoint = new Vector3(-14.0f, 0.3f, -1.4f);
+        private static readonly float SpawnYaw = MathHelper.ToRadians(75f);
         /// <summary>Seconds before a death screen accepts "respawn" (so a held key doesn't skip it).</summary>
         private const float RespawnDelay = 1.5f;
 
@@ -287,8 +287,8 @@ namespace DeepContract.Game
             _diver.Update(dt, _time, _input, _world);
             _world.Boat.Update(_time);
             UpdateBreathing(dt);
-            float distToBoat = Vector3.Distance(_diver.Position, _world.Boat.Position);
-            _torch.Update(dt, charging: _diver.Surfaced && distToBoat < 12f);
+            float distToBoat = _world.Boat.DistanceTo(_diver.Position);
+            _torch.Update(dt, charging: _diver.Surfaced && distToBoat < 6f);
             if (_torch.Low && _torch.On && !_warnedBattery) { _warnedBattery = true; _state.ShowToast(Memos.BatteryLow); }
             if (!_torch.Low) _warnedBattery = false;
 

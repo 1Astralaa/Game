@@ -4,7 +4,7 @@
 // The C# side (Game/Audio/GameAudio.cs) calls, through [JSImport]:
 //   dcAudio.frame(view)            once per frame: depth, air, pulse, fear... (a Float64 view)
 //   dcAudio.play(id, vol, pan, pitch, muffle)   a one-shot sound effect
-//   dcAudio.setVolumes(master, effects, ambience)
+//   dcAudio.setVolumes(master, effects, ambience, music)
 // Browsers only allow audio after a click or key press, so the context starts on the first one.
 (function () {
     'use strict';
@@ -12,7 +12,7 @@
     // Frame slots (keep in step with GameAudio.cs).
     const F_IN_GAME = 0, F_UNDERWATER = 1, F_DEPTH = 2, F_SPEED = 3, F_SPRINT = 4, F_AIR = 5,
         F_OUT_OF_AIR = 6, F_PULSE = 7, F_FEAR = 8, F_LEVI = 9, F_SWARM = 10, F_SCOOTER = 11,
-        F_VENT = 12, F_DEAD = 13, F_DUCK = 14, F_GRABBED = 15, F_COUNT = 16;
+        F_VENT = 12, F_DEAD = 13, F_DUCK = 14, F_GRABBED = 15, F_MENU = 16, F_COUNT = 17;
 
     // Sound ids (keep in step with SfxId in Sfx.cs).
     const S = {
@@ -25,9 +25,10 @@
     const UI_SOUNDS = new Set([S.UiMove, S.UiSelect, S.UiBack, S.Memo, S.MemoUrgent, S.Terminal, S.Denied, S.Buy]);
 
     const f = new Float64Array(F_COUNT);
-    const vol = { master: 0.8, effects: 1, ambience: 0.8 };
+    const vol = { master: 0.8, effects: 1, ambience: 0.8, music: 0.7 };
     let ctx = null;
     let meter = null, out, master, ui, sfx, water, amb, noiseBuf, brownBuf;
+    let musicVol, musicBus, musicDry, musicVerb, musicEcho;
     const layers = {};
     let nextBreath = 0, nextBeat = 0, nextAlarm = 0, nextVentBubble = 0;
     let lastFrame = 0, hidden = false;
@@ -51,6 +52,7 @@
         water.connect(master);
         sfx = ctx.createGain(); sfx.connect(water);
         amb = ctx.createGain(); amb.connect(master);
+        buildMusicBus();
 
         noiseBuf = makeNoise(false);
         brownBuf = makeNoise(true);
@@ -166,6 +168,7 @@
         sfx.gain.setTargetAtTime(vol.effects, t, 0.05);
         ui.gain.setTargetAtTime(vol.effects * 0.8, t, 0.05);
         amb.gain.setTargetAtTime(vol.ambience, t, 0.05);
+        musicVol.gain.setTargetAtTime(vol.music, t, 0.05);
     }
 
     // ---------- Building blocks for one-shots ----------
@@ -410,6 +413,206 @@
         }
     }
 
+
+    // ---------- Menu music ----------
+    // "Company Hold Music": a slow, cold piece for the title screen and between shifts.
+    // A low drone with a creeping tritone, a minor chord loop (Dm, Bb, Gm, A with a flat
+    // ninth), an out-of-tune music box echoing into the dark, and now and then a distant
+    // hull groaning or something very large booming far below. Composed on the fly from
+    // a seeded sequence, so it never quite repeats.
+
+    const BEAT = 1.15;                 // seconds per beat (about 52 bpm)
+    const BAR = 4;                     // beats per bar
+    const CHORD_BARS = 2;              // bars per chord
+    const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+    // MIDI notes: each chord as a low voicing for the pad.
+    const CHORDS = [
+        [50, 53, 57, 62],              // D minor
+        [46, 50, 53, 58],              // B flat
+        [43, 46, 50, 55],              // G minor
+        [45, 49, 55, 58],              // A7 (flat 9): the unresolved one
+    ];
+    // Music box notes per chord (D harmonic minor, high up).
+    const BOX = [
+        [74, 77, 81, 86, 84, 76],
+        [70, 74, 77, 82, 81, 79],
+        [67, 70, 74, 79, 77, 82],
+        [73, 76, 79, 82, 81, 85],
+    ];
+    let musicOn = false, musicNext = 0, musicBeat = 0, musicSeed = 1, drone = null;
+
+    function buildMusicBus() {
+        musicVol = gain(vol.music); musicVol.connect(master);
+        musicBus = gain(0); musicBus.connect(musicVol);
+        musicDry = gain(1); musicDry.connect(musicBus);
+        // A long, dark reverb: an impulse of decaying noise, generated once.
+        musicVerb = ctx.createConvolver();
+        const len = Math.floor(ctx.sampleRate * 4.5);
+        const ir = ctx.createBuffer(2, len, ctx.sampleRate);
+        for (let c = 0; c < 2; c++) {
+            const d = ir.getChannelData(c);
+            for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
+        }
+        musicVerb.buffer = ir;
+        const verbOut = gain(0.55), verbTone = filter('lowpass', 2400, 0.5);
+        musicVerb.connect(verbTone); verbTone.connect(verbOut); verbOut.connect(musicBus);
+        // An echo for the music box, getting darker with each repeat.
+        musicEcho = ctx.createDelay(2); musicEcho.delayTime.value = BEAT * 0.75;
+        const fb = gain(0.42), fbTone = filter('lowpass', 1800, 0.7);
+        musicEcho.connect(fbTone); fbTone.connect(fb); fb.connect(musicEcho);
+        fbTone.connect(musicDry); fbTone.connect(musicVerb);
+    }
+
+    function rand() {
+        // Small seeded generator so the piece varies but stays musical.
+        musicSeed = (musicSeed * 1664525 + 1013904223) >>> 0;
+        return musicSeed / 4294967296;
+    }
+
+    function startDrone(t) {
+        // D and A far below, plus a G sharp (the tritone) that drifts in and out.
+        const g = gain(0), lp = filter('lowpass', 180, 1.2);
+        lfo(lp.frequency, 0.045, 70);
+        const voices = [];
+        for (const [m, det, lvl] of [[26, -6, 0.5], [26, 7, 0.5], [33, 0, 0.35]]) {
+            const o = osc('sawtooth', hz(m)); o.detune.value = det;
+            const og = gain(lvl); o.connect(og); og.connect(lp); voices.push(o);
+        }
+        const tri = osc('sine', hz(32)), trig = gain(0);
+        lfo(trig.gain, 0.031, 0.12);
+        tri.connect(trig); trig.connect(lp); voices.push(tri);
+        lp.connect(g); g.connect(musicDry); g.connect(musicVerb);
+        g.gain.setTargetAtTime(0.16, t, 3);
+        drone = { g, voices };
+    }
+
+    function stopDrone(t) {
+        if (!drone) return;
+        const d = drone; drone = null;
+        d.g.gain.setTargetAtTime(0, t, 1);
+        setTimeout(() => { for (const o of d.voices) { try { o.stop(); } catch { } } }, 6000);
+    }
+
+    /** A slow pad chord: detuned triangles, swelling in and fading out. */
+    function padChord(t, notes, dur, level) {
+        const g = ctx.createGain(), lp = filter('lowpass', 900, 0.8);
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(level, t + dur * 0.35);
+        g.gain.setValueAtTime(level, t + dur * 0.7);
+        g.gain.linearRampToValueAtTime(0, t + dur + 1.5);
+        lp.frequency.setValueAtTime(500, t);
+        lp.frequency.linearRampToValueAtTime(1100, t + dur * 0.5);
+        lp.frequency.linearRampToValueAtTime(600, t + dur);
+        for (const m of notes) {
+            for (const det of [-8, 8]) {
+                const o = ctx.createOscillator(); o.type = 'triangle';
+                o.frequency.value = hz(m); o.detune.value = det + (rand() - 0.5) * 6;
+                o.connect(lp); o.start(t); o.stop(t + dur + 1.6);
+            }
+        }
+        lp.connect(g); g.connect(musicDry); g.connect(musicVerb);
+    }
+
+    /** One music-box note: a bell-ish sine pair, slightly out of tune, into the echo. */
+    function boxNote(t, m, level) {
+        const f0 = hz(m) * Math.pow(2, (rand() - 0.5) * 0.03);
+        const e = ctx.createGain();
+        e.gain.setValueAtTime(0, t);
+        e.gain.linearRampToValueAtTime(level, t + 0.004);
+        e.gain.exponentialRampToValueAtTime(0.0008, t + 2.6);
+        for (const [mul, lv] of [[1, 1], [2.76, 0.22], [5.4, 0.06]]) {
+            const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f0 * mul;
+            const og = gain(lv); o.connect(og); og.connect(e);
+            o.start(t); o.stop(t + 2.7);
+        }
+        e.connect(musicDry); e.connect(musicEcho); e.connect(musicVerb);
+    }
+
+    /** A thin, high, wavering pair a semitone apart: the sound of being watched. */
+    function whine(t, dur) {
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(0.012, t + dur * 0.5);
+        g.gain.linearRampToValueAtTime(0, t + dur);
+        for (const m of [86, 87]) {
+            const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = hz(m);
+            const v = ctx.createOscillator(), vg = gain(4); v.frequency.value = 5 + rand();
+            v.connect(vg); vg.connect(o.frequency); v.start(t); v.stop(t + dur);
+            o.connect(g); o.start(t); o.stop(t + dur);
+        }
+        g.connect(musicVerb); g.connect(musicDry);
+    }
+
+    /** Something enormous, very far below. */
+    function boom(t) {
+        const o = ctx.createOscillator(), e = ctx.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(52, t);
+        o.frequency.exponentialRampToValueAtTime(27, t + 2.4);
+        e.gain.setValueAtTime(0, t);
+        e.gain.linearRampToValueAtTime(0.38, t + 0.03);
+        e.gain.exponentialRampToValueAtTime(0.001, t + 3.2);
+        o.connect(e); e.connect(musicDry); e.connect(musicVerb);
+        o.start(t); o.stop(t + 3.3);
+        hiss(musicVerb, t, 'lowpass', 220, 60, 0.7, 1.4, 0.25, 0.01, true);
+    }
+
+    /** A hull somewhere, bending under the pressure. */
+    function groan(t) {
+        const s = ctx.createBufferSource(); s.buffer = brownBuf; s.loop = true;
+        const bp = filter('bandpass', 140, 14), e = ctx.createGain();
+        const dur = 2.5 + rand() * 2;
+        bp.frequency.setValueAtTime(150 + rand() * 60, t);
+        bp.frequency.exponentialRampToValueAtTime(55 + rand() * 20, t + dur);
+        e.gain.setValueAtTime(0, t);
+        e.gain.linearRampToValueAtTime(1.6, t + dur * 0.3);
+        e.gain.linearRampToValueAtTime(0, t + dur);
+        s.connect(bp); bp.connect(e); e.connect(musicVerb); e.connect(musicDry);
+        s.start(t, rand() * 2); s.stop(t + dur + 0.1);
+    }
+
+    function scheduleBeat(t, beat) {
+        const barBeat = beat % BAR;
+        const bar = Math.floor(beat / BAR);
+        const chord = Math.floor(bar / CHORD_BARS) % CHORDS.length;
+        const chordStart = barBeat === 0 && bar % CHORD_BARS === 0;
+        const loopStart = chordStart && chord === 0;
+
+        if (chordStart) padChord(t, CHORDS[chord], BEAT * BAR * CHORD_BARS, chord === 3 ? 0.05 : 0.04);
+        if (loopStart && bar > 0) boom(t);
+        if (chordStart && chord === 3) whine(t + BEAT, BEAT * 6);
+        // The music box: sparse, a little more restless on the last chord.
+        const busy = chord === 3 ? 0.55 : 0.38;
+        if (bar > 0 && rand() < busy) {
+            const notes = BOX[chord];
+            boxNote(t + (rand() < 0.3 ? BEAT * 0.5 : 0), notes[Math.floor(rand() * notes.length)], 0.07);
+        }
+        if (rand() < 0.035) groan(t + rand() * BEAT);
+    }
+
+    function music(on, t) {
+        if (on && !musicOn) {
+            musicOn = true;
+            musicBeat = 0;
+            musicNext = t + 0.2;
+            musicSeed = (Math.random() * 4294967296) >>> 0;
+            musicBus.gain.setTargetAtTime(1, t, 1.2);
+            startDrone(t);
+        } else if (!on && musicOn) {
+            musicOn = false;
+            musicBus.gain.setTargetAtTime(0, t, 0.6);
+            stopDrone(t);
+        }
+        if (!musicOn) return;
+        // Schedule a little ahead so the timing holds even when frames stutter.
+        while (musicNext < t + 0.3) {
+            scheduleBeat(musicNext, musicBeat++);
+            musicNext += BEAT;
+        }
+        // Back from a hidden tab: don't try to catch up on every missed beat.
+        if (musicNext < t) musicNext = t + 0.1;
+    }
+
     // ---------- The continuous layer, driven each frame ----------
 
     function frame(view) {
@@ -430,7 +633,10 @@
 
         const life = dead ? 0.6 : 1;
         const d = 1 - 0.6 * duck;
-        set(layers.surf, (!inGame ? 0.25 : under ? 0 : 0.4) * d, t, 0.6);
+        const menu = f[F_MENU] > 0.5;
+        // On the menus the sea sits quietly under the music.
+        set(layers.surf, (!inGame ? (menu ? 0.1 : 0.25) : under ? 0 : 0.4) * d, t, 0.6);
+        music(menu, t);
         set(layers.deep, (under ? 0.09 + 0.16 * depth01 : 0) * d * life, t, 0.6);
         set(layers.hum, 0.02 + 0.06 * depth01, t, 1);
         set(layers.swish, under && !dead ? Math.min(0.25, f[F_SPEED] * 0.035) * d : 0, t, k);
@@ -502,8 +708,9 @@
     window.dcAudio = {
         frame,
         play,
-        setVolumes(m, e, a) {
+        setVolumes(m, e, a, mu) {
             vol.master = m; vol.effects = e; vol.ambience = a;
+            if (mu !== undefined) vol.music = mu;
             applyVolumes();
         },
         // Testing aid: is the audio graph running?

@@ -20,7 +20,7 @@ namespace DeepContract.Game.Audio
         // Frame slots, matching audio-bridge.js.
         private const int FInGame = 0, FUnderwater = 1, FDepth = 2, FSpeed = 3, FSprint = 4, FAir = 5,
             FOutOfAir = 6, FPulse = 7, FFear = 8, FLevi = 9, FSwarm = 10, FScooter = 11,
-            FVent = 12, FDead = 13, FDuck = 14, FGrabbed = 15, FCount = 16;
+            FVent = 12, FDead = 13, FDuck = 14, FGrabbed = 15, FMenu = 16, FCount = 17;
 
         private const int MaxCreatures = 128;
 
@@ -36,7 +36,7 @@ namespace DeepContract.Game.Audio
         private GamePhase _phase;
         private string _basket = "";
         private int _navUp, _navDown, _navLeft, _navRight, _navSelect, _navBack;
-        private float _master = -1f, _effects = -1f, _ambience = -1f;
+        private float _master = -1f, _effects = -1f, _ambience = -1f, _music = -1f;
 
         // Creatures.
         private readonly Creature[] _known = new Creature[MaxCreatures];
@@ -77,9 +77,9 @@ namespace DeepContract.Game.Audio
         private void ApplyVolumes()
         {
             var st = _state.Settings;
-            if (st.MasterVolume == _master && st.EffectsVolume == _effects && st.AmbienceVolume == _ambience) return;
-            _master = st.MasterVolume; _effects = st.EffectsVolume; _ambience = st.AmbienceVolume;
-            AudioBridge.SetVolumes(_master, _effects, _ambience);
+            if (st.MasterVolume == _master && st.EffectsVolume == _effects && st.AmbienceVolume == _ambience && st.MusicVolume == _music) return;
+            _master = st.MasterVolume; _effects = st.EffectsVolume; _ambience = st.AmbienceVolume; _music = st.MusicVolume;
+            AudioBridge.SetVolumes(_master, _effects, _ambience, _music);
         }
 
         // ---------- State changes ----------
@@ -284,6 +284,8 @@ namespace DeepContract.Game.Audio
             f[FDead] = s.Dead ? 1 : 0;
             f[FDuck] = s.Paused && !s.Coop ? 1 : s.Paused || s.TerminalOpen ? 0.4 : 0;
             f[FGrabbed] = s.Grabbed ? 1 : 0;
+            // The menu music: title screen, loading, lobby, shift report and review.
+            f[FMenu] = s.IsRunning && !diving ? 1 : 0;
             AudioBridge.Frame(f);
         }
     }

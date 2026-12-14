@@ -64,5 +64,10 @@ namespace DeepContract.Game.World
         public static readonly Color Glass = new Color(40, 62, 84);
         public static readonly Color ScreenGreen = new Color(60, 170, 110);
         public static readonly Color Rope = new Color(230, 190, 60);
+        public static readonly Color HullNavy = new Color(40, 54, 72);
+        public static readonly Color BootTop = new Color(26, 26, 30);
+        public static readonly Color SafetyOrange = new Color(228, 98, 38);
+        public static readonly Color Grating = new Color(78, 82, 86);
+        public static readonly Color Lamp = new Color(255, 236, 170);
     }
 }

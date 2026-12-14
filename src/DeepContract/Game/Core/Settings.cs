@@ -31,6 +31,8 @@ namespace DeepContract.Game.Core
         public float MasterVolume { get; set; } = 0.8f;
         public float EffectsVolume { get; set; } = 1f;
         public float AmbienceVolume { get; set; } = 0.8f;
+        /// <summary>The menu music.</summary>
+        public float MusicVolume { get; set; } = 0.7f;
         /// <summary>Lower the render resolution when the frame rate drops (and raise it back).</summary>
         public bool AutoResolution { get; set; } = true;
         /// <summary>Set once the player has been shown How to play at the start of their first run.</summary>

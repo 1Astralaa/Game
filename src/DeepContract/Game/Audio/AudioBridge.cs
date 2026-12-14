@@ -13,6 +13,6 @@ namespace DeepContract.Game.Audio
         internal static partial void Play(int id, double volume, double pan, double pitch, double muffle);
 
         [JSImport("globalThis.dcAudio.setVolumes")]
-        internal static partial void SetVolumes(double master, double effects, double ambience);
+        internal static partial void SetVolumes(double master, double effects, double ambience, double music);
     }
 }

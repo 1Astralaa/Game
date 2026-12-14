@@ -19,9 +19,9 @@ namespace DeepContract.Game.Loot
         private const float ReturnSeconds = 3f;
 
         /// <summary>Where the basket hangs from the winch, in boat space.</summary>
-        public static readonly Vector3 HomeLocal = new Vector3(-7.25f, -1.3f, 1.2f);
+        public static readonly Vector3 HomeLocal = Boat.BasketHomeLocal;
         /// <summary>Tip of the winch arm, where the cable leaves the boat (boat space).</summary>
-        public static readonly Vector3 WinchTipLocal = new Vector3(-7.25f, 2.95f, 1.2f);
+        public static readonly Vector3 WinchTipLocal = Boat.WinchTipLocal;
 
         public BasketPhase Phase = BasketPhase.Locked;
         /// <summary>Crew slot carrying it while <see cref="BasketPhase.Carried"/>.</summary>
