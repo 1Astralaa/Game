@@ -21,9 +21,9 @@ namespace DeepContract.Game.Loot
     public sealed class SalvageSystem
     {
         /// <summary>The terminal screen on the boat (boat space).</summary>
-        public static readonly Vector3 TerminalLocal = new Vector3(-3.64f, 1.8f, -1.25f);
+        public static readonly Vector3 TerminalLocal = Boat.TerminalLocal;
         /// <summary>The salvage hatch by the stern ladder (boat space).</summary>
-        public static readonly Vector3 DepositLocal = new Vector3(-6.4f, 0.4f, 0f);
+        public static readonly Vector3 DepositLocal = Boat.HatchLocal;
 
         private const float ReachItem = 3.2f;
         private const float ScooterDrainPerSecond = 1f / 90f;
@@ -74,7 +74,7 @@ namespace DeepContract.Game.Loot
             if (Items.Basket.Update(dt, world.Seabed, world.Colliders, world.Boat) && (Net == null || Net.Authority))
                 DeliverBasket();
 
-            bool atBoat = diver.Surfaced && Vector3.Distance(diver.Position, world.Boat.Position) < 12f;
+            bool atBoat = diver.Surfaced && world.Boat.DistanceTo(diver.Position) < 6f;
             ChargeTools(dt, atBoat);
 
             diver.ScooterThrust = false;

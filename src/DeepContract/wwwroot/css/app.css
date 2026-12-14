@@ -259,6 +259,17 @@ html, body {
 .help-cols td:first-child { opacity: 0.65; }
 @media (max-width: 640px) { .help-cols { grid-template-columns: 1fr; } }
 
+/* What's new */
+.dc-panel.changelog { width: min(640px, 94vw); }
+.dc-panel.changelog .log { height: min(52vh, 420px); overflow-y: auto; margin-bottom: 8px; padding-right: 6px; }
+.dc-panel.changelog .more { font-size: 0.8rem; opacity: 0.6; margin-bottom: 6px; }
+.dc-panel.changelog .entry { margin-bottom: 12px; }
+.dc-panel.changelog .ver { color: var(--dc-yellow); }
+.dc-panel.changelog .ver .num { display: inline-block; min-width: 4.2ch; }
+.dc-panel.changelog .ver .date { font-size: 0.75rem; opacity: 0.55; margin-left: 6px; }
+.dc-panel.changelog ul { margin: 4px 0 0; padding-left: 1.3em; font-size: 0.85rem; line-height: 1.4; }
+.dc-panel.changelog li { margin-bottom: 2px; }
+
 /* Best runs */
 .dc-panel.runs table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-bottom: 8px; }
 .dc-panel.runs th { text-align: left; color: var(--dc-yellow); font-weight: normal; border-bottom: 1px solid rgba(127, 230, 162, 0.3); padding: 3px 6px; }

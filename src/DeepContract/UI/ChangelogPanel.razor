@@ -1,0 +1,43 @@
+@using DeepContract.Game.Core
+
+@* What's new: the changelog, newest update first. *@
+
+<div class="dc-panel changelog">
+    <div class="dc-head">WHAT'S NEW</div>
+    <div class="log">
+        @if (_first > 0)
+        {
+            <div class="more">▲ @_first newer</div>
+        }
+        @for (int i = _first; i < Changelog.Entries.Length; i++)
+        {
+            var e = Changelog.Entries[i];
+            <div class="entry">
+                <div class="ver"><span class="num">v@(e.Version)</span> @e.Title <span class="date">@e.Date</span></div>
+                <ul>
+                    @foreach (var c in e.Changes)
+                    {
+                        <li>@c</li>
+                    }
+                </ul>
+            </div>
+        }
+    </div>
+    <div class="dc-row sel" @onclick="() => OnBack.InvokeAsync()"><span class="cursor">&gt;</span><span class="label">Back</span></div>
+</div>
+
+@code {
+    [Parameter] public EventCallback OnBack { get; set; }
+
+    private int _first;
+
+    /// <summary>Keyboard / controller: up and down step through updates. Returns true to close.</summary>
+    public bool Nav(NavKey key)
+    {
+        if (key == NavKey.Up) _first = System.Math.Max(0, _first - 1);
+        else if (key == NavKey.Down) _first = System.Math.Min(Changelog.Entries.Length - 1, _first + 1);
+        else if (key == NavKey.Back || key == NavKey.Select) return true;
+        StateHasChanged();
+        return false;
+    }
+}

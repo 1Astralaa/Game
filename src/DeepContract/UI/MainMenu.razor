@@ -1,6 +1,6 @@
 @inherits MenuBase
 
-@* The title screen: continue / new run / settings / how to play / best runs. *@
+@* The title screen: continue / new run / settings / how to play / best runs / what's new. *@
 
 @if (Visible)
 {
@@ -71,6 +71,10 @@
             case Screen.Runs:
                 <BestRunsPanel OnBack="ToMain" />
                 break;
+
+            case Screen.News:
+                <ChangelogPanel @ref="_news" OnBack="ToMain" />
+                break;
         }
 
         <div class="dc-footer">@Keys · build @GameState.BuildId</div>
@@ -78,13 +82,14 @@
 }
 
 @code {
-    private enum Screen { Main, ConfirmNew, Coop, Settings, Help, Runs, FirstRun }
+    private enum Screen { Main, ConfirmNew, Coop, Settings, Help, Runs, FirstRun, News }
     /// <summary>What to do once the first-run How to play is closed.</summary>
     private string _afterHelp;
     private Screen _screen;
     private int _focus;
     private SettingsPanel _settings;
     private CoopPanel _coop;
+    private ChangelogPanel _news;
     private readonly System.Collections.Generic.List<string> _items = new();
 
     protected override bool Visible => GameState.IsRunning && GameState.Phase == GamePhase.Menu && !GameState.NeedsDeviceChoice;
@@ -100,6 +105,7 @@
             _items.Add("Settings");
             _items.Add("How to play");
             _items.Add("Best runs");
+            _items.Add("What's new");
             return _items;
         }
     }
@@ -125,6 +131,9 @@
                 break;
             case Screen.Settings:
                 if (_settings != null && _settings.Nav(key)) ToMain();
+                break;
+            case Screen.News:
+                if (_news != null && _news.Nav(key)) ToMain();
                 break;
             case Screen.FirstRun:
                 if (key == NavKey.Select) FinishFirstRunHelp();
@@ -153,6 +162,7 @@
             case "Settings": _screen = Screen.Settings; break;
             case "How to play": _screen = Screen.Help; break;
             case "Best runs": _screen = Screen.Runs; break;
+            case "What's new": _screen = Screen.News; break;
         }
     }
 

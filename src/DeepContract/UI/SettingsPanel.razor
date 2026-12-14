@@ -28,12 +28,12 @@
 
     private static readonly string[] Rows =
     {
-        "Graphics quality", "Master volume", "Effects volume", "Ambience volume",
+        "Graphics quality", "Master volume", "Effects volume", "Ambience volume", "Music volume",
         "Mouse sensitivity", "Controller sensitivity", "Invert look up/down",
         "Field of view", "Single-player death", "Keep frame rate smooth", "Show performance stats", "Control device", "Back",
     };
-    private const int BackRow = 12;
-    private const int DeviceRow = 11;
+    private const int BackRow = 13;
+    private const int DeviceRow = 12;
 
     public int Focus;
 
@@ -45,23 +45,25 @@
         1 => Percent(S.MasterVolume),
         2 => Percent(S.EffectsVolume),
         3 => Percent(S.AmbienceVolume),
-        4 => S.MouseSensitivity.ToString("0.0") + "×",
-        5 => S.GamepadSensitivity.ToString("0.0") + "×",
-        6 => S.InvertY ? "On" : "Off",
-        7 => S.FieldOfView.ToString("0") + "°",
-        8 => S.DeathEndsRun ? "Ends the run" : "Respawn, lose loot",
-        9 => S.AutoResolution ? "On" : "Off",
-        10 => S.ShowPerformance ? "On" : "Off",
-        11 => S.PreferredDevice switch { InputDevice.Gamepad => "Controller", InputDevice.Touch => "Touch", _ => "Keyboard & mouse" },
+        4 => Percent(S.MusicVolume),
+        5 => S.MouseSensitivity.ToString("0.0") + "×",
+        6 => S.GamepadSensitivity.ToString("0.0") + "×",
+        7 => S.InvertY ? "On" : "Off",
+        8 => S.FieldOfView.ToString("0") + "°",
+        9 => S.DeathEndsRun ? "Ends the run" : "Respawn, lose loot",
+        10 => S.AutoResolution ? "On" : "Off",
+        11 => S.ShowPerformance ? "On" : "Off",
+        12 => S.PreferredDevice switch { InputDevice.Gamepad => "Controller", InputDevice.Touch => "Touch", _ => "Keyboard & mouse" },
         _ => "",
     };
 
     private string Note => Focus switch
     {
+        4 => "The music on the title screen and between shifts. Out on the water there's only the sea.",
         1 or 2 or 3 => "Every sound is made live by your browser: there are no audio files. Ambience is the sea, the hum of the deep and anything large nearby.",
-        8 => "What happens when you die playing alone. \"Ends the run\" is the intended way to play: one life per run.",
-        9 => "Lowers the render resolution a little when the frame rate drops below 60, and raises it again when there's headroom.",
-        11 => "The game switches automatically to whatever you use. Press select to be asked again.",
+        9 => "What happens when you die playing alone. \"Ends the run\" is the intended way to play: one life per run.",
+        10 => "Lowers the render resolution a little when the frame rate drops below 60, and raises it again when there's headroom.",
+        12 => "The game switches automatically to whatever you use. Press select to be asked again.",
         0 => "Low is easiest on older machines and phones. F2 / Back also cycles this in game.",
         _ => "Saved automatically in this browser.",
     };
@@ -106,13 +108,14 @@
             case 1: S.MasterVolume = Step(S.MasterVolume, dir * 0.1f, 0f, 1f); break;
             case 2: S.EffectsVolume = Step(S.EffectsVolume, dir * 0.1f, 0f, 1f); break;
             case 3: S.AmbienceVolume = Step(S.AmbienceVolume, dir * 0.1f, 0f, 1f); break;
-            case 4: S.MouseSensitivity = Step(S.MouseSensitivity, dir * 0.1f, 0.2f, 3f); break;
-            case 5: S.GamepadSensitivity = Step(S.GamepadSensitivity, dir * 0.1f, 0.2f, 3f); break;
-            case 6: S.InvertY = !S.InvertY; break;
-            case 7: S.FieldOfView = Step(S.FieldOfView, dir * 5f, 55f, 100f); break;
-            case 8: S.DeathEndsRun = !S.DeathEndsRun; break;
-            case 9: S.AutoResolution = !S.AutoResolution; break;
-            case 10: S.ShowPerformance = !S.ShowPerformance; break;
+            case 4: S.MusicVolume = Step(S.MusicVolume, dir * 0.1f, 0f, 1f); break;
+            case 5: S.MouseSensitivity = Step(S.MouseSensitivity, dir * 0.1f, 0.2f, 3f); break;
+            case 6: S.GamepadSensitivity = Step(S.GamepadSensitivity, dir * 0.1f, 0.2f, 3f); break;
+            case 7: S.InvertY = !S.InvertY; break;
+            case 8: S.FieldOfView = Step(S.FieldOfView, dir * 5f, 55f, 100f); break;
+            case 9: S.DeathEndsRun = !S.DeathEndsRun; break;
+            case 10: S.AutoResolution = !S.AutoResolution; break;
+            case 11: S.ShowPerformance = !S.ShowPerformance; break;
             default: return;
         }
         GameState.SaveSettings();
