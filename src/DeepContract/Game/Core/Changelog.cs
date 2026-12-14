@@ -13,6 +13,10 @@ namespace DeepContract.Game.Core
 
         public static readonly Entry[] Entries =
         {
+            new("0.14.1", "2026-12-14", "Solid steps", new[]
+            {
+                "Fixed: jumping on the dive platform or stern steps could drop you through the boat into the deep. The steps are solid now.",
+            }),
             new("0.14", "2026-12-14", "Charted waters", new[]
             {
                 "New: a map. Press M (D-pad up, or MAP on touch) for a depth chart with you, the boat, your crew, and the wrecks and air vents you've found. Z zooms.",
