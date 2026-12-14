@@ -865,3 +865,47 @@
 @media (max-height: 520px) {
     .depth-gauge, .depth-panel .small { display: none; }
 }
+
+/* The tool belt sits off to the right of the hands, stacked upwards so it stays clear of
+   the torch panel, and the hands don't move when you buy one. */
+.slot-row {
+    position: relative;
+}
+
+.slots.belt {
+    position: absolute;
+    left: 100%;
+    bottom: 0;
+    flex-direction: column-reverse;
+    margin-left: 12px;
+    padding-left: 8px;
+    border-left: 1px dashed rgba(255, 204, 51, 0.45);
+}
+
+.slots.belt .slot {
+    width: 96px;
+}
+
+.belt-label {
+    position: absolute;
+    left: 8px;
+    top: -15px;
+    font-size: 0.62rem;
+    letter-spacing: 0.15em;
+    color: var(--dc-yellow);
+    opacity: 0.8;
+}
+
+/* Narrower screens: no room beside the hands, so the belt goes above them, on the right. */
+@media (max-width: 1240px) {
+    .slots.belt {
+        left: auto;
+        right: 0;
+        bottom: 100%;
+        flex-direction: row;
+        margin: 0 0 18px 0;
+        border-left: none;
+        padding-left: 0;
+    }
+    .belt-label { left: 0; }
+}

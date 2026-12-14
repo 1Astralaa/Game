@@ -524,3 +524,133 @@ html, body {
     }
 }
 .help .credits { font-size: 0.72rem; opacity: 0.55; margin: 0 0 6px; }
+
+/* ---------- Boat marker ---------- */
+.boat-mark {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    pointer-events: none;
+    font-family: "Consolas", "Courier New", monospace;
+    color: var(--dc-yellow);
+    text-shadow: 0 0 4px rgba(0, 0, 0, 0.9);
+}
+.boat-mark .diamond {
+    width: 12px;
+    height: 12px;
+    border: 2px solid var(--dc-yellow);
+    transform: rotate(45deg);
+    box-shadow: 0 0 6px rgba(0, 0, 0, 0.7);
+}
+.boat-mark .arrow { font-size: 1.1rem; line-height: 1; display: inline-block; }
+.boat-mark .label { font-size: 0.72rem; letter-spacing: 0.08em; white-space: nowrap; background: rgba(4, 16, 24, 0.5); padding: 0 5px; }
+.boat-mark .dist { color: #e8f2f4; letter-spacing: 0; }
+.boat-mark.edge { opacity: 0.85; }
+
+/* ---------- Map ---------- */
+.map-wrap {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+.dc-panel.map-panel {
+    pointer-events: auto;
+    width: min(76vh, 92vw);
+    min-width: 0;
+    background: rgba(4, 16, 24, 0.9);
+}
+.map-panel .dc-head .sub { font-size: 0.7rem; opacity: 0.6; letter-spacing: 0.04em; margin-left: 1ch; }
+.map-panel .chart {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    overflow: hidden;
+    border: 1px solid rgba(255, 204, 51, 0.35);
+}
+.map-panel .chart img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    image-rendering: auto;
+    user-select: none;
+}
+.map-panel .chart svg.grid { position: absolute; inset: 0; width: 100%; height: 100%; }
+.map-panel .chart svg.grid line { stroke: rgba(255, 255, 255, 0.12); stroke-width: 0.25; vector-effect: non-scaling-stroke; }
+.map-panel .mark {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    pointer-events: none;
+    font-family: "Consolas", "Courier New", monospace;
+    text-shadow: 0 0 3px #000, 0 0 3px #000;
+}
+.map-panel .mark .icon { line-height: 1; display: inline-block; }
+.map-panel .mark .label { font-size: 0.66rem; white-space: nowrap; color: #e8f2f4; margin-top: 1px; }
+.map-panel .mark.me .icon { color: #fff; font-size: 1.05rem; }
+.map-panel .mark.me { z-index: 3; }
+.map-panel .mark.boat .icon { color: var(--dc-yellow); font-size: 1.2rem; }
+.map-panel .mark.boat .label { color: var(--dc-yellow); }
+.map-panel .mark.boat { z-index: 2; }
+.map-panel .mark.clamped { opacity: 0.85; }
+.map-panel .mark.crew .icon { color: var(--c, #7fd); font-size: 0.8rem; }
+.map-panel .mark.wreck .icon { color: #ff9b6b; font-size: 0.85rem; font-weight: bold; }
+.map-panel .mark.wreck .label { font-size: 0.6rem; opacity: 0.75; }
+.map-panel .mark.vent .icon { color: #bff4ff; font-size: 1.1rem; }
+.map-panel .north {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    font-size: 0.75rem;
+    color: #e8f2f4;
+    text-shadow: 0 0 3px #000;
+}
+.map-panel .scale {
+    position: absolute;
+    left: 8px;
+    bottom: 6px;
+    font-size: 0.7rem;
+    color: #e8f2f4;
+    text-shadow: 0 0 3px #000;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+}
+.map-panel .scale .bar { width: 100%; height: 4px; border: 1px solid #e8f2f4; border-top: none; box-sizing: border-box; }
+.map-panel .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    margin-top: 8px;
+    font-size: 0.72rem;
+    opacity: 0.85;
+}
+.map-panel .legend .k { font-weight: normal; margin-right: 3px; }
+.map-panel .legend .k.me { color: #fff; }
+.map-panel .legend .k.boat { color: var(--dc-yellow); }
+.map-panel .legend .k.wreck { color: #ff9b6b; }
+.map-panel .legend .k.vent { color: #bff4ff; }
+.map-panel .legend .k.crew { color: #7fd; }
+.map-panel .dc-note .zoom { cursor: pointer; }
+.map-btn {
+    position: absolute;
+    top: 64px;
+    right: 12px;
+    pointer-events: auto;
+    padding: 6px 12px;
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: 0.8rem;
+    letter-spacing: 0.1em;
+    color: var(--dc-yellow);
+    background: rgba(4, 16, 24, 0.7);
+    border: 1px solid var(--dc-yellow);
+}

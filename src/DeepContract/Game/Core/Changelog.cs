@@ -13,6 +13,17 @@ namespace DeepContract.Game.Core
 
         public static readonly Entry[] Entries =
         {
+            new("0.14", "2026-12-14", "Charted waters", new[]
+            {
+                "New: a map. Press M (D-pad up, or MAP on touch) for a depth chart with you, the boat, your crew, and the wrecks and air vents you've found. Z zooms.",
+                "A BOAT marker shows where the boat is and how far, even when it's behind you.",
+                "Four ladders on the sides of the boat, with gates in the rails: climb up from either side, or jump in.",
+                "Climbing aboard is smoother.",
+                "Meet the quota early and the Company raises it for the days left. Every day counts.",
+                "Salvage is worth more the further from the boat you find it, up to 2.5 times.",
+                "New at the terminal: Tool Belt and Tool Belt II, extra slots at your side for tools only (keys 5 and 6).",
+                "The bow is fixed: the hull meets at the front, and the diamonds and anchor line sit properly.",
+            }),
             new("0.13", "2026-12-14", "Breathing room", new[]
             {
                 "New: choose Full motion or Reduce motion. Reduced keeps the camera steady, the boat still and the title screen from drifting. It's in Settings > Graphics.",

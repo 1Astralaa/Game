@@ -2,6 +2,17 @@
 
 What changed in each update of DEEP CONTRACT, newest first. The same list is in the game: title screen → **What's new**. (It lives in `src/DeepContract/Game/Core/Changelog.cs`; keep the two in step.)
 
+## v0.14: Charted waters (2026-12-14)
+
+- **A map:** M (D-pad up, or MAP on touch screens) opens a survey chart around you, north up, coloured by depth with contour lines. It marks you, the boat, your crew, and the wrecks and air vents you've found. Z (D-pad down) zooms: 240 m, 600 m or 1.5 km across.
+- **Boat marker:** a yellow BOAT marker with the distance shows where the boat is. When it's off screen the marker sits on the edge and points the way.
+- **More ways aboard:** four yellow ladders on the sides of the boat (two each side), with gates in the rails. Swim into a ladder to climb up, or walk through a gate to jump in. The stern platform still works.
+- **Smoother climbing:** climbing out follows a smooth curve up the ladder and over the edge, taking a bit longer for the taller side ladders.
+- **The quota goes up:** meet it with days to spare and the Company raises it at the end of that day: to what you've handed in plus 40% of the original quota for each day left. Every day of the contract counts now.
+- **Exploring pays:** salvage is worth more the further from the boat you find it (full price within 60 m, up to 2.5 times at about 660 m), and there's less of it within 90 m of the boat.
+- **Tool belt:** two new upgrades at the terminal, Tool Belt ($120) and Tool Belt II ($260), each add a slot off to the side of your hands that holds only tools (keys 5 and 6). Tools go on the belt first, so your hands stay free for salvage.
+- **Bow fixes:** the two sides of the hull now meet at a proper stem, the Company diamonds lie flat on the hull instead of sticking out, and the anchor line leaves over the bow instead of through it.
+
 ## v0.13: Breathing room (2026-12-14)
 
 - **Camera motion choice:** on first launch (and once for existing players) the game asks whether you want **Full motion** or **Reduce motion**. Reduced keeps the camera steady: no swimming sway or bob, no camera roll or shake, a boat that sits still in the water, an eased head height when floating on the waves, and a title screen that doesn't drift. Change it any time in Settings → Graphics → Camera motion.

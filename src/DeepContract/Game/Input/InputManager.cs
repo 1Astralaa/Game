@@ -53,6 +53,8 @@ namespace DeepContract.Game.Input
         public bool InteractPressed;
         public bool DropPressed;
         public bool QualityCyclePressed;
+        /// <summary>Open / close the map (M, D-pad up), and zoom it (Z, D-pad down).</summary>
+        public bool MapPressed, MapZoomPressed;
         /// <summary>Enter / E / Space or A / Start: confirms menus (works even when gameplay is paused).</summary>
         public bool ConfirmPressed;
         /// <summary>Use the item in your hands: left mouse button (while the pointer is locked) or RT.</summary>
@@ -118,7 +120,7 @@ namespace DeepContract.Game.Input
 
             Move = Vector3.Zero;
             Look = Vector2.Zero;
-            Sprint = TorchPressed = InteractPressed = DropPressed = QualityCyclePressed = false;
+            Sprint = TorchPressed = InteractPressed = DropPressed = QualityCyclePressed = MapPressed = MapZoomPressed = false;
             SlotPressed = -1;
             SlotCycle = 0;
             ConfirmPressed = Pressed(Keys.Enter) || Pressed(Keys.E) || Pressed(Keys.Space)
@@ -154,10 +156,14 @@ namespace DeepContract.Game.Input
             InteractPressed |= Pressed(Keys.E);
             DropPressed |= Pressed(Keys.Q);
             QualityCyclePressed |= Pressed(Keys.F2);
+            MapPressed |= Pressed(Keys.M);
+            MapZoomPressed |= Pressed(Keys.Z);
             if (Pressed(Keys.D1)) SlotPressed = 0;
             if (Pressed(Keys.D2)) SlotPressed = 1;
             if (Pressed(Keys.D3)) SlotPressed = 2;
             if (Pressed(Keys.D4)) SlotPressed = 3;
+            if (Pressed(Keys.D5)) SlotPressed = 4;
+            if (Pressed(Keys.D6)) SlotPressed = 5;
             if (PointerLocked && _wheel != _prevWheel) SlotCycle = _wheel > _prevWheel ? -1 : 1;
             if (PointerLocked)
             {
@@ -180,6 +186,8 @@ namespace DeepContract.Game.Input
                 InteractPressed |= PadPressed(Buttons.X);
                 DropPressed |= PadPressed(Buttons.RightShoulder);
                 QualityCyclePressed |= PadPressed(Buttons.Back);
+                MapPressed |= PadPressed(Buttons.DPadUp);
+                MapZoomPressed |= PadPressed(Buttons.DPadDown);
                 if (PadPressed(Buttons.DPadLeft)) SlotCycle = -1;
                 if (PadPressed(Buttons.DPadRight)) SlotCycle = 1;
 

@@ -152,7 +152,10 @@ namespace DeepContract.Game.Core
         public int TargetBonus;
 
         // ---- Hands ----
-        public const int SlotCount = 4;
+        public const int SlotCount = Player.Inventory.SlotCount;
+        public const int HandSlots = Player.Inventory.HandSlots;
+        /// <summary>Tool-belt slots owned (0-2): shown to the side of the hands.</summary>
+        public int BeltSlots;
         public readonly string[] SlotName = new string[SlotCount];
         public readonly int[] SlotValue = new int[SlotCount];
         public readonly float[] SlotKg = new float[SlotCount];
@@ -270,6 +273,35 @@ namespace DeepContract.Game.Core
 
         // Name tags over other divers, in screen percent.
         public readonly bool[] TagVisible = new bool[MaxCrew];
+
+        // ---- The map screen ----
+        public bool MapOpen;
+        /// <summary>Touch screens get an on-screen MAP button (there's no key to press).</summary>
+        public bool ShowMapButton => ActiveDevice == InputDevice.Touch;
+        /// <summary>0, 1, 2: how far out the map is zoomed (see <see cref="MapSpans"/>).</summary>
+        public int MapZoom = 1;
+        public static readonly float[] MapSpans = { 240f, 600f, 1500f };
+        /// <summary>The depth chart (a data URL) and how many metres across it is.</summary>
+        public string MapImage = "";
+        public float MapSpan = 600f;
+        public float MapContour = 10f;
+        /// <summary>Things on the map, positioned in percent of the chart.</summary>
+        public readonly List<MapMark> MapMarks = new List<MapMark>(64);
+        /// <summary>Grid lines (percent across / down) every <see cref="MapGridStep"/> metres.</summary>
+        public readonly List<float> MapGridX = new List<float>(16), MapGridY = new List<float>(16);
+        public float MapGridStep = 100f;
+        /// <summary>Bumped whenever the marks change, so the map panel knows to redraw.</summary>
+        public int MapVersion;
+
+        // ---- The boat marker: where the boat is on screen (or the nearest edge towards it) ----
+        public bool BoatMarkVisible;
+        /// <summary>Screen position, percent of width / height.</summary>
+        public float BoatMarkX, BoatMarkY;
+        /// <summary>True when the boat is off screen: the marker sits on the edge and points at it.</summary>
+        public bool BoatMarkEdge;
+        /// <summary>Which way the marker's arrow points (degrees, 0 = up, clockwise) when on the edge.</summary>
+        public float BoatMarkAngle;
+        public int BoatMarkDist;
         public readonly float[] TagX = new float[MaxCrew];
         public readonly float[] TagY = new float[MaxCrew];
         public readonly int[] TagDist = new int[MaxCrew];
@@ -301,5 +333,18 @@ namespace DeepContract.Game.Core
                     BuildId = attr.Value;
             }
         }
+    }
+
+    public enum MapMarkKind { Me, Boat, Crew, Wreck, Vent }
+
+    /// <summary>A marker on the map screen: where (percent of the chart), which way it faces, and a label.</summary>
+    public struct MapMark
+    {
+        public MapMarkKind Kind;
+        public float X, Y;
+        public float Angle;
+        public bool Clamped;
+        public string Label;
+        public string Css;
     }
 }
