@@ -28,6 +28,10 @@
                         <div class="dc-row big @(row == _focus ? "sel" : "")" @onmouseover="() => _focus = row" @onclick="() => Activate(row)">
                             <span class="cursor">@(row == _focus ? ">" : "")</span>
                             <span class="label">@Items[row]</span>
+                            @if (Items[row] == "What's new" && HasNewUpdate)
+                            {
+                                <span class="dc-badge" title="There's been an update since you last looked">NEW</span>
+                            }
                         </div>
                         @if (Items[row] == "Continue")
                         {
@@ -73,7 +77,7 @@
                 break;
 
             case Screen.News:
-                <ChangelogPanel @ref="_news" OnBack="ToMain" />
+                <ChangelogPanel @ref="_news" Seen="@_newsSeen" OnBack="ToMain" />
                 break;
         }
 
@@ -90,6 +94,11 @@
     private SettingsPanel _settings;
     private CoopPanel _coop;
     private ChangelogPanel _news;
+    /// <summary>What the player had seen before opening What's new (so the new entries stay marked while they read).</summary>
+    private string _newsSeen = "";
+
+    /// <summary>An update came out since this player last opened What's new.</summary>
+    private bool HasNewUpdate => GameState.Settings.SeenUpdate != Changelog.Latest;
     private readonly System.Collections.Generic.List<string> _items = new();
 
     protected override bool Visible => GameState.IsRunning && GameState.Phase == GamePhase.Menu && !GameState.NeedsDeviceChoice;
@@ -162,7 +171,11 @@
             case "Settings": _screen = Screen.Settings; break;
             case "How to play": _screen = Screen.Help; break;
             case "Best runs": _screen = Screen.Runs; break;
-            case "What's new": _screen = Screen.News; break;
+            case "What's new":
+                _newsSeen = GameState.Settings.SeenUpdate;
+                _screen = Screen.News;
+                if (HasNewUpdate) { GameState.Settings.SeenUpdate = Changelog.Latest; GameState.SaveSettings(); }
+                break;
         }
     }
 

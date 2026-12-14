@@ -10,6 +10,7 @@ namespace DeepContract.Game.Audio
         HarpoonHit, Sonar, Hurt, Grab, BreakFree, Death, Horn,
         Splash, Gasp, Canister, Bell, JawCry, JawSnap, Skitter,
         Creak, Click, LeviMoan, LeviRoar, Stun, Bubbles, Terminal,
+        Footstep, Land, Climb,
     }
 
     /// <summary>

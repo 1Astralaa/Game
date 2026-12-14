@@ -24,9 +24,8 @@ namespace DeepContract.Game
     {
         /// <summary>Fixed seed for now; contracts will pick a new one each dive (Milestone 4).</summary>
         private const int DefaultSeed = 20261213;
-        /// <summary>Floating off the boat's stern, facing along the hull towards the deep.</summary>
-        private static readonly Vector3 SpawnPoint = new Vector3(-14.0f, 0.3f, -1.4f);
-        private static readonly float SpawnYaw = MathHelper.ToRadians(75f);
+        /// <summary>Standing on the boat's work deck, looking aft over the stern towards the dive platform.</summary>
+        private static readonly float SpawnYaw = MathHelper.ToRadians(-90f);
         /// <summary>Seconds before a death screen accepts "respawn" (so a held key doesn't skip it).</summary>
         private const float RespawnDelay = 1.5f;
 
@@ -84,6 +83,15 @@ namespace DeepContract.Game
         private int _memoCounter;
 
         /// <summary>Moves the diver (testing aid). Yaw/pitch in degrees; yaw 90 looks along +X (towards the deep).</summary>
+        /// <summary>Testing aid: stand the diver on the boat at (x, z) in boat space.</summary>
+        public static void RequestBoard(float x, float z, float yawDegrees)
+        {
+            _pendingBoard = new Vector3(x, 0f, z);
+            _pendingYaw = MathHelper.ToRadians(yawDegrees);
+        }
+
+        private static Vector3? _pendingBoard;
+
         public static void RequestTeleport(Vector3 position, float yawDegrees, float pitchDegrees, bool? torch)
         {
             _pendingTeleport = position;
@@ -137,7 +145,7 @@ namespace DeepContract.Game
         {
             var s = _currentState;
             if (s == null) return "";
-            return FormattableString.Invariant($"phase={s.Phase} paused={s.Paused} day={s.Day}/{s.DaysTotal} hour={s.Hour:0.00} contract={s.ContractNumber} quota={s.Deposited}/{s.Quota} credits={s.Credits} dead={s.Dead} save={s.HasSave}");
+            return FormattableString.Invariant($"phase={s.Phase} paused={s.Paused} day={s.Day}/{s.DaysTotal} hour={s.Hour:0.00} contract={s.ContractNumber} quota={s.Deposited}/{s.Quota} credits={s.Credits} dead={s.Dead} save={s.HasSave} pos={s.DiverPosition.X:0.00},{s.DiverPosition.Y:0.00},{s.DiverPosition.Z:0.00} onBoat={s.OnBoat}");
         }
 
         /// <summary>Puts a tool in the diver's hands (testing aid).</summary>
@@ -284,8 +292,10 @@ namespace DeepContract.Game
                 _state.SaveSettings();
             }
 
+            bool wasClimbing = _diver.Climbing;
             _diver.Update(dt, _time, _input, _world);
             _world.Boat.Update(_time);
+            BoatSounds(wasClimbing);
             UpdateBreathing(dt);
             float distToBoat = _world.Boat.DistanceTo(_diver.Position);
             _torch.Update(dt, charging: _diver.Surfaced && distToBoat < 6f);
@@ -454,9 +464,29 @@ namespace DeepContract.Game
             if (frameMs > _cpuPeakMs) _cpuPeakMs = frameMs;
         }
 
+        /// <summary>Footsteps on deck, landing from a jump, the splash going in and the climb out.</summary>
+        private void BoatSounds(bool wasClimbing)
+        {
+            if (_diver.OnBoat)
+            {
+                float stride = _diver.Sprinting ? 1.05f : 0.78f;
+                if (_diver.StepDistance - _lastStep >= stride)
+                {
+                    _lastStep = _diver.StepDistance;
+                    Sfx.Play(SfxId.Footstep, _diver.Sprinting ? 0.8f : 0.55f);
+                }
+            }
+            else _lastStep = _diver.StepDistance;
+            if (_diver.Landed && !_diver.Climbing) Sfx.Play(SfxId.Land, 0.8f);
+            if (_diver.Splashed) Sfx.Play(SfxId.Splash, 1.2f);
+            if (_diver.Climbing && !wasClimbing) Sfx.Play(SfxId.Climb, 0.9f);
+        }
+
+        private float _lastStep;
+
         private void Respawn()
         {
-            _diver.Spawn(SpawnPoint, SpawnYaw);
+            _diver.SpawnOnBoat(Boat.DeckSpawn(_salvage.MySlot), SpawnYaw, _world.Boat);
             DiveGear gear = _salvage.Run.BuildGear();
             _oxygen.Reset(gear);
             _torch.Reset(gear.TorchBatterySeconds);
@@ -537,6 +567,13 @@ namespace DeepContract.Game
             {
                 _shift.SetHour(_pendingHour.Value);
                 _pendingHour = null;
+            }
+            if (_pendingBoard.HasValue)
+            {
+                Vector3 at = _pendingBoard.Value;
+                Boat.FloorAt(at.X, at.Z, 99f, out float floor);
+                _diver.SpawnOnBoat(new Vector3(at.X, floor, at.Z), _pendingYaw, _world.Boat);
+                _pendingBoard = null;
             }
             if (_pendingTeleport.HasValue)
             {
@@ -739,11 +776,13 @@ namespace DeepContract.Game
             _state.ZoneName = _diver.Surfaced ? "Surface" : WorldLayout.ZoneName(WorldLayout.ZoneAt(_diver.Position.X, _diver.Position.Z));
             _state.Speed = _diver.Speed;
             _state.Surfaced = _diver.Surfaced;
+            _state.OnBoat = _diver.OnBoat;
+            _state.DiverPosition = _diver.Position;
             _state.Sprinting = _diver.Sprinting;
             _state.TorchOn = _torch.On;
             _state.Battery = _torch.Battery;
             _state.BatteryLow = _torch.Low;
-            _state.DistanceToBoat = Vector3.Distance(_diver.Position, _world.Boat.Position);
+            _state.DistanceToBoat = _world.Boat.DistanceTo(_diver.Position);
 
             _state.Oxygen = _oxygen.Oxygen;
             _state.OxygenCapacity = _oxygen.Capacity;

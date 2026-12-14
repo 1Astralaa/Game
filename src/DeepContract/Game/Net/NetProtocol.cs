@@ -62,12 +62,13 @@ namespace DeepContract.Game.Net
         Sprinting = 8,
         Grabbed = 16,
         TorchOn = 32,
+        OnBoat = 64,
     }
 
     public static class NetConst
     {
         /// <summary>Bump when messages change, so mismatched builds refuse each other politely.</summary>
-        public const int Protocol = 2;
+        public const int Protocol = 3;
         public const int MaxPlayers = 4;
         public const float StateRate = 1f / 15f;
         public const float SnapshotRate = 1f / 10f;

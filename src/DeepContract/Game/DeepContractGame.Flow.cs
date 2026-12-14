@@ -140,8 +140,8 @@ namespace DeepContract.Game
                 _salvage.ResetRun();
                 ApplySaveToRun(save);
                 BuildSite(save.SiteSeed);
-                // Item ids changed when the sea lost its edge (save version 2).
-                if (save.Version >= 2) _salvage.MarkCollected(save.CollectedItemIds);
+                // Item ids changed in version 3 (more salvage per region), so older lists no longer match.
+                if (save.Version >= 3) _salvage.MarkCollected(save.CollectedItemIds);
                 foreach (var t in save.Tools)
                 {
                     try
@@ -505,8 +505,8 @@ namespace DeepContract.Game
         private void UpdateMenuCamera()
         {
             float a = _time * 0.06f + 2.2f;
-            Vector3 target = _world.Boat.Position + new Vector3(0f, 2.8f, 0f);
-            Vector3 pos = _world.Boat.Position + new Vector3(MathF.Cos(a) * 30f, 6.5f, MathF.Sin(a) * 30f);
+            Vector3 target = _world.Boat.Position + new Vector3(-4f, 3.2f, 0f);
+            Vector3 pos = _world.Boat.Position + new Vector3(MathF.Cos(a) * 40f - 4f, 8f, MathF.Sin(a) * 40f);
             Vector3 d = Vector3.Normalize(target - pos);
             _camera.Position = pos;
             _camera.Yaw = MathF.Atan2(d.X, -d.Z);

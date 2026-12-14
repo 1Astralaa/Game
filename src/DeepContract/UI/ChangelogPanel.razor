@@ -17,6 +17,10 @@
                         var e = Changelog.Entries[index];
                         <span class="num">v@(e.Version)</span>
                         <span class="label">@e.Title</span>
+                        @if (index < Changelog.NewerThan(Seen))
+                        {
+                            <span class="dc-badge">NEW</span>
+                        }
                         <span class="date">@(index == 0 ? "LATEST" : e.Date)</span>
                     }
                     else
@@ -51,6 +55,8 @@
 
 @code {
     [Parameter] public EventCallback OnBack { get; set; }
+    /// <summary>The newest update the player had seen before opening this screen.</summary>
+    [Parameter] public string Seen { get; set; } = "";
 
     /// <summary>The update being read, or -1 on the list.</summary>
     private int _open = -1;

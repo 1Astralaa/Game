@@ -37,6 +37,7 @@ namespace DeepContract.Game.Net
         public bool Alive => (Flags & DiverFlags.Alive) != 0;
         public bool Surfaced => (Flags & DiverFlags.Surfaced) != 0;
         public bool AtBoat => (Flags & DiverFlags.AtBoat) != 0;
+        public bool OnBoat => (Flags & DiverFlags.OnBoat) != 0;
 
         public void Reset()
         {

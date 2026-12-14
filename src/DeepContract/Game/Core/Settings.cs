@@ -37,6 +37,8 @@ namespace DeepContract.Game.Core
         public bool AutoResolution { get; set; } = true;
         /// <summary>Set once the player has been shown How to play at the start of their first run.</summary>
         public bool SeenHowToPlay { get; set; }
+        /// <summary>The newest update this player has opened What's new for (shows a NEW badge until they do).</summary>
+        public string SeenUpdate { get; set; } = "";
     }
 
     /// <summary>Numbers behind each quality level.</summary>

@@ -251,7 +251,7 @@ else if (GameState.InShift)
 
         @if (!GameState.TerminalOpen && !GameState.Paused)
         {
-            <div class="hints">@Hints(GameState.ActiveDevice)</div>
+            <div class="hints">@Hints(GameState.ActiveDevice, GameState.OnBoat)</div>
         }
     }
 }
@@ -320,7 +320,12 @@ else if (GameState.InShift)
         _timer = new System.Threading.Timer(_ => InvokeAsync(StateHasChanged), null, 100, 100);
     }
 
-    private static string Hints(InputDevice d) => d switch
+    private static string Hints(InputDevice d, bool onBoat) => onBoat ? d switch
+    {
+        InputDevice.Gamepad => "L-stick walk · R-stick look · A jump · LT run · X interact · RB drop · RT use · D-pad slots · Start pause · step off the platform to dive",
+        InputDevice.Touch => "Tap a slot to hold it · ❚❚ pause · ⛶ full screen",
+        _ => "WASD walk · Mouse look · Space jump · Shift run · E interact · Q drop · Click use · 1–4 slots · Esc pause · step off the platform to dive",
+    } : d switch
     {
         InputDevice.Gamepad => "L-stick swim · R-stick look · A up · B down · LT sprint · Y torch · X interact · RB drop · RT use · D-pad slots · Start pause",
         InputDevice.Touch => "Tap a slot to hold it · ❚❚ pause · ⛶ full screen",

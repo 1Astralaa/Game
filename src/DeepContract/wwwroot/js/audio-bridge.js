@@ -12,7 +12,7 @@
     // Frame slots (keep in step with GameAudio.cs).
     const F_IN_GAME = 0, F_UNDERWATER = 1, F_DEPTH = 2, F_SPEED = 3, F_SPRINT = 4, F_AIR = 5,
         F_OUT_OF_AIR = 6, F_PULSE = 7, F_FEAR = 8, F_LEVI = 9, F_SWARM = 10, F_SCOOTER = 11,
-        F_VENT = 12, F_DEAD = 13, F_DUCK = 14, F_GRABBED = 15, F_MENU = 16, F_COUNT = 17;
+        F_VENT = 12, F_DEAD = 13, F_DUCK = 14, F_GRABBED = 15, F_MENU = 16, F_BOAT = 17, F_COUNT = 18;
 
     // Sound ids (keep in step with SfxId in Sfx.cs).
     const S = {
@@ -21,6 +21,7 @@
         HarpoonHit: 15, Sonar: 16, Hurt: 17, Grab: 18, BreakFree: 19, Death: 20, Horn: 21,
         Splash: 22, Gasp: 23, Canister: 24, Bell: 25, JawCry: 26, JawSnap: 27, Skitter: 28,
         Creak: 29, Click: 30, LeviMoan: 31, LeviRoar: 32, Stun: 33, Bubbles: 34, Terminal: 35,
+        Footstep: 36, Land: 37, Climb: 38,
     };
     const UI_SOUNDS = new Set([S.UiMove, S.UiSelect, S.UiBack, S.Memo, S.MemoUrgent, S.Terminal, S.Denied, S.Buy]);
 
@@ -31,6 +32,7 @@
     let musicVol, musicBus, musicDry, musicVerb, musicEcho;
     const layers = {};
     let nextBreath = 0, nextBeat = 0, nextAlarm = 0, nextVentBubble = 0;
+    let ambVerb = null, nextSting = 0, stingSeed = 1;
     let lastFrame = 0, hidden = false;
 
     // ---------- Setup ----------
@@ -100,28 +102,29 @@
     }
 
     function buildAmbience() {
-        // The deep: brown-noise rumble plus a low hum that grows with depth.
-        const deep = gain(0);
-        const rumble = loopNoise(true), rf = filter('lowpass', 260, 0.7);
-        lfo(rf.frequency, 0.07, 90);
-        rumble.connect(rf); rf.connect(deep);
-        const hum = gain(0);
-        for (const hz of [41, 41.7, 61.5]) { const o = osc('sine', hz); o.connect(hum); }
-        hum.connect(deep);
-        deep.connect(amb);
-        layers.deep = deep; layers.hum = hum;
+        // There is no sea bed of sound any more. Out on the water it's quiet: your own
+        // breathing and footsteps, the boat's engine when you're near it, the creatures,
+        // and now and then something far away (see stingers below).
 
-        // Surface: waves swelling and breaking, a little wind.
-        const surf = gain(0);
-        const wave = loopNoise(false), wf = filter('bandpass', 520, 0.6), wg = gain(0.5);
-        lfo(wg.gain, 0.11, 0.35);
-        lfo(wf.frequency, 0.05, 220);
-        wave.connect(wf); wf.connect(wg); wg.connect(surf);
-        const wind = loopNoise(false), windf = filter('highpass', 2500, 0.5), windg = gain(0.05);
-        lfo(windg.gain, 0.23, 0.03);
-        wind.connect(windf); windf.connect(windg); windg.connect(surf);
-        surf.connect(amb);
-        layers.surf = surf;
+        // A long, cold reverb for the distant sounds.
+        ambVerb = ctx.createConvolver();
+        const len = Math.floor(ctx.sampleRate * 5.5);
+        const ir = ctx.createBuffer(2, len, ctx.sampleRate);
+        for (let c = 0; c < 2; c++) {
+            const d = ir.getChannelData(c);
+            for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6);
+        }
+        ambVerb.buffer = ir;
+        const verbTone = filter('lowpass', 1600, 0.5), verbOut = gain(0.9);
+        ambVerb.connect(verbTone); verbTone.connect(verbOut); verbOut.connect(amb);
+        layers.verbOut = verbOut;
+
+        // The boat's diesel idling: a slow throb you hear on deck and close to the hull.
+        const engine = gain(0), ef = filter('lowpass', 170, 1.2), throb = gain(0.6);
+        for (const hz of [36, 72.3, 108.5]) { const o = osc('sawtooth', hz); o.connect(ef); }
+        const pulse = osc('sine', 7.2), pg = gain(0.4); pulse.connect(pg); pg.connect(throb.gain);
+        ef.connect(throb); throb.connect(engine); engine.connect(amb);
+        layers.engine = engine;
 
         // Water rushing past while swimming.
         const swish = gain(0), sw = loopNoise(false), swf = filter('bandpass', 700, 0.8);
@@ -410,9 +413,156 @@
             case S.Bubbles:
                 bubbles(dest, t, 12, 0.5, 0.1);
                 break;
+            case S.Footstep: {
+                // A boot on steel grating: a soft thump and a short metallic tick.
+                const r = 0.9 + Math.random() * 0.2;
+                tone(dest, t, 'sine', 95 * r * P, 60 * r * P, 0.09, 0.35, 0.003);
+                hiss(dest, t, 'bandpass', 2400 * r, 1500 * r, 3, 0.06, 0.12, 0.002);
+                tone(dest, t + 0.004, 'triangle', 640 * r * P, 600 * r * P, 0.05, 0.04, 0.002);
+                break;
+            }
+            case S.Land:
+                tone(dest, t, 'sine', 80 * P, 45 * P, 0.22, 0.6, 0.004);
+                hiss(dest, t, 'bandpass', 1800, 900, 2, 0.12, 0.2, 0.002);
+                tone(dest, t + 0.01, 'triangle', 420 * P, 380 * P, 0.25, 0.06, 0.003);
+                break;
+            case S.Climb:
+                // Hands on the ladder, water running off you.
+                tone(dest, t, 'triangle', 520, 500, 0.08, 0.08, 0.002);
+                tone(dest, t + 0.35, 'triangle', 560, 540, 0.08, 0.08, 0.002);
+                hiss(dest, t + 0.1, 'highpass', 3000, 2000, 0.6, 0.9, 0.12, 0.05);
+                for (let i = 0; i < 6; i++) tone(dest, t + 0.4 + Math.random() * 0.8, 'sine', 1400 + Math.random() * 900, 700, 0.04, 0.04, 0.002);
+                break;
         }
     }
 
+
+    // ---------- Distant sounds ----------
+    // Most of the time the sea is silent. Every half a minute or so, something far away
+    // makes a noise: more often, and worse, the deeper you are.
+
+    function srand() {
+        stingSeed = (stingSeed * 1103515245 + 12345) >>> 0;
+        return stingSeed / 4294967296;
+    }
+
+    function stingers(t, under, depth01, nearBoat) {
+        if (nextSting === 0) { stingSeed = (Math.random() * 1e9) >>> 0; nextSting = t + 10 + srand() * 15; return; }
+        if (t < nextSting) return;
+        const gap = under ? 34 - 20 * depth01 : 55;
+        nextSting = t + gap * (0.6 + srand() * 0.8);
+        const pan = (srand() * 2 - 1) * 0.85;
+        const p = ctx.createStereoPanner(); p.pan.value = pan;
+        const g = gain(under ? 0.5 + 0.5 * depth01 : 0.6);
+        const tf = filter('lowpass', under ? 900 - 400 * depth01 : 2600, 0.6);
+        g.connect(tf); tf.connect(p); p.connect(ambVerb);
+        const dry = gain(0.25); p.connect(dry); dry.connect(amb);
+        setTimeout(() => { g.disconnect(); tf.disconnect(); p.disconnect(); dry.disconnect(); }, 14000);
+        const r = srand();
+        if (!under) {
+            // Topside: the boat's hull and gear complaining.
+            if (r < 0.5 || nearBoat > 0.3) hullCreak(g, t);
+            else distantThud(g, t, 0.6);
+            return;
+        }
+        if (r < 0.22) whaleMoan(g, t, depth01);
+        else if (r < 0.42) metalGroan(g, t);
+        else if (r < 0.58) knocks(g, t);
+        else if (r < 0.72) distantThud(g, t, 1);
+        else if (r < 0.86) farPing(g, t);
+        else scrape(g, t);
+    }
+
+    /** Something very big, very far off, calling. */
+    function whaleMoan(dest, t, depth01) {
+        const o = ctx.createOscillator(), o2 = ctx.createOscillator(), e = ctx.createGain(), bp = filter('bandpass', 300, 3);
+        const base = 70 + srand() * 50 - depth01 * 25, dur = 3.5 + srand() * 3;
+        o.type = 'sawtooth'; o2.type = 'sine';
+        o.frequency.setValueAtTime(base, t);
+        o.frequency.linearRampToValueAtTime(base * (1.4 + srand() * 0.5), t + dur * 0.45);
+        o.frequency.linearRampToValueAtTime(base * 0.8, t + dur);
+        o2.frequency.setValueAtTime(base * 2.02, t);
+        o2.frequency.linearRampToValueAtTime(base * 2.6, t + dur * 0.5);
+        o2.frequency.linearRampToValueAtTime(base * 1.7, t + dur);
+        bp.frequency.setValueAtTime(220, t); bp.frequency.linearRampToValueAtTime(520, t + dur * 0.5); bp.frequency.linearRampToValueAtTime(180, t + dur);
+        const vib = ctx.createOscillator(), vg = gain(base * 0.03); vib.frequency.value = 4.5; vib.connect(vg); vg.connect(o.frequency);
+        e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(0.5, t + dur * 0.3); e.gain.linearRampToValueAtTime(0, t + dur);
+        o.connect(bp); o2.connect(bp); bp.connect(e); e.connect(dest);
+        for (const n of [o, o2, vib]) { n.start(t); n.stop(t + dur + 0.1); }
+    }
+
+    /** A sunken hull somewhere, bending under the pressure. */
+    function metalGroan(dest, t) {
+        const s = ctx.createBufferSource(); s.buffer = brownBuf; s.loop = true;
+        const bp = filter('bandpass', 140, 16), e = ctx.createGain();
+        const dur = 2.5 + srand() * 2.5;
+        bp.frequency.setValueAtTime(170 + srand() * 80, t);
+        bp.frequency.exponentialRampToValueAtTime(50 + srand() * 25, t + dur);
+        e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(3.2, t + dur * 0.3); e.gain.linearRampToValueAtTime(0, t + dur);
+        s.connect(bp); bp.connect(e); e.connect(dest);
+        s.start(t, srand() * 2); s.stop(t + dur + 0.1);
+    }
+
+    /** Knocking on metal. Two to five knocks, unevenly spaced. */
+    function knocks(dest, t) {
+        const n = 2 + Math.floor(srand() * 4);
+        let at = t;
+        for (let i = 0; i < n; i++) {
+            const o = ctx.createOscillator(), e = ctx.createGain();
+            o.type = 'sine';
+            o.frequency.setValueAtTime(180 + srand() * 40, at); o.frequency.exponentialRampToValueAtTime(90, at + 0.25);
+            e.gain.setValueAtTime(0, at); e.gain.linearRampToValueAtTime(0.8, at + 0.004); e.gain.exponentialRampToValueAtTime(0.001, at + 0.35);
+            o.connect(e); e.connect(dest); o.start(at); o.stop(at + 0.4);
+            at += 0.35 + srand() * 0.7;
+        }
+    }
+
+    /** A heavy, distant impact. */
+    function distantThud(dest, t, size) {
+        const o = ctx.createOscillator(), e = ctx.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(48 * (1.2 - 0.2 * size), t); o.frequency.exponentialRampToValueAtTime(26, t + 1.8);
+        e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(0.9 * size, t + 0.02); e.gain.exponentialRampToValueAtTime(0.001, t + 2.6);
+        o.connect(e); e.connect(dest); o.start(t); o.stop(t + 2.7);
+        hiss(dest, t, 'lowpass', 300, 80, 0.7, 1.6, 0.5 * size, 0.01, true);
+    }
+
+    /** A sonar ping from nowhere. Nobody else down here has sonar. */
+    function farPing(dest, t) {
+        const f0 = 1050 + srand() * 300;
+        for (let i = 0; i < 2; i++) {
+            const at = t + i * (1.6 + srand());
+            const o = ctx.createOscillator(), e = ctx.createGain();
+            o.type = 'sine'; o.frequency.setValueAtTime(f0, at); o.frequency.linearRampToValueAtTime(f0 * 0.985, at + 0.6);
+            e.gain.setValueAtTime(0, at); e.gain.linearRampToValueAtTime(0.16, at + 0.01); e.gain.exponentialRampToValueAtTime(0.001, at + 0.9);
+            o.connect(e); e.connect(dest); o.start(at); o.stop(at + 1);
+        }
+    }
+
+    /** Something dragging itself along rock. */
+    function scrape(dest, t) {
+        const dur = 1.8 + srand() * 2;
+        const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
+        const bp = filter('bandpass', 600, 5), e = ctx.createGain(), am = ctx.createOscillator(), amg = gain(0.5);
+        bp.frequency.setValueAtTime(380, t); bp.frequency.linearRampToValueAtTime(900 + srand() * 500, t + dur);
+        am.frequency.value = 9 + srand() * 8; am.connect(amg); amg.connect(e.gain);
+        e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(0.7, t + dur * 0.4); e.gain.linearRampToValueAtTime(0, t + dur);
+        s.connect(bp); bp.connect(e); e.connect(dest);
+        s.start(t, srand() * 2); s.stop(t + dur + 0.1); am.start(t); am.stop(t + dur + 0.1);
+    }
+
+    /** The boat's steel creaking as it rolls. */
+    function hullCreak(dest, t) {
+        const o = ctx.createOscillator(), fl = filter('bandpass', 380, 10), e = ctx.createGain();
+        const dur = 0.9 + srand() * 0.8;
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(34 + srand() * 10, t);
+        o.frequency.linearRampToValueAtTime(58 + srand() * 20, t + dur * 0.5);
+        o.frequency.linearRampToValueAtTime(30, t + dur);
+        fl.frequency.setValueAtTime(260, t); fl.frequency.linearRampToValueAtTime(520, t + dur);
+        e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(0.6, t + 0.08); e.gain.linearRampToValueAtTime(0, t + dur);
+        o.connect(fl); fl.connect(e); e.connect(dest); o.start(t); o.stop(t + dur + 0.05);
+    }
 
     // ---------- Menu music ----------
     // "Company Hold Music": a slow, cold piece for the title screen and between shifts.
@@ -631,15 +781,17 @@
         if (f[F_OUT_OF_AIR] > 0.5) cutoff *= 0.55;
         water.frequency.setTargetAtTime(cutoff, t, 0.15);
 
-        const life = dead ? 0.6 : 1;
         const d = 1 - 0.6 * duck;
         const menu = f[F_MENU] > 0.5;
-        // On the menus there's only the music: no sea, no hum.
-        set(layers.surf, (menu ? 0 : !inGame ? 0.25 : under ? 0 : 0.4) * d, t, 0.6);
+        // On the menus there's only the music.
         music(menu, t);
-        set(layers.deep, (under ? 0.09 + 0.16 * depth01 : 0) * d * life, t, 0.6);
-        set(layers.hum, menu ? 0 : 0.02 + 0.06 * depth01, t, 1);
-        set(layers.swish, under && !dead ? Math.min(0.25, f[F_SPEED] * 0.035) * d : 0, t, k);
+        // The engine, when you're on or beside the boat.
+        set(layers.engine, inGame && !menu ? f[F_BOAT] * f[F_BOAT] * 0.09 * d : 0, t, 0.8);
+        // Underwater, the distant sounds come through the water filter; topside, the air.
+        layers.verbOut.gain.setTargetAtTime(under ? 1.1 : 0.7, t, 0.5);
+        if (inGame && !menu && !dead) stingers(t, under, depth01, f[F_BOAT]);
+        else nextSting = Math.max(nextSting, t + 8);
+        set(layers.swish, under && !dead ? Math.min(0.12, f[F_SPEED] * 0.018) * d : 0, t, k);
         layers.swishFilter.frequency.setTargetAtTime(500 + f[F_SPEED] * 120, t, k);
         set(layers.dread, inGame ? Math.min(0.15, f[F_FEAR] * 0.2) * d : 0, t, 1.2);
         set(layers.levi, inGame ? Math.pow(f[F_LEVI], 1.5) * 0.35 * d : 0, t, 0.8);

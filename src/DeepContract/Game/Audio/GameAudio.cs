@@ -20,7 +20,7 @@ namespace DeepContract.Game.Audio
         // Frame slots, matching audio-bridge.js.
         private const int FInGame = 0, FUnderwater = 1, FDepth = 2, FSpeed = 3, FSprint = 4, FAir = 5,
             FOutOfAir = 6, FPulse = 7, FFear = 8, FLevi = 9, FSwarm = 10, FScooter = 11,
-            FVent = 12, FDead = 13, FDuck = 14, FGrabbed = 15, FMenu = 16, FCount = 17;
+            FVent = 12, FDead = 13, FDuck = 14, FGrabbed = 15, FMenu = 16, FBoat = 17, FCount = 18;
 
         private const int MaxCreatures = 128;
 
@@ -286,6 +286,8 @@ namespace DeepContract.Game.Audio
             f[FGrabbed] = s.Grabbed ? 1 : 0;
             // The menu music: title screen, loading, lobby, shift report and review.
             f[FMenu] = s.IsRunning && !diving ? 1 : 0;
+            // How close you are to the boat above water (for the engine idle).
+            f[FBoat] = playing && s.Surfaced ? Math.Clamp(1f - s.DistanceToBoat / 40f, 0f, 1f) : 0;
             AudioBridge.Frame(f);
         }
     }

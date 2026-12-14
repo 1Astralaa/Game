@@ -262,6 +262,25 @@ html, body {
 .help-cols td:first-child { opacity: 0.65; }
 @media (max-width: 640px) { .help-cols { grid-template-columns: 1fr; } }
 
+/* A small "NEW" badge (What's new on the title screen, and new entries in its list) */
+.dc-badge {
+    display: inline-block;
+    margin-left: 10px;
+    padding: 1px 6px 0;
+    font-size: 0.62em;
+    font-weight: bold;
+    letter-spacing: 0.12em;
+    line-height: 1.5;
+    vertical-align: middle;
+    color: #051418;
+    background: var(--dc-yellow);
+    border-radius: 3px;
+    text-shadow: none;
+    animation: dc-badge-pulse 1.6s ease-in-out infinite;
+}
+@keyframes dc-badge-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(244, 196, 48, 0.5); } 50% { box-shadow: 0 0 10px 2px rgba(244, 196, 48, 0.45); } }
+.dc-panel.changelog .log .dc-row .dc-badge { margin: 0 4px 0 0; font-size: 0.62rem; }
+
 /* What's new */
 .dc-panel.changelog { width: min(640px, 94vw); height: min(76vh, 560px); display: flex; flex-direction: column; }
 .dc-panel.changelog .log { flex: 1; min-height: 0; overflow-y: auto; margin-bottom: 8px; padding-right: 6px; }
