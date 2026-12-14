@@ -11,6 +11,8 @@ namespace DeepContract.Game.Creatures
     /// </summary>
     public sealed class Lanternjaw : Creature
     {
+        protected override bool MovesHome => false;
+
         private const float StrikeRadius = 2.8f;
         private const float LungeSpeed = 9f;
         private const float LeashRange = 28f;

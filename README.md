@@ -69,7 +69,7 @@ GitHub Pages can't serve Brotli-compressed files with the right headers, so the 
 
 ## Controls
 
-On first launch the game asks which device you're playing on. After that it switches automatically to whichever device you last used. Your choice and other settings are saved in your browser.
+On first launch the game asks which device you're playing on, then how much the camera should move (**Full motion** or **Reduce motion**). After that it switches automatically to whichever device you last used. Your choices and other settings are saved in your browser.
 
 | Action | Keyboard & mouse | Controller |
 |---|---|---|
@@ -161,7 +161,7 @@ All the oxygen numbers live in `Game/Oxygen/OxygenTuning.cs` and `DiveGear.cs`. 
 
 ## Salvage, the quota and the shop
 
-- **Salvage** lies all over the seabed, across 20 kinds, worth more the deeper you go. It's drawn larger than life (at least 1.6×, never under half a metre) so you can spot it in murky water. The best pieces are inside the **wrecks** (up to 11 in a big one). Each wreck has a hole torn in its side and gaps in the deck to get in through. Every item carries a small blinking yellow Company tag so you can spot it in the dark.
+- **Salvage** lies all over the seabed, across 20 kinds, worth more the deeper you go. It's drawn larger than life (at least 2×, never under 70 cm) so you can spot it in murky water. The best pieces are inside the **wrecks** (up to 14 in a big one, 8 in a small one). Each wreck has a hole torn in its side and gaps in the deck to get in through. Every item carries a small blinking yellow Company tag so you can spot it in the dark.
 - **Your hands** hold 4 items. Each has a value and a weight. Weight slows your swimming (to 68% with an 18 kg ship's bell), drags you downwards and makes you breathe faster.
 - **Handing in:** go to the yellow-and-black hatch on the dive platform at the boat's stern (from the water or from the platform) and press E. You're paid immediately, and the value counts towards your **quota**.
 - **The contract:** reach the quota ($600 for contract #1) within 3 days. There's also a **target item** (contract #1: a Ship's Bell, inside one of the wrecks) worth a bonus. See "The run" below for days and reviews.
@@ -206,7 +206,7 @@ Starting money is $150. Prices, values and the quota are all in `Game/Company/Sh
 - **Best runs:** finished runs go into a top-10 table by money earned. The termination letter tells you if you placed.
 - **Pause:** Esc (or Start on a controller). On a keyboard and mouse the game also pauses whenever it loses the pointer. The world stops while paused.
 - **Settings** (saved automatically) come in four sections:
-  - **Graphics:** quality, field of view, "keep frame rate smooth" (auto resolution), and a performance read-out.
+  - **Graphics:** quality, field of view, camera motion, "keep frame rate smooth" (auto resolution), and a performance read-out. **Camera motion → Reduced** keeps the view steady: no swimming sway or bob, no camera roll or shake, a boat that sits still in the water, an eased head height when floating on the waves, and a still title screen.
   - **Sound:** master, effects, ambience and music volume.
   - **Controls:** the control device, mouse and controller sensitivity, and invert look.
   - **Gameplay:** what death does in single player.
@@ -220,12 +220,16 @@ Every creature runs the same small "brain": a state machine (idle → patrol →
 - **Hearing:** you make noise when you swim, more when you sprint, carry heavy salvage or ride the scooter. Harpoon shots and sonar pings are loud.
 - **Light:** some creatures hate your torch beam or flares.
 
+Two house rules apply to all of them:
+- **A quiet start:** for the first 3 minutes of every shift nothing hunts, so you can get your bearings. The Company tells you when that's over.
+- **Nothing camps the boat:** a creature that spends 2 minutes within about 30 m of the boat gives up, swims about 60 m away and makes its home out there.
+
 | Creature | Where | What it does | How to deal with it |
 |---|---|---|---|
 | **Lanternjaw** | Half-buried beside each lure vent (below ~70 m) | Swim into the glowing column and it lunges and bites: −35 s of air and a shove | Don't trust slow, glowing bubbles. A flare sends it back to its hole; the harpoon stuns it |
-| **Reef Shiver** swarm | The reef and the kelp | Drawn to your torch and to noise. Swirls round your head nibbling the hoses (−3 s of air every second) | Torch off, keep still, swim away. A flare or loud noise scatters it |
+| **Reef Shiver** swarm | The reef and the kelp, at least 45 m from the boat | Drawn to your torch and to noise. Swirls round your head nibbling the hoses (−3 s of air every second) for up to 5 s. It gives up after 20 s of chasing, and leaves you alone for over a minute after a bite | Torch off, keep still, swim away. A flare or loud noise scatters it |
 | **Kelp Strangler** | Disguised as a dark kelp clump in the kelp forest | A tendril grabs your leg and reels you in, squeezing out air | Mash E / X to tear free, or harpoon it. Sneak past with the torch off and moving slowly |
-| **Hull Crawler** | Inside the three big wrecks | Hates light. With your torch off it follows you through the dark and claws (−20 s of air) | Keep the torch on and point it at the crawler: it scuttles away. Flares work too |
+| **Hull Crawler** | Inside every wreck | Hates light. With your torch off it follows you through the dark and claws (−20 s of air) | Keep the torch on and point it at the crawler: it scuttles away. Flares work too |
 | **Leviathan** | The drop-off and the abyss (more than one, the further out you go) | Very long and nearly blind: it hunts by sound, and swallows you whole | You can't stun it or scare it off. Go quiet, or throw a noise-maker somewhere else. The screen shakes when it's close |
 
 The creature numbers (speeds, senses, damage) live in `Game/Creatures/CreatureTypes.cs`.

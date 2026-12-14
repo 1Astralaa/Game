@@ -69,7 +69,7 @@ namespace DeepContract.Game
         private static CreatureDirector _currentCreatures;
 
         // Creature warnings (latched like the air warnings).
-        private bool _warnedLeviathan, _warnedHunted;
+        private bool _warnedLeviathan, _warnedHunted, _wasCalm;
         private bool _deathHandled;
 
         // Warning latches, so each message shows once per dip below its threshold.
@@ -138,6 +138,15 @@ namespace DeepContract.Game
         /// <summary>Creatures for testing ("kind, x, y, z, state" per line).</summary>
         public static string DescribeCreatures() => _currentCreatures?.Describe() ?? "";
 
+        /// <summary>Moves a creature (and its home) somewhere (testing aid).</summary>
+        public static void MoveCreature(int index, Vector3 to)
+        {
+            Creature c = _currentCreatures?.At(index);
+            if (c == null) return;
+            c.Position = to;
+            c.Home = to;
+        }
+
         private static GameStateService _currentState;
         private static DeepContractGame _currentGame;
         /// <summary>Phase, day, clock and money, for testing.</summary>
@@ -145,7 +154,7 @@ namespace DeepContract.Game
         {
             var s = _currentState;
             if (s == null) return "";
-            return FormattableString.Invariant($"phase={s.Phase} paused={s.Paused} day={s.Day}/{s.DaysTotal} hour={s.Hour:0.00} contract={s.ContractNumber} quota={s.Deposited}/{s.Quota} credits={s.Credits} dead={s.Dead} save={s.HasSave} pos={s.DiverPosition.X:0.00},{s.DiverPosition.Y:0.00},{s.DiverPosition.Z:0.00} onBoat={s.OnBoat}");
+            return FormattableString.Invariant($"phase={s.Phase} paused={s.Paused} day={s.Day}/{s.DaysTotal} hour={s.Hour:0.00} contract={s.ContractNumber} quota={s.Deposited}/{s.Quota} credits={s.Credits} dead={s.Dead} save={s.HasSave} pos={s.DiverPosition.X:0.00},{s.DiverPosition.Y:0.00},{s.DiverPosition.Z:0.00} onBoat={s.OnBoat} calm={(_currentCreatures?.Calm ?? false)}");
         }
 
         /// <summary>Puts a tool in the diver's hands (testing aid).</summary>
@@ -238,7 +247,7 @@ namespace DeepContract.Game
                 // Title screen, end-of-day summary, review: the boat bobs, the UI has the controls.
                 _input.Update(dt, settings, false);
                 PublishNav();
-                _world.Boat.Update(_time);
+                _world.Boat.Update(_time, settings.ReduceMotion);
                 UpdateMenuCamera();
                 _camera.Update(GraphicsDevice.Viewport.AspectRatio);
                 _torch.SetOn(false);
@@ -293,8 +302,9 @@ namespace DeepContract.Game
             }
 
             bool wasClimbing = _diver.Climbing;
+            _diver.ReduceMotion = settings.ReduceMotion;
             _diver.Update(dt, _time, _input, _world);
-            _world.Boat.Update(_time);
+            _world.Boat.Update(_time, settings.ReduceMotion);
             BoatSounds(wasClimbing);
             UpdateBreathing(dt);
             float distToBoat = _world.Boat.DistanceTo(_diver.Position);
@@ -426,6 +436,11 @@ namespace DeepContract.Game
                 }
             }
 
+            // The first minutes of a shift are quiet: nothing hunts (the host decides for the crew).
+            bool calm = _shift.Elapsed < CreatureDirector.GraceSeconds;
+            if (_wasCalm && !calm && alive) _state.ShowToast(Memos.GraceOver);
+            _wasCalm = calm;
+            _creatures.Calm = calm;
             if (Authority) _creatures.Update(dt, _time);
             else _creatures.UpdatePuppets(dt, _time);
 

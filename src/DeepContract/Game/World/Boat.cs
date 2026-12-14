@@ -103,9 +103,15 @@ namespace DeepContract.Game.World
             b.Clear();
         }
 
-        /// <summary>Gentle bob and roll on the swell (gentle enough to stand on).</summary>
-        public void Update(float time)
+        /// <summary>Gentle bob and roll on the swell (gentle enough to stand on). With reduced motion it sits still.</summary>
+        public void Update(float time, bool still = false)
         {
+            if (still)
+            {
+                World = Matrix.CreateTranslation(Position);
+                _inverse = Matrix.Invert(World);
+                return;
+            }
             float heave = WaterSurface.HeightAt(Position.X, Position.Z, time) * 0.3f;
             World = Matrix.CreateRotationZ(MathF.Sin(time * 0.37f) * 0.008f)
                   * Matrix.CreateRotationX(MathF.Sin(time * 0.53f + 1f) * 0.016f)
@@ -335,15 +341,34 @@ namespace DeepContract.Game.World
             }
             // Bulbous bow.
             Shapes.Prism(b, new Vector3(9.3f, -1.4f, 0f), new Vector3(11.4f, -1.25f, 0f), 0.65f, 0.38f, 8, Palette.HullRed, capTop: true);
+            // The forefoot: plating that joins the bulb up to the stem, so it isn't hanging loose.
+            b.AddBoxFromTo(new Vector3(9.0f, -1.6f, -0.22f), new Vector3(11.0f, -0.35f, 0.22f), Palette.HullRed);
             // Sacrificial anodes: the zinc blocks that dot every working hull.
+            // They sit on the hull plating just above the turn of the bilge, half sunk into it.
             for (float x = -12f; x <= 4f; x += 3.2f)
                 for (int side = -1; side <= 1; side += 2)
-                    b.AddBoxFromTo(new Vector3(x - 0.25f, -1.7f, side * 3.35f - 0.08f), new Vector3(x + 0.25f, -1.5f, side * 3.35f + 0.08f), Palette.Grating);
+                {
+                    const float y = -0.95f;
+                    float w = HullHalfWidth(x, y);
+                    b.AddBoxFromTo(new Vector3(x - 0.25f, y - 0.1f, side * w - 0.1f), new Vector3(x + 0.25f, y + 0.1f, side * w + 0.1f), Palette.Grating);
+                }
         }
 
         // ---------- Deck and superstructure ----------
 
         private static float SheerAt(float x) => Interp(x, s => s.Sheer);
+
+        /// <summary>
+        /// Half-width of the hull plating at a height below the waterline, matching the flat
+        /// faces <see cref="BuildHull"/> draws between the keel, the bilge and the waterline.
+        /// </summary>
+        private static float HullHalfWidth(float x, float y)
+        {
+            float w = HalfWidthAt(x), keel = Interp(x, s => s.Keel), bilge = keel * 0.45f;
+            if (y <= keel) return 0f;
+            if (y < bilge) return w * 0.8f * (y - keel) / (bilge - keel);
+            return w * MathHelper.Lerp(0.8f, 0.94f, Math.Clamp((y - bilge) / (WaterlineY - bilge), 0f, 1f));
+        }
         private static float HalfWidthAt(float x) => Interp(x, s => s.HalfWidth);
 
         private static float Interp(float x, Func<Station, float> get)

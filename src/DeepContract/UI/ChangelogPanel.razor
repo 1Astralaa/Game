@@ -17,7 +17,7 @@
                         var e = Changelog.Entries[index];
                         <span class="num">v@(e.Version)</span>
                         <span class="label">@e.Title</span>
-                        @if (index < Changelog.NewerThan(Seen))
+                        @if (index == 0 && Seen != Changelog.Latest)
                         {
                             <span class="dc-badge">NEW</span>
                         }

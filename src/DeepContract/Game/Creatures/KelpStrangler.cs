@@ -10,6 +10,8 @@ namespace DeepContract.Game.Creatures
     /// </summary>
     public sealed class KelpStrangler : Creature
     {
+        protected override bool Roams => false;
+
         public const int TendrilJoints = 10;
         private const float ReachRadius = 3.6f;
         private const float GripRegen = 0.15f;
@@ -105,6 +107,8 @@ namespace DeepContract.Game.Creatures
             SetState(CreatureState.Flee);
             Target = null;
         }
+
+        public override void GiveUp() => Retract(4f);
 
         public override bool Stun(float seconds)
         {

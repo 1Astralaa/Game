@@ -240,8 +240,8 @@ namespace DeepContract.Game.Core
         // ---- World ----
         public int WorldSeed;
 
-        /// <summary>True while the first-launch device picker is waiting for an answer.</summary>
-        public bool NeedsDeviceChoice => Settings.PreferredDevice == InputDevice.Unknown;
+        /// <summary>True while the first-launch questions (device, then motion) are waiting for an answer.</summary>
+        public bool NeedsDeviceChoice => Settings.PreferredDevice == InputDevice.Unknown || !Settings.MotionChosen;
 
         /// <summary>The HUD and gameplay overlays show only during a shift.</summary>
         public bool InShift => IsRunning && Phase == GamePhase.Diving;

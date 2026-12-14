@@ -13,15 +13,15 @@ namespace DeepContract.Game.Loot
     public sealed class ItemManager
     {
         /// <summary>Chance per sample point of loose salvage, by zone (Reef, Kelp, Wreck, Cliff, Abyss).</summary>
-        private static readonly float[] LooseDensity = { 0.72f, 0.56f, 0.42f, 0.72f, 0.48f };
-        private const int LooseSamples = 64;
-        private const int PerWreck = 11;
-        private const int PerSmallWreck = 6;
+        private static readonly float[] LooseDensity = { 0.85f, 0.7f, 0.55f, 0.85f, 0.6f };
+        private const int LooseSamples = 96;
+        private const int PerWreck = 14;
+        private const int PerSmallWreck = 8;
         private const float SinkSpeed = 1.6f;
         /// <summary>Region salvage ids start here (tools count up from 1, far below).</summary>
         private const int RegionIdBase = 0x01000000;
-        private const int IdsPerRegion = 128;
-        private const int TargetIdOffset = 112;
+        private const int IdsPerRegion = 192;
+        private const int TargetIdOffset = 176;
 
         public readonly List<WorldItem> Items = new List<WorldItem>(256);
         public readonly Basket Basket = new Basket();

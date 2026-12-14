@@ -11,16 +11,19 @@ namespace DeepContract.Game.Core
         /// <summary>The newest update's version.</summary>
         public static string Latest => Entries[0].Version;
 
-        /// <summary>How many updates are newer than <paramref name="seen"/> (all of them if it's empty or unknown).</summary>
-        public static int NewerThan(string seen)
-        {
-            for (int i = 0; i < Entries.Length; i++)
-                if (Entries[i].Version == seen) return i;
-            return Entries.Length;
-        }
-
         public static readonly Entry[] Entries =
         {
+            new("0.13", "2026-12-14", "Breathing room", new[]
+            {
+                "New: choose Full motion or Reduce motion. Reduced keeps the camera steady, the boat still and the title screen from drifting. It's in Settings > Graphics.",
+                "Nothing hunts for the first 3 minutes of a shift.",
+                "Nothing camps the boat: after 2 minutes nearby, creatures give up and swim away.",
+                "Reef Shivers are fewer, stay away from the boat, give up sooner and leave you alone longer after a bite.",
+                "A Hull Crawler in every wreck, and more Kelp Stranglers.",
+                "More salvage, and it's bigger: at least twice life size.",
+                "The zinc blocks on the hull and the bulbous bow no longer float beside the boat.",
+                "Only the newest update gets a NEW badge here.",
+            }),
             new("0.12", "2026-12-14", "All aboard", new[]
             {
                 "The boat is bigger again: 28 m long, with a long open work deck.",

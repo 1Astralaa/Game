@@ -65,6 +65,17 @@ button:focus-visible {
     font-size: 1.8rem;
 }
 
+.choices.two {
+    grid-template-columns: repeat(2, 1fr);
+}
+
+.hint {
+    font-size: 0.72rem;
+    line-height: 1.35;
+    color: #a9bcc2;
+    text-align: center;
+}
+
 .small {
     margin: 14px 0 0;
     font-size: 0.75rem;
@@ -72,7 +83,8 @@ button:focus-visible {
 }
 
 @media (max-width: 520px) {
-    .choices {
+    .choices,
+    .choices.two {
         grid-template-columns: 1fr;
     }
 }

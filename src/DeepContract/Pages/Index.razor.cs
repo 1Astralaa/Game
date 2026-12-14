@@ -114,6 +114,11 @@ namespace DeepContract.Pages
         [JSInvokable]
         public static string DebugCreatures() => DeepContractGame.DescribeCreatures();
 
+        /// <summary>Testing aid: moves creature number <c>index</c> (and its home) to a point.</summary>
+        [JSInvokable]
+        public static void DebugMoveCreature(int index, float x, float y, float z)
+            => DeepContractGame.MoveCreature(index, new Microsoft.Xna.Framework.Vector3(x, y, z));
+
         /// <summary>Testing aid: puts a tool in your hands. <c>DotNet.invokeMethod('DeepContract', 'DebugTool', 'harpoon')</c></summary>
         [JSInvokable]
         public static void DebugTool(string id) => DeepContractGame.RequestTool(id);

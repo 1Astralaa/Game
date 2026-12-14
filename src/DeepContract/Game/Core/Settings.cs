@@ -37,6 +37,13 @@ namespace DeepContract.Game.Core
         public bool AutoResolution { get; set; } = true;
         /// <summary>Set once the player has been shown How to play at the start of their first run.</summary>
         public bool SeenHowToPlay { get; set; }
+        /// <summary>
+        /// Reduced motion: the camera doesn't sway, bob, roll or shake, the boat sits still in
+        /// the water and the title-screen camera doesn't drift.
+        /// </summary>
+        public bool ReduceMotion { get; set; }
+        /// <summary>Set once the player has answered the motion question on first launch.</summary>
+        public bool MotionChosen { get; set; }
         /// <summary>The newest update this player has opened What's new for (shows a NEW badge until they do).</summary>
         public string SeenUpdate { get; set; } = "";
     }
