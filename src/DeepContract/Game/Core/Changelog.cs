@@ -13,6 +13,11 @@ namespace DeepContract.Game.Core
 
         public static readonly Entry[] Entries =
         {
+            new("0.17.1", "2026-12-16", "Sound for everyone", new[]
+            {
+                "Fixed: no sound in Brave (and possibly other browsers that aren't Firefox). The sound now starts on your first click or key press and works around privacy shields.",
+                "If your browser still blocks the sound, a button at the bottom of the screen says so: click it to turn the sound on.",
+            }),
             new("0.17", "2026-12-14", "All hands", new[]
             {
                 "Meet the quota and the contract closes that evening, with an early-finish bonus for every day to spare.",
