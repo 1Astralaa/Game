@@ -714,3 +714,23 @@ html, body {
 .dc-tick.major, .dc-tick.cardinal { height: 10px; background: rgba(255, 255, 255, 0.7); }
 .dc-tick span { position: absolute; top: 11px; left: 50%; transform: translateX(-50%); font-size: 0.72rem; opacity: 0.75; }
 .dc-tick.cardinal span { font-size: 0.9rem; font-weight: bold; opacity: 1; }
+
+/* Shown by audio-bridge.js when the browser keeps the sound blocked after a click. */
+#dc-sound-blocked {
+    position: fixed;
+    left: 50%;
+    bottom: 64px;
+    transform: translateX(-50%);
+    z-index: 1000;
+    padding: 9px 16px;
+    border: 1px solid rgba(244, 196, 48, 0.7);
+    border-radius: 6px;
+    background: rgba(6, 18, 26, 0.92);
+    color: #f3eedc;
+    font: 0.9rem "Consolas", "Courier New", monospace;
+    cursor: pointer;
+    pointer-events: auto;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+#dc-sound-blocked:hover { border-color: #f4c430; }
+#dc-sound-blocked[hidden] { display: none; }

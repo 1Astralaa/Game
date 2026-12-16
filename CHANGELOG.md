@@ -2,6 +2,14 @@
 
 What changed in each update of DEEP CONTRACT, newest first. The same list is in the game: title screen → **What's new**. (It lives in `src/DeepContract/Game/Core/Changelog.cs`; keep the two in step.)
 
+## v0.17.1: Sound for everyone (2026-12-16)
+
+- **Fixed: no sound outside Firefox.** In Brave, and possibly Chrome, Edge and other browsers, the game could stay silent. Two things changed:
+  - the sound now starts on your first click or key press, the way these browsers require, and the game keeps asking to resume it if the browser pauses it;
+  - the game's noise and echo are now built in a way that privacy shields (like Brave's) don't interfere with.
+- If your browser still blocks the sound after you've clicked, a button at the bottom of the screen says so; click it to turn the sound on.
+- How to play: salvage far out is worth up to 3 times as much (it said 2.5).
+
 ## v0.17: All hands (2026-12-14)
 
 - **The quota closes the contract:** once you meet the quota, the contract ends that evening with your performance review. You don't have to sit through the rest of the days. Every day you finish early pays an **early-finish bonus** (15% of the quota per day, so $100 a day on contract #1), on top of the overtime for anything above the quota. The contract panel, the shift report and the terminal all say when the contract closes tonight.

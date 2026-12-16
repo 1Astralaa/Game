@@ -265,7 +265,9 @@ There are no audio files. Every sound is synthesised live with the browser's Web
 - **The world:** each creature has its own call and attack sound, positioned left/right and fading with distance. The Leviathan is a sub-bass you feel before you see it. Flares, harpoons, sonar, the winch, the boat's horn (17:00 and departure) and the Company's "ka-ching" when salvage is handed in, including your crewmates' salvage in co-op.
 - **Music:** one track, "Company Hold Music", on the title screen, in the co-op lobby and on the end-of-day screens. It's a slow music box in D minor, played through a long reverb and echo over a low drone, with a tritone that drifts in and out, a deep boom about every 40 seconds and the odd groan from somewhere below. It's generated note by note, so it never loops exactly. The menus play only the music. Out on the water there's no music at all.
 - **Volumes:** Settings → Sound → Master / Effects / Ambience (the engine and the distant sounds) / Music. Sound fades out when the tab is hidden.
-- Browsers only start audio after a click, tap or key press. A controller-only player hears nothing until they press a key or click once.
+- Browsers only start audio after a click, tap or key press, so the sound starts on your first one. A controller-only player hears nothing until they press a key or click once.
+- It works the same in every browser (Firefox, Chrome, Edge, Safari, Brave, Opera). Samples are written with `copyToChannel`, which privacy shields such as Brave's leave alone, and the game keeps asking the browser to resume the sound if it gets paused.
+- If the browser still blocks the sound after you've clicked, a **"Your browser is blocking the sound"** button appears at the bottom of the screen; click it. If that doesn't help, check the site's sound and autoplay permissions in your browser (in Brave: the lion icon, or Settings → Privacy and security → Site settings → Autoplay / Sound).
 
 The C# side (`Game/Audio/GameAudio.cs`) mostly watches the game state for changes. So the same code makes the sounds in single player and for every diver in co-op.
 

@@ -38,8 +38,14 @@
 
     // ---------- Setup ----------
 
+    // Browsers based on Chromium (Chrome, Brave, Edge, Opera) and Safari only let a page
+    // make sound after the player has clicked, tapped or pressed a key, and a context made
+    // before that can stay paused for good. So the audio starts on the first gesture.
+    let gestured = false, lastResumeTry = 0;
+
     function ensure() {
         if (ctx) return true;
+        if (!gestured) return false;
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return false;
         try { ctx = new AC({ latencyHint: 'interactive' }); } catch { return false; }
@@ -65,15 +71,25 @@
         return true;
     }
 
+    // Write samples into a buffer. copyToChannel, not the array getChannelData() returns:
+    // browsers with fingerprinting protection (Brave Shields, some privacy modes) can hand
+    // back a copy from getChannelData, so writes into it were lost and the buffer stayed
+    // silent: no noise, no water, no reverb.
+    function writeChannel(buf, ch, data) {
+        if (buf.copyToChannel) buf.copyToChannel(data, ch);
+        else buf.getChannelData(ch).set(data);
+    }
+
     function makeNoise(brown) {
         const len = ctx.sampleRate * 3;
         const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-        const d = buf.getChannelData(0);
+        const d = new Float32Array(len);
         let last = 0;
         for (let i = 0; i < len; i++) {
             const w = Math.random() * 2 - 1;
             if (brown) { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; } else d[i] = w;
         }
+        writeChannel(buf, 0, d);
         return buf;
     }
 
@@ -112,8 +128,9 @@
         const len = Math.floor(ctx.sampleRate * 5.5);
         const ir = ctx.createBuffer(2, len, ctx.sampleRate);
         for (let c = 0; c < 2; c++) {
-            const d = ir.getChannelData(c);
+            const d = new Float32Array(len);
             for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6);
+            writeChannel(ir, c, d);
         }
         ambVerb.buffer = ir;
         const verbTone = filter('lowpass', 1600, 0.5), verbOut = gain(0.9);
@@ -723,8 +740,9 @@
         const len = Math.floor(ctx.sampleRate * 5);
         const ir = ctx.createBuffer(2, len, ctx.sampleRate);
         for (let c = 0; c < 2; c++) {
-            const d = ir.getChannelData(c);
+            const d = new Float32Array(len);
             for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.8);
+            writeChannel(ir, c, d);
         }
         horrorVerb.buffer = ir;
         const vt = filter('lowpass', 2000, 0.5), vo = gain(0.7);
@@ -887,8 +905,9 @@
         const len = Math.floor(ctx.sampleRate * 4.5);
         const ir = ctx.createBuffer(2, len, ctx.sampleRate);
         for (let c = 0; c < 2; c++) {
-            const d = ir.getChannelData(c);
+            const d = new Float32Array(len);
             for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
+            writeChannel(ir, c, d);
         }
         musicVerb.buffer = ir;
         const verbOut = gain(0.55), verbTone = filter('lowpass', 2400, 0.5);
@@ -1055,7 +1074,10 @@
     function frame(view) {
         if (!ensure()) return;
         if (view && view.copyTo) view.copyTo(f); else if (view) f.set(view.slice ? view.slice() : view);
-        if (ctx.state !== 'running') return;
+        if (ctx.state !== 'running') {
+            if (!hidden && performance.now() - lastResumeTry > 1000) resume();
+            return;
+        }
         const t = ctx.currentTime;
         lastFrame = t;
         const inGame = f[F_IN_GAME] > 0.5, under = inGame && f[F_UNDERWATER] > 0.5;
@@ -1136,11 +1158,44 @@
 
     // ---------- Wiring ----------
 
-    function unlock() {
-        if (!ensure()) return;
-        if (ctx.state === 'suspended') ctx.resume().catch(() => { });
+    function resume() {
+        if (!ctx || ctx.state === 'running' || ctx.state === 'closed') return;
+        lastResumeTry = performance.now();
+        const p = ctx.resume();
+        if (p && p.catch) p.catch(() => { });
     }
-    for (const ev of ['pointerdown', 'keydown', 'touchend']) document.addEventListener(ev, unlock, { passive: true });
+
+    function unlock() {
+        gestured = true;
+        if (!ensure()) return;
+        resume();
+    }
+
+    // If the browser still holds the sound back a couple of seconds after the player has
+    // clicked or pressed a key (a site setting, a privacy shield), say so, and offer a button:
+    // clicking it is a fresh gesture, which is what most browsers wait for.
+    let notice = null, blockedSince = 0;
+    function checkBlocked() {
+        const blocked = gestured && !hidden && (!ctx || ctx.state !== 'running');
+        const now = performance.now();
+        if (!blocked) { blockedSince = 0; if (notice) notice.hidden = true; return; }
+        if (!blockedSince) { blockedSince = now; return; }
+        if (now - blockedSince < 2500) return;
+        if (!notice) {
+            notice = document.createElement('button');
+            notice.id = 'dc-sound-blocked';
+            notice.type = 'button';
+            notice.textContent = '🔇 Your browser is blocking the sound. Click here to turn it on.';
+            notice.addEventListener('click', (e) => { e.stopPropagation(); unlock(); });
+            document.body.appendChild(notice);
+        }
+        notice.hidden = false;
+    }
+    setInterval(checkBlocked, 500);
+    // Capture phase on window, so nothing further down (the canvas, the game, the menus)
+    // can stop the gesture reaching us. Every event the browsers count as a user gesture.
+    for (const ev of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'keydown', 'keyup', 'touchstart', 'touchend'])
+        window.addEventListener(ev, unlock, { capture: true, passive: true });
 
     document.addEventListener('visibilitychange', () => {
         hidden = document.hidden;
@@ -1167,7 +1222,7 @@
             return f.name;
         },
         // Testing aid: is the audio graph running?
-        status() { return ctx ? ctx.state : 'none'; },
+        status() { return ctx ? ctx.state : gestured ? 'none' : 'waiting for a click or key'; },
         // Testing aid: loudness of what's playing right now (RMS, 0..1).
         level() {
             if (!meter) return 0;
