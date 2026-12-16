@@ -24,6 +24,8 @@ namespace DeepContract.Game.Company
         /// <summary><see cref="TotalEarned"/> when today's shift started.</summary>
         public int EarnedAtDayStart;
         public string StartedOn = "";
+        /// <summary>Which of tomorrow's <see cref="Course"/> options the boat will sail to.</summary>
+        public int CourseChoice;
 
         /// <summary>A fresh run: contract #1, starting money, no upgrades.</summary>
         public void Reset(int siteSeed)

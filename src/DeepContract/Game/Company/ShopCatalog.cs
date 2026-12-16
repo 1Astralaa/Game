@@ -33,6 +33,8 @@ namespace DeepContract.Game.Company
     {
         public static readonly ShopItem[] All =
         {
+            new ShopItem { Id = "torch", Name = "Dive Torch", Kind = ShopKind.Upgrade, Price = 80,
+                Blurb = "A head torch (F). Lights the dark, and lets everything down there see you. Battery charges at the boat.", Apply = g => g.HasTorch = true },
             new ShopItem { Id = "tank_large", Name = "Large Tank", Kind = ShopKind.Upgrade, Price = 300,
                 Blurb = "180 s of air instead of 120.", Apply = g => g.TankSeconds = System.MathF.Max(g.TankSeconds, 180f) },
             new ShopItem { Id = "tank_deep", Name = "Deep-Sea Tank", Kind = ShopKind.Upgrade, Price = 700, Requires = "tank_large",
@@ -41,7 +43,7 @@ namespace DeepContract.Game.Company
                 Blurb = "Recycles your exhaled air: everything uses 35% less.", Apply = g => g.BreathingEfficiency *= 0.65f },
             new ShopItem { Id = "suit", Name = "Reinforced Suit", Kind = ShopKind.Upgrade, Price = 450,
                 Blurb = "Rated to 175 m. The abyss floor is about 160 m.", Apply = g => g.DepthRating = System.MathF.Max(g.DepthRating, 175f) },
-            new ShopItem { Id = "battery", Name = "Lithium Torch Cell", Kind = ShopKind.Upgrade, Price = 150,
+            new ShopItem { Id = "battery", Name = "Lithium Torch Cell", Kind = ShopKind.Upgrade, Price = 150, Requires = "torch",
                 Blurb = "Torch lasts 10 minutes instead of 5.", Apply = g => g.TorchBatterySeconds = System.MathF.Max(g.TorchBatterySeconds, 600f) },
             new ShopItem { Id = "basket", Name = "Winch Basket", Kind = ShopKind.Upgrade, Price = 250,
                 Blurb = "Hangs off the A-frame at the stern. Take it down, fill it, send it up. Paid on arrival." },

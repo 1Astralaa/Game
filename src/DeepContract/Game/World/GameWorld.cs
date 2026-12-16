@@ -67,6 +67,7 @@ namespace DeepContract.Game.World
         public GameWorld(int seed)
         {
             Seed = seed;
+            WorldLayout.SetSite(seed);
             Seabed = new Seabed(seed, LayoutWrecks);
         }
 

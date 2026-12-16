@@ -16,6 +16,8 @@ namespace DeepContract.Game.Oxygen
         public float DepthRating = 120f;
         /// <summary>Seconds of torch light on a full battery.</summary>
         public float TorchBatterySeconds = 300f;
+        /// <summary>Whether the crew has bought a dive torch. Divers start without one.</summary>
+        public bool HasTorch;
 
         public static DiveGear Standard() => new DiveGear();
     }

@@ -218,7 +218,7 @@ namespace DeepContract.Game.World
             static float S(float a, float b, float t) => WorldLayout.SmoothStep(a, b, t);
             float px = WorldLayout.ProfileX(x, z);
 
-            // Overall profile: falls away to the east through the zones.
+            // Overall profile: falls away towards the deep through the zones.
             float h = -11f;
             h -= 6f * S(-20f, WorldLayout.KelpStartX, px);
             h -= 20f * S(WorldLayout.KelpStartX, WorldLayout.WreckStartX, px);
@@ -226,7 +226,7 @@ namespace DeepContract.Game.World
             h -= 68f * S(WorldLayout.CliffStartX - 3f, WorldLayout.AbyssStartX, px);
             h -= 22f * S(WorldLayout.AbyssStartX, WorldLayout.AbyssFloorX, px);
 
-            // Out west the reef rises and falls in broad shoals; far out east the abyss
+            // Behind the boat the reef rises and falls in broad shoals; far out the abyss
             // floor rolls in long swells.
             float west = 1f - S(-60f, 0f, px);
             h += (Noise.Fbm(x * 0.007f, z * 0.007f, _seed + 61, 2) - 0.5f) * 10f * west;

@@ -47,6 +47,8 @@ namespace DeepContract.Game.Loot
         /// <summary>Where it turns up, and how often relative to others there.</summary>
         public ZoneMask Zones;
         public float Rarity = 1f;
+        /// <summary>Only found at least this far from the boat (metres): the rewards for going a long way out.</summary>
+        public float MinDistance;
         /// <summary>Uses (flares, harpoon shots) a tool holds when full; 1 for everything else.</summary>
         public int MaxCharge = 1;
         /// <summary>Tools that count uses rather than a battery show a number instead of a bar.</summary>
@@ -103,6 +105,19 @@ namespace DeepContract.Game.Loot
             S("cargo_pod", "Lost Cargo Pod", ItemShape.Box, 320, 520, 16f, new Vector3(0.75f, 0.45f, 0.5f), new Color(244, 196, 48), new Color(40, 42, 48), ZoneMask.None, 0f),
             S("old_barrel", "Barrel of Something", ItemShape.Barrel, 70, 160, 22f, new Vector3(0.55f, 0.8f, 0.55f), new Color(90, 96, 60), new Color(200, 180, 40), ZoneMask.Wreck | ZoneMask.Cliff, 0.6f),
 
+            // ---- More of everything (v0.18) ----
+            S("snorkel_mask", "Lost Snorkel Mask", ItemShape.Flat, 6, 18, 0.4f, new Vector3(0.18f, 0.08f, 0.12f), new Color(40, 150, 190), new Color(220, 230, 235), ZoneMask.Reef, 1.1f),
+            S("toy_robot", "Wind-up Toy Robot", ItemShape.Idol, 18, 45, 0.8f, new Vector3(0.14f, 0.26f, 0.12f), new Color(170, 176, 186), new Color(210, 50, 40), ZoneMask.Reef | ZoneMask.Kelp, 0.7f),
+            S("flintlock", "Coral-Crusted Pistol", ItemShape.Bar, 70, 150, 2.5f, new Vector3(0.34f, 0.08f, 0.12f), new Color(110, 86, 70), new Color(214, 120, 120), ZoneMask.Kelp | ZoneMask.Wreck, 0.6f),
+            S("brass_helmet", "Brass Diving Helmet", ItemShape.Bell, 170, 290, 16f, new Vector3(0.45f, 0.5f, 0.45f), new Color(200, 150, 70), new Color(120, 150, 160), ZoneMask.InWrecks, 0.55f),
+            S("jewellery_box", "Jewellery Box", ItemShape.Box, 140, 250, 3f, new Vector3(0.3f, 0.16f, 0.22f), new Color(110, 40, 50), new Color(230, 200, 90), ZoneMask.InWrecks, 0.6f),
+            S("statuette", "Bronze Statuette", ItemShape.Idol, 180, 310, 9f, new Vector3(0.2f, 0.5f, 0.2f), new Color(120, 96, 58), new Color(70, 150, 120), ZoneMask.Cliff | ZoneMask.Wreck, 0.6f),
+            S("sat_fragment", "Satellite Fragment", ItemShape.Propeller, 260, 430, 14f, new Vector3(0.8f, 0.12f, 0.6f), new Color(200, 204, 210), new Color(50, 70, 160), ZoneMask.Cliff | ZoneMask.Abyss, 0.6f),
+            // ---- Only a long way from the boat ----
+            S("hard_drive", "Unmarked Hard Drive", ItemShape.Flat, 260, 420, 0.6f, new Vector3(0.15f, 0.03f, 0.11f), new Color(36, 38, 44), new Color(200, 40, 40), ZoneMask.Kelp | ZoneMask.Wreck | ZoneMask.Cliff | ZoneMask.Abyss | ZoneMask.InWrecks, 0.5f, 220f),
+            S("meteorite", "Meteorite", ItemShape.Blob, 400, 720, 20f, new Vector3(0.4f, 0.32f, 0.36f), new Color(56, 50, 48), new Color(160, 220, 255), ZoneMask.Reef | ZoneMask.Kelp | ZoneMask.Wreck | ZoneMask.Cliff | ZoneMask.Abyss, 0.35f, 300f),
+            S("crown", "Drowned Crown", ItemShape.Cage, 600, 950, 4f, new Vector3(0.26f, 0.18f, 0.26f), new Color(236, 196, 70), new Color(200, 30, 60), ZoneMask.InWrecks | ZoneMask.Abyss, 0.3f, 380f),
+
             // ---- Tools (bought at the terminal) ----
             T("canister", "Spare O2 Canister", ToolKind.Canister, ItemShape.Canister, 2f, new Vector3(0.14f, 0.45f, 0.14f), new Color(244, 196, 48), new Color(40, 40, 40)),
             T("scooter", "DPV Scooter", ToolKind.Scooter, ItemShape.Scooter, 9f, new Vector3(0.9f, 0.3f, 0.3f), new Color(244, 196, 48), new Color(40, 40, 44)),
@@ -129,8 +144,8 @@ namespace DeepContract.Game.Loot
             throw new ArgumentException("Unknown item " + id);
         }
 
-        private static ItemDef S(string id, string name, ItemShape shape, int min, int max, float kg, Vector3 size, Color c, Color accent, ZoneMask zones, float rarity) =>
-            new ItemDef { Id = id, Name = name, Category = ItemCategory.Salvage, Shape = shape, MinValue = min, MaxValue = max, WeightKg = kg, Size = size, Color = c, Accent = accent, Zones = zones, Rarity = rarity };
+        private static ItemDef S(string id, string name, ItemShape shape, int min, int max, float kg, Vector3 size, Color c, Color accent, ZoneMask zones, float rarity, float minDistance = 0f) =>
+            new ItemDef { Id = id, Name = name, Category = ItemCategory.Salvage, Shape = shape, MinValue = min, MaxValue = max, WeightKg = kg, Size = size, Color = c, Accent = accent, Zones = zones, Rarity = rarity, MinDistance = minDistance };
 
         private static ItemDef T(string id, string name, ToolKind tool, ItemShape shape, float kg, Vector3 size, Color c, Color accent, int maxCharge = 1, bool countsUses = false) =>
             new ItemDef { Id = id, Name = name, Category = ItemCategory.Tool, Tool = tool, Shape = shape, WeightKg = kg, Size = size, Color = c, Accent = accent, MaxCharge = maxCharge, CountsUses = countsUses };

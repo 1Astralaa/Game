@@ -141,7 +141,9 @@ else if (GameState.InShift)
             </div>
         </div>
 
-        @* ---- Torch ---- *@
+        @* ---- Torch (once the crew has bought one) ---- *@
+        @if (GameState.HasTorch)
+        {
         <div class="gear-panel">
             <div class="row">
                 <span class="label">TORCH</span>
@@ -152,6 +154,7 @@ else if (GameState.InShift)
             </div>
             <div class="small">battery @((GameState.Battery * 100f).ToString("0"))% · charges at the boat</div>
         </div>
+        }
 
         @* ---- Hands ---- *@
         <div class="hands">
@@ -315,11 +318,11 @@ else if (GameState.InShift)
         {
             @if (GameState.OnBoat || GameState.ShiftElapsed < HintSeconds)
             {
-                <div class="hints">@Hints(GameState.ActiveDevice, GameState.OnBoat)</div>
+                <div class="hints">@NoTorch(Hints(GameState.ActiveDevice, GameState.OnBoat))</div>
             }
             else
             {
-                <div class="hints short">@ShortHints(GameState.ActiveDevice)</div>
+                <div class="hints short">@NoTorch(ShortHints(GameState.ActiveDevice))</div>
             }
         }
     }
@@ -404,6 +407,9 @@ else if (GameState.InShift)
         InputDevice.Touch => "Tap a slot to hold it · MAP for the map · ❚❚ pause · ⛶ full screen",
         _ => "WASD swim · Mouse look · Space up · C down · Shift sprint · F torch · E interact · Q drop · Click use · 1–4 slots (5–6 belt) · M map · F2 quality · Esc pause",
     };
+
+    /// <summary>No torch bought yet: leave its key out of the hints.</summary>
+    private string NoTorch(string hints) => GameState.HasTorch ? hints : hints.Replace(" · F torch", "").Replace(" · Y torch", "");
 
     /// <summary>The full controls line shows on the boat and for the first minute of a shift; after that, just the essentials.</summary>
     private const float HintSeconds = 60f;

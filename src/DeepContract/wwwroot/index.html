@@ -106,7 +106,7 @@
                 event.preventDefault();
         });
         // (Menu panels with long text still scroll.)
-        window.addEventListener('wheel', e => { if (!(e.target.closest && e.target.closest('.dc-panel'))) e.preventDefault(); }, { passive: false });
+        window.addEventListener('wheel', e => { if (!(e.target.closest && e.target.closest('.dc-panel, .terminal .list, .terminal .detail'))) e.preventDefault(); }, { passive: false });
         // For the feedback form: which browser this is.
         window.dcUserAgent = () => navigator.userAgent;
     </script>

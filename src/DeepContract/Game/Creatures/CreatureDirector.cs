@@ -199,6 +199,30 @@ namespace DeepContract.Game.Creatures
                     All.Add(new DriftBell(new Vector3(bx, MathF.Min(ground + rng.Range(4f, 10f), -3f), bz), n++));
                 }
             }
+
+            // v0.18: lure clams on the seabed from the kelp outwards, watchers past the drop.
+            var more = SeededRandom.For(_seed ^ 0x18C1, rx, rz, 17);
+            for (int k = 0; k < 4 + extra; k++)
+            {
+                float x = x0 + more.Range(6f, size - 6f), z = z0 + more.Range(6f, size - 6f);
+                float roll = more.NextFloat();
+                Zone zone = WorldLayout.ZoneAt(x, z);
+                if (zone == Zone.Reef || roll > 0.45f || x * x + z * z < 50f * 50f) continue;
+                Vector3 at = Ground(world, x, z, 0f);
+                if (world.InWreck(at, 3f)) continue;
+                All.Add(new LureClam(at, n++));
+            }
+            for (int k = 0; k < 2 + extra; k++)
+            {
+                float x = x0 + more.Range(10f, size - 10f), z = z0 + more.Range(10f, size - 10f);
+                float roll = more.NextFloat();
+                Zone zone = WorldLayout.ZoneAt(x, z);
+                bool deep = zone == Zone.Cliff || zone == Zone.Abyss;
+                if (!(deep && roll < 0.5f) && !(zone == Zone.Wreck && roll < 0.08f)) continue;
+                if (x * x + z * z < 80f * 80f) continue;
+                float ground = world.Seabed.HeightAt(x, z);
+                All.Add(new Watcher(new Vector3(x, MathF.Min(ground + more.Range(3f, 8f), -4f), z), n++));
+            }
         }
 
         private int Noise_Seed(int rx, int rz) => World.Noise.HashInt(rx, rz, 0x7E57, _seed);

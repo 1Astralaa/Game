@@ -32,6 +32,8 @@ namespace DeepContract.Game.Creatures
         BellCap, BellThread,
         // A crewmate standing on deck (arms down, fins on the feet).
         DiverStand,
+        ClamShell, ClamLure,
+        WatcherBody, WatcherFace, WatcherLimb,
     }
 
     /// <summary>Draws creature parts; implemented by the renderer.</summary>

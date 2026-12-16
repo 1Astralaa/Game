@@ -13,6 +13,18 @@ namespace DeepContract.Game.Core
 
         public static readonly Entry[] Entries =
         {
+            new("0.18", "2026-12-16", "Uncharted", new[]
+            {
+                "Steer the boat: take the helm at the front of the cabin and pick where the boat sails overnight, from three dive sites. In co-op anyone can set the course.",
+                "A new map every day: new seabed, wrecks, salvage and creatures, with the deep water in a different direction each time.",
+                "Exploring pays much more: salvage is worth up to 5 times as much far out, wrecks and new zones earn survey fees, and some finds only turn up a long way from the boat.",
+                "Ten new kinds of scrap, from a Lost Snorkel Mask to the Drowned Crown.",
+                "Two new creatures: the Lure Clam (that glint isn't salvage) and the Stillwater Watcher (it only moves when no one's looking).",
+                "The torch is now bought at the terminal ($80), not given.",
+                "A smoother terminal: the mouse wheel scrolls, holding up or down repeats, and the list glides.",
+                "Fixed: a bright band across the crew-room floor, and sunlight inside the boat.",
+                "Fixed (co-op): crewmates' feet sinking into the deck or the cabin floor.",
+            }),
             new("0.17.1", "2026-12-16", "Sound for everyone", new[]
             {
                 "Fixed: no sound in Brave (and possibly other browsers that aren't Firefox). The sound now starts on your first click or key press and works around privacy shields.",

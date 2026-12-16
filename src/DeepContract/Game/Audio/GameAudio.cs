@@ -230,6 +230,8 @@ namespace DeepContract.Game.Audio
                 case CreatureKind.SiltRay: Sfx.PlayAt(SfxId.Skitter, at, 1f, 35f, 0.6f); break;
                 case CreatureKind.GlassEel: Sfx.PlayAt(SfxId.JawSnap, at, 0.9f, 40f, 1.3f); break;
                 case CreatureKind.DriftBell: Sfx.PlayAt(SfxId.Creak, at, 0.4f, 20f, 1.9f); break;
+                case CreatureKind.LureClam: Sfx.PlayAt(SfxId.JawSnap, at, 1f, 35f, 0.55f); break;
+                case CreatureKind.Watcher: Sfx.PlayAt(SfxId.LeviMoan, at, 0.7f, 40f, 2.2f); break;
             }
         }
 

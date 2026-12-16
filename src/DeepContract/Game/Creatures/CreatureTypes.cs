@@ -2,7 +2,7 @@ using Microsoft.Xna.Framework;
 
 namespace DeepContract.Game.Creatures
 {
-    public enum CreatureKind { Lanternjaw, ReefShiver, KelpStrangler, HullCrawler, Leviathan, SiltRay, GlassEel, DriftBell }
+    public enum CreatureKind { Lanternjaw, ReefShiver, KelpStrangler, HullCrawler, Leviathan, SiltRay, GlassEel, DriftBell, LureClam, Watcher }
 
     /// <summary>The shared behaviour states every creature moves between.</summary>
     public enum CreatureState { Idle, Patrol, Investigate, Chase, Attack, Flee, Stunned }
@@ -103,6 +103,22 @@ namespace DeepContract.Game.Creatures
             SightRange = 0f, SightCos = 1f, HearingRange = 0f, HitRadius = 0.9f, Clearance = 3f,
             AirDamage = 4f, // per second while tangled
             FlareImmune = true,
+        };
+
+        public static readonly CreatureDef LureClam = new CreatureDef
+        {
+            Kind = CreatureKind.LureClam, Name = "Lure Clam",
+            PatrolSpeed = 0f, ChaseSpeed = 0f, Agility = 0f,
+            SightRange = 0f, SightCos = 1f, HearingRange = 0f, HitRadius = 1.1f, Clearance = 0f,
+            AirDamage = 26f, FlareImmune = true,
+        };
+
+        public static readonly CreatureDef Watcher = new CreatureDef
+        {
+            Kind = CreatureKind.Watcher, Name = "Stillwater Watcher",
+            PatrolSpeed = 1.1f, ChaseSpeed = 8f, Agility = 5f,
+            SightRange = 46f, SightCos = -1f, DarkSight = 1f, HearingRange = 0f, HitRadius = 1.2f, Clearance = 1.5f,
+            AirDamage = 30f,
         };
     }
 

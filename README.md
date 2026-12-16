@@ -10,7 +10,7 @@ Written in **C#** with **KNI** (a MonoGame/XNA-compatible framework) compiled to
 
 **What's in it**
 
-- **An endless sea built from a seed:** there's no edge to the map. Heading east from the boat, the seabed drops through a shallow reef, a kelp forest, a wreck plain, a cliff and an abyss that never ends. West stays shallow reef. Wrecks you can swim inside, air vents, salvage and creatures keep appearing as you explore, so your air supply is the only limit. Fog, darkness and caustics change with depth.
+- **An endless sea built from a seed, new every day:** there's no edge to the map. Heading out towards the deep, the seabed drops through a shallow reef, a kelp forest, a wreck plain, a cliff and an abyss that never ends; behind the boat stays shallow reef. Each day the boat sails to a new site (you choose from three at the helm), where the deep lies in a different direction and the boat may anchor further out. Wrecks you can swim inside, air vents, salvage and creatures keep appearing as you explore, so your air supply is the only limit. Fog, darkness and caustics change with depth.
 - **Air is the clock:** surface or find a vent before you drown. Sprinting, depth, weight and fear all burn it faster.
 - **Salvage and the shop:** carry salvage back to meet the Company's quota, then spend the money at the boat terminal on tanks, a suit, a scooter, a winch basket and tools.
 - **Eight creatures,** each beaten a different way, plus flares, noise-makers, a stun harpoon and sonar to deal with them.
@@ -116,7 +116,7 @@ Look speed follows **Settings → Controls → Mouse sensitivity**.
 | What | Command |
 |---|---|
 | Jump anywhere | `DotNet.invokeMethod('DeepContract', 'DebugTeleport', x, y, z, yawDegrees, pitchDegrees, torchOn)` |
-| Example: the abyss, torch on | `DotNet.invokeMethod('DeepContract', 'DebugTeleport', 345, -140, 0, 90, -30, true)` |
+| Example: 345 m east, torch on (the deep lies in a different direction at every site: `DebugRun` gives it as `deep=x,z`) | `DotNet.invokeMethod('DeepContract', 'DebugTeleport', 345, -140, 0, 90, -30, true)` |
 | Set your air to N seconds | `DotNet.invokeMethod('DeepContract', 'DebugOxygen', 5)` |
 | List air vents (x, y, z, air/lure, reserve) | `DotNet.invokeMethod('DeepContract', 'DebugVents')` |
 | List salvage on the seabed (id, name, x, y, z, value) | `DotNet.invokeMethod('DeepContract', 'DebugItems')` |
@@ -155,7 +155,7 @@ The boat is at x = 0 and the seabed falls away towards +x.
 - **Lures:** below about 70 m, some "vents" aren't vents. Their bubbles rise slowly and evenly and glow faintly in the dark, where real bubbles only show up in your torch beam. They give no air, and something lives at the bottom of each one (see Creatures below).
 - **Empty tank:** you get about 10 seconds of held breath (less if you sprint), then you drown.
 - **Pressure:** the standard suit is rated to 120 m. Deeper than that, suit pressure builds up. Go back up before the bar fills, or you're crushed.
-- **Torch battery** lasts 5 minutes. It flickers when low, dies when empty, and recharges while you float next to the boat.
+- **The torch** isn't standard issue: buy the Dive Torch ($80) at the terminal. Without one, F just reminds you. Its **battery** lasts 5 minutes. It flickers when low, dies when empty, and recharges while you float next to the boat.
 - **Creature attacks** knock air out of your tank (see Creatures below).
 - **Dying** shows an incident report. By default, in single player, that ends the run: you get a termination letter. Switch **Settings → Gameplay → Single-player death** to "Respawn, lose loot" to carry on instead; then everything you were carrying sinks where you died and you can go back for it.
 
@@ -172,21 +172,24 @@ All the oxygen numbers live in `Game/Oxygen/OxygenTuning.cs` and `DiveGear.cs`. 
 
 ## Salvage, the quota and the shop
 
-- **Salvage** lies all over the seabed, across 20 kinds, worth more the deeper you go and the further from the boat you find it: full price within 50 m, rising to 3 times at 650 m and beyond (the contract panel shows **Value here ×N** for where you are). Within 130 m of the boat the seabed has been picked over, so there's less of it there. It's drawn larger than life (at least 2×, never under 70 cm) so you can spot it in murky water. The best pieces are inside the **wrecks** (up to 14 in a big one, 8 in a small one, and up to 5 more in wrecks far from the boat). Each wreck has a hole torn in its side and gaps in the deck to get in through. Every item carries a small blinking yellow Company tag so you can spot it in the dark.
+- **Salvage** lies all over the seabed, across 30 kinds, worth more the deeper you go and the further from the boat you find it: full price within 40 m, twice at about 220 m, 3 times at 400 m and 5 times at 760 m and beyond (the contract panel shows **Value here ×N** for where you are). Some sites are richer than others (about ×0.9 to ×1.35 on top). A few finds only turn up a long way out: the Unmarked Hard Drive (220 m and further), the Meteorite (300 m) and the Drowned Crown (380 m, in wrecks and the abyss). Within 130 m of the boat the seabed has been picked over, so there's less of it there. It's drawn larger than life (at least 2×, never under 70 cm) so you can spot it in murky water. The best pieces are inside the **wrecks** (up to 14 in a big one, 8 in a small one, and up to 5 more in wrecks far from the boat). Each wreck has a hole torn in its side and gaps in the deck to get in through. Every item carries a small blinking yellow Company tag so you can spot it in the dark.
+- **Survey fees:** the first diver into each wreck at a site earns the crew a fee in credits (about $20 plus $18 for every 100 m from the boat; half for small wrecks), and the first to reach each deeper zone each day earns a bonus: $15 for the kelp, $30 the wreck plain, $55 the drop, $90 the abyss.
 - **Lost cargo pods:** far out (200 m and more from the boat) most stretches of seabed hold a lost Company cargo pod, worth $320–520 before the distance bonus (so often $700–1,500). Its beacon is picked up from 150 m away: the Company tells you, and it shows on the map as an orange ◆. Up close it has a big red-orange strobing tag.
 - **Your hands** hold 4 items. A **tool belt** from the shop adds one or two slots off to the side that hold only tools (flares, harpoon, sonar...), so your hands stay free for salvage. Tools you buy or pick up go on the belt first. Each has a value and a weight. Weight slows your swimming (to 68% with an 18 kg ship's bell), drags you downwards and makes you breathe faster.
 - **Handing in:** go to the yellow-and-black hatch on the dive platform at the boat's stern (from the water or from the platform) and press E. You're paid immediately, and the value counts towards your **quota**. An itemised **receipt** slides in: each item and its value, any target bonus, the total, and the quota bar before and after. Winch-basket deliveries print one too.
 - **The contract:** reach the quota ($600 for contract #1) within 3 days. **The contract closes the evening you meet it**: the review comes that night, and each day you didn't need pays an **early-finish bonus** of 15% of the quota (rounded to $25, so $100 a day on contract #1). Anything you hand in after meeting the quota that day still pays, and a third of anything above the quota is paid again as an **overtime bonus** at the review. Each new contract starts again from **$0 handed in**, with a quota a bit higher than the last: $600, $825, $1,075, $1,350, $1,650... (+$225, then $25 more on top each time). Your credits and gear carry over. There's also a **target item** (contract #1: a Ship's Bell, inside one of the wrecks) worth a bonus. See "The run" below for days and reviews.
-- **The terminal** is the yellow kiosk with a green screen on the work deck, against the back of the deckhouse on the left (port) side. Walk up to it and press E. Along the top: your credits, the quota bar, the days and the target. Below: the shop (upgrades first, then equipment), each row showing its price, OWNED or LOCKED, a details card for the selected item with a BUY button, and **Clock out** at the bottom. It's always the same size on screen, whatever you select.
+- **The helm:** the ship's wheel at the front of the cabin. Take it (E) to choose where the boat sails overnight: three dive sites, each with the way the deep water lies, what the boat anchors over, how rich the salvage is and how dangerous it is. Nobody chooses, and the boat picks one of the three at random. In co-op anyone can set it. The same choices are on the terminal under COURSE.
+- **The terminal** is the yellow kiosk with a green screen on the work deck, against the back of the deckhouse on the left (port) side. Walk up to it and press E. Along the top: your credits, the quota bar, the days and the target. Below: the shop (upgrades first, then equipment), each row showing its price, OWNED or LOCKED, a details card for the selected item with a BUY button, tomorrow's **course**, and **Clock out** at the bottom. The mouse wheel scrolls the list, and holding ↑ or ↓ repeats. It's always the same size on screen, whatever you select.
 
 | Shop item | Price | What it does |
 |---|---|---|
+| Dive Torch | $80 | A head torch (F). Lights the dark, and lets everything down there see you |
 | Spare O2 Canister | $60 | Use it from your hands for +45 s of air |
 | Large Tank | $300 | 180 s of air instead of 120 |
 | Deep-Sea Tank | $700 | 240 s of air (needs the Large Tank) |
 | Rebreather | $550 | All air use −35% |
 | Reinforced Suit | $450 | Rated to 175 m instead of 120 m |
-| Lithium Torch Cell | $150 | Torch lasts 10 minutes |
+| Lithium Torch Cell | $150 | Needs the Dive Torch. Torch lasts 10 minutes |
 | Winch Basket | $250 | See below |
 | Flares (3) | $35 | Throw with Use: 30 s of red light. Scares off most creatures |
 | Noise-maker | $45 | Throw it away from you; it clanks for 15 s and draws anything that hunts by sound |
@@ -212,11 +215,11 @@ Starting money is $150. Prices, values and the quota are all in `Game/Company/Sh
 - **A day** is a 12-hour shift, 06:00 to 18:00, which takes 10 real minutes. The clock is in the contract panel (top left). The Company warns you at 16:00 and 17:30, and from 17:00 a red banner counts down to departure.
 - **The boat leaves at 18:00.** If you're aboard, or floating at the surface within 8 m of its hull, the day ends normally. If not, you're left behind, which counts as a death.
 - **Clocking out early:** the last row of the terminal ends the day straight away (select it twice to confirm). In co-op, anyone in the crew can do it.
-- **End of day:** anything in your hands is handed in automatically, the winch basket is winched up and paid for, air vents refill, and you get a shift report.
+- **End of day:** anything in your hands is handed in automatically, the winch basket is winched up and paid for, and you get a shift report, which says where the boat is sailing. Overnight it sails to the course set at the helm: the next day is a new dive site.
 - **The performance review** comes the evening the quota is met, or after day 3 if it never is.
   - Quota met: you get a rating, a sarcastic comment, an overtime bonus (a third of anything above quota) and the early-finish bonus for any days to spare. Then you get a harder contract at a **new dive site**: handed in goes back to $0, the quota goes up a bit ($600, $825, $1,075...), a new target item and more creatures. From contract #3 you need two of the target item.
   - Quota missed: you're let go and the run ends.
-- **Saving:** the run is saved in your browser at the start of each day (money, upgrades, tools, which salvage you've already taken). Quitting mid-day loses that day's progress.
+- **Saving:** the run is saved in your browser at the start of each day (money, upgrades, tools, and the day's dive site). Quitting mid-day loses that day's progress.
 - **Best runs:** finished runs go into a top-10 table by money earned. The termination letter tells you if you placed.
 - **Pause:** Esc (or Start on a controller). On a keyboard and mouse the game also pauses whenever it loses the pointer. The world stops while paused.
 - **Settings** (saved automatically) come in four sections:
@@ -250,6 +253,8 @@ Two house rules apply to all of them:
 | **Silt Ray** | Buried in open sand on the reef and the wreck plain, at least 40 m from the boat | Swim low over it (within about 3 m) and it bursts out of the sand and lashes you with its tail (−18 s of air), then glides off and buries itself somewhere else | Look for two small glints on the sand, and swim a little higher over open ground. The harpoon stuns it |
 | **Glass Eel** | Mid-water over the drop-off and the abyss, and now and then on the wreck plain | A long, see-through eel with a faint glowing spine. Blind: it hunts by sound only, chases anything it hears and bites (−22 s of air). The HUD warns "IT CAN HEAR YOU · STOP MOVING" | Keep still and it loses you in a couple of seconds. Light and flares do nothing; a noise-maker draws it off. The harpoon stuns it |
 | **Drift Bell** | Groups of 3–5 glowing jellyfish over the kelp, the wreck plain and the drop-off | Its trailing threads sting while you're tangled in them (−4 s of air every second). It drifts towards torchlight shining on it | Swim around the group, and keep your torch off them. The harpoon knocks one out for a while |
+| **Lure Clam** | Sunk into the seabed from the kelp outwards, at least 50 m from the boat | Lies open with a gold glint in its mouth, just like salvage. Come within about 2 m and it slams shut (−26 s of air and a shove), then stays shut for 16 s | Real salvage doesn't slowly pulse. Pick things up from above. The harpoon keeps it shut for a while |
+| **Stillwater Watcher** | Standing in open water past the drop, now and then on the wreck plain, at least 80 m from the boat | Only moves while nobody is looking at it (within 24 m, or 55 m with your torch on). Look away and it rushes you at 8 m/s; its touch costs −30 s of air, then it backs off | Keep it in front of you and back away. In co-op, one diver watches it. A flare holds it still; the harpoon stuns it |
 
 The creature numbers (speeds, senses, damage) live in `Game/Creatures/CreatureTypes.cs`.
 

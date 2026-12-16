@@ -148,9 +148,17 @@ namespace DeepContract.Game.Creatures
         protected override void Integrate(float dt)
         {
             base.Integrate(dt);
-            // Never comes up out of the deep: pushed back east past the edge of its territory.
+            // Never comes up out of the deep: pushed back out past the edge of its territory.
             float px = WorldLayout.ProfileX(Position.X, Position.Z);
-            if (px < TerritoryX - 30f) { Position.X += TerritoryX - 30f - px; if (Velocity.X < 0f) Velocity.X = 0f; }
+            if (px < TerritoryX - 30f)
+            {
+                Vector2 d = WorldLayout.DeepDir;
+                float push = TerritoryX - 30f - px;
+                Position.X += d.X * push;
+                Position.Z += d.Y * push;
+                float along = Velocity.X * d.X + Velocity.Z * d.Y;
+                if (along < 0f) { Velocity.X -= d.X * along; Velocity.Z -= d.Y * along; }
+            }
             if (Position.Y > -30f) { Position.Y = -30f; if (Velocity.Y > 0f) Velocity.Y = 0f; }
         }
 

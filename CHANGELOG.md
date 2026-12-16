@@ -2,6 +2,23 @@
 
 What changed in each update of DEEP CONTRACT, newest first. The same list is in the game: title screen → **What's new**. (It lives in `src/DeepContract/Game/Core/Changelog.cs`; keep the two in step.)
 
+## v0.18: Uncharted (2026-12-16)
+
+- **Steer the boat:** there's a ship's wheel at the front of the cabin. Take the helm (E) to choose where the boat sails overnight, from three dive sites. Each one says which way the deep water lies, what the boat anchors over (reef or kelp), how rich the salvage is and how dangerous it is. If nobody chooses, the boat picks one of the three at random. In co-op anyone can set the course, and the crew is told. The shift report says where you're sailing. The same three courses are also on the terminal, under COURSE.
+- **A new map every day:** every day is a new dive site, with new seabed, wrecks, salvage, vents and creatures. The deep water lies in a different direction each time, and some sites put the boat out over the kelp, close to the wrecks (riskier, richer), while others keep it far back on the reef.
+- **Exploring pays much more:**
+  - salvage is worth up to **5 times** as much far from the boat (twice at about 220 m, 3 times at 400 m, 5 times at 760 m and beyond), and some sites are richer than others;
+  - **survey fees:** the first diver into each wreck earns the crew a fee (more for wrecks further out), and the first to reach each deeper zone each day earns a bonus ($15 for the kelp up to $90 for the abyss);
+  - **finds only far out:** an Unmarked Hard Drive (220 m and further), a Meteorite (300 m) and the Drowned Crown (380 m, in wrecks and the abyss).
+- **More scrap:** Lost Snorkel Mask, Wind-up Toy Robot, Coral-Crusted Pistol, Brass Diving Helmet, Jewellery Box, Bronze Statuette and Satellite Fragment, as well as the three far-out finds above.
+- **Two new creatures:**
+  - the **Lure Clam:** a giant clam lying open on the seabed with a gold glint in its mouth, just like salvage. Reach in and it slams shut on you. Real salvage doesn't slowly pulse;
+  - the **Stillwater Watcher:** a tall, pale thing past the drop that only moves while nobody is looking at it. Keep it in front of you (your torch holds it still from further away) and back off. A flare holds it still too.
+- **The torch is now bought, not given:** the Dive Torch is $80 at the terminal (upgrades). Without one, F just reminds you that the terminal sells one. The Lithium Torch Cell now needs the torch. Older saves that had the battery upgrade keep their torch.
+- **A smoother terminal:** the mouse wheel scrolls the list, holding ↑ or ↓ repeats, the list and selection glide instead of jumping, and the screen updates as soon as you press a key.
+- **Fixed: a bright band across the crew-room floor.** Sunlight and the wavy underwater light no longer reach inside the boat, and the cabin floor has matting all the way to the front.
+- **Fixed (co-op): feet in the deck.** Each player's boat bobs on its own clock, so a crewmate standing on deck could look sunk into it. They now stand on the boat's floor as you see it (deck, cabin or crew room) and lean with it as it rolls.
+
 ## v0.17.1: Sound for everyone (2026-12-16)
 
 - **Fixed: no sound outside Firefox.** In Brave, and possibly Chrome, Edge and other browsers, the game could stay silent. Two things changed:
