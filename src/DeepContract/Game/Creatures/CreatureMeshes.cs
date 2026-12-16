@@ -35,6 +35,11 @@ namespace DeepContract.Game.Creatures
         private static readonly Color EelCore = new Color(205, 230, 236);
         private static readonly Color BellSkin = new Color(196, 150, 220);
         private static readonly Color BellThread = new Color(150, 96, 176);
+        private static readonly Color ClamShell = new Color(118, 110, 96);
+        private static readonly Color ClamRib = new Color(86, 96, 84);
+        private static readonly Color ClamFlesh = new Color(176, 92, 110);
+        private static readonly Color WatcherSkin = new Color(206, 204, 196);
+        private static readonly Color WatcherDark = new Color(150, 146, 140);
 
         public static Mesh[] BuildAll(GraphicsDevice device)
         {
@@ -296,6 +301,68 @@ namespace DeepContract.Game.Creatures
                     Shapes.Prism(b, Vector3.Zero, new Vector3(0.08f, -0.5f, 0f), 0.022f, 0.018f, 3, BellThread);
                     Shapes.Prism(b, new Vector3(0.08f, -0.5f, 0f), new Vector3(-0.05f, -1.0f, 0.04f), 0.018f, 0.012f, 3, BellThread);
                     Shapes.Prism(b, new Vector3(-0.05f, -1.0f, 0.04f), new Vector3(0.04f, -1.45f, -0.03f), 0.012f, 0.005f, 3, BellThread);
+                    break;
+
+                case CreaturePart.ClamShell:
+                    // One half of the shell (the top; drawn mirrored for the bottom), ribbed, with a
+                    // frilly pink mantle along the lip.
+                    b.Transform = Matrix.CreateScale(0.62f, 0.2f, 0.5f) * Matrix.CreateTranslation(0f, 0.08f, 0f);
+                    Shapes.Blob(b, ref rng, ClamShell, 0.06f, 0.12f);
+                    b.Transform = Matrix.Identity;
+                    for (int i = -3; i <= 3; i++)
+                    {
+                        float a = i * 0.32f;
+                        Vector3 tip = new Vector3(MathF.Cos(a) * 0.62f, 0.12f, MathF.Sin(a) * 0.5f);
+                        Shapes.Prism(b, new Vector3(-0.5f, 0.2f, 0f), tip, 0.035f, 0.02f, 4, ClamRib);
+                    }
+                    for (int i = -4; i <= 4; i++)
+                    {
+                        float a = i * 0.24f;
+                        Vector3 at = new Vector3(MathF.Cos(a) * 0.58f, 0.02f, MathF.Sin(a) * 0.47f);
+                        b.AddBox(at, new Vector3(0.06f, 0.03f, 0.08f), ClamFlesh);
+                    }
+                    break;
+
+                case CreaturePart.ClamLure:
+                    // The fake treasure: a fleshy knob that glints gold.
+                    b.Transform = Matrix.CreateScale(0.13f, 0.1f, 0.13f);
+                    Shapes.Blob(b, ref rng, new Color(236, 190, 70), 0.1f, 0.05f);
+                    b.Transform = Matrix.Identity;
+                    Shapes.Prism(b, new Vector3(0f, -0.12f, 0f), new Vector3(0f, -0.02f, 0f), 0.05f, 0.04f, 5, ClamFlesh);
+                    break;
+
+                case CreaturePart.WatcherBody:
+                    // Standing in the water: +Y up, origin at the hips. Thin torso, long trailing legs.
+                    Shapes.Prism(b, new Vector3(0f, 0f, 0f), new Vector3(0.02f, 0.9f, 0f), 0.13f, 0.17f, 6, WatcherSkin);
+                    Shapes.Prism(b, new Vector3(0.02f, 0.9f, 0f), new Vector3(0.04f, 1.0f, 0f), 0.06f, 0.05f, 5, WatcherDark);
+                    for (int i = 0; i < 4; i++)
+                    {
+                        float y = 0.3f + i * 0.14f;
+                        Shapes.Prism(b, new Vector3(0.1f, y, -0.14f), new Vector3(0.12f, y + 0.02f, 0.14f), 0.018f, 0.018f, 3, WatcherDark);
+                    }
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        Shapes.Prism(b, new Vector3(0f, 0.02f, side * 0.07f), new Vector3(-0.08f, -0.7f, side * 0.1f), 0.06f, 0.045f, 5, WatcherSkin);
+                        Shapes.Prism(b, new Vector3(-0.08f, -0.7f, side * 0.1f), new Vector3(-0.3f, -1.35f, side * 0.08f), 0.045f, 0.01f, 5, WatcherDark);
+                    }
+                    break;
+
+                case CreaturePart.WatcherFace:
+                    // A smooth, pale, eyeless-looking head: two dark hollows where eyes should be.
+                    b.Transform = Matrix.CreateScale(0.13f, 0.17f, 0.12f);
+                    Shapes.Blob(b, ref rng, WatcherSkin, 0.04f, 0.03f);
+                    b.Transform = Matrix.Identity;
+                    for (int side = -1; side <= 1; side += 2)
+                        b.AddBox(new Vector3(0.115f, 0.03f, side * 0.05f), new Vector3(0.025f, 0.05f, 0.035f), new Color(10, 10, 12));
+                    b.AddBox(new Vector3(0.115f, -0.08f, 0f), new Vector3(0.02f, 0.012f, 0.06f), new Color(30, 20, 22));
+                    break;
+
+                case CreaturePart.WatcherLimb:
+                    // An arm far too long, hanging from the shoulder (origin) with spidery fingers.
+                    Shapes.Prism(b, Vector3.Zero, new Vector3(0.04f, -0.75f, 0f), 0.045f, 0.035f, 5, WatcherSkin);
+                    Shapes.Prism(b, new Vector3(0.04f, -0.75f, 0f), new Vector3(0.16f, -1.45f, 0f), 0.035f, 0.025f, 5, WatcherSkin);
+                    for (int f = -1; f <= 1; f++)
+                        Shapes.Prism(b, new Vector3(0.16f, -1.45f, 0f), new Vector3(0.24f, -1.75f, f * 0.05f), 0.012f, 0.004f, 3, WatcherDark);
                     break;
 
                 case CreaturePart.LeviTail:

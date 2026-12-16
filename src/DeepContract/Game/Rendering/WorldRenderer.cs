@@ -135,7 +135,12 @@ namespace DeepContract.Game.Rendering
             _world.Apply();
             world.Boat.Mesh.Draw(_device);
             if (Vector3.DistanceSquared(world.Boat.Position, env.CamPos) < 60f * 60f)
+            {
+                _world.SetIndoor(true);
+                _world.Apply();
                 world.Boat.InteriorMesh.Draw(_device);
+                _world.SetIndoor(false);
+            }
             _world.World = Matrix.Identity;
 
             if (_items != null) DrawItems(world, env, MathF.Min(maxDist, 70f));

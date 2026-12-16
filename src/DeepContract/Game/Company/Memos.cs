@@ -25,6 +25,7 @@ namespace DeepContract.Game.Company
         public const string PressureWarning = "Depth exceeds suit rating. The creaking is normal. Probably.";
         public const string BatteryLow = "Torch battery low. Darkness is free, at least.";
         public const string BatteryDead = "Torch battery dead.";
+        public const string NoTorch = "You don't have a torch. The terminal sells one, for a modest deduction.";
         public const string Refilled = "Tank refilled at the surface.";
 
         // ---- Salvage ----
@@ -74,6 +75,8 @@ namespace DeepContract.Game.Company
         public const string BrokeFree = "You tore free.";
         public const string Clawed = "Hull Crawler! Light scares it off.";
         public const string RayStung = "Silt Ray! Watch for eyes in the sand, and swim higher over open ground.";
+        public const string ClamSnapped = "Lure Clam! That glint wasn't salvage. Real treasure doesn't breathe.";
+        public const string WatcherTouched = "Stillwater Watcher! It only moves when no one's looking. Keep it in front of you.";
         public const string EelBit = "Glass Eel! It's blind and hunts by sound. Keep still and it loses you.";
         public const string BellStung = "Drift Bell threads! Get clear, and keep your torch off them.";
         /// <summary>The quota is met with days to go: the contract closes tonight.</summary>

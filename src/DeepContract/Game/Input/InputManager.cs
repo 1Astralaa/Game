@@ -33,6 +33,7 @@ namespace DeepContract.Game.Input
         private GamePadState _pad, _prevPad;
         private bool _mouseDown, _prevMouseDown;
         private int _wheel, _prevWheel;
+        private long _upRepeatAt, _downRepeatAt;
         private float _prevStickY, _prevStickX;
 
         // Touch: what the on-screen controls report (see touch-controls.js).
@@ -232,6 +233,14 @@ namespace DeepContract.Game.Input
             _prevStickX = stickX;
             MenuUp = Pressed(Keys.Up) || Pressed(Keys.W) || PadPressed(Buttons.DPadUp) || (stickY > 0.6f && _prevStickY <= 0.6f);
             MenuDown = Pressed(Keys.Down) || Pressed(Keys.S) || PadPressed(Buttons.DPadDown) || (stickY < -0.6f && _prevStickY >= -0.6f);
+            // Holding up or down repeats, like a text cursor: a short pause, then quickly.
+            long now = System.Environment.TickCount64;
+            bool upHeld = Down(Keys.Up) || Down(Keys.W) || _pad.IsButtonDown(Buttons.DPadUp) || stickY > 0.6f;
+            bool downHeld = Down(Keys.Down) || Down(Keys.S) || _pad.IsButtonDown(Buttons.DPadDown) || stickY < -0.6f;
+            if (MenuUp) _upRepeatAt = now + 380;
+            else if (upHeld && now >= _upRepeatAt) { MenuUp = true; _upRepeatAt = now + 85; }
+            if (MenuDown) _downRepeatAt = now + 380;
+            else if (downHeld && now >= _downRepeatAt) { MenuDown = true; _downRepeatAt = now + 85; }
             MenuSelect = Pressed(Keys.Enter) || Pressed(Keys.Space) || PadPressed(Buttons.A);
             MenuClose = Pressed(Keys.Escape) || Pressed(Keys.E) || Pressed(Keys.Q) || Pressed(Keys.Tab)
                 || PadPressed(Buttons.B) || PadPressed(Buttons.Back) || PadPressed(Buttons.X);

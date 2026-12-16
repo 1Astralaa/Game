@@ -30,13 +30,14 @@ namespace DeepContract.Game.Loot
         private const float CargoChance = 0.75f;
 
         /// <summary>
-        /// Salvage is worth more the further it is from the boat: full price out to 50 m,
-        /// then rising steadily to 3 times at 650 m and beyond. Exploring pays.
+        /// Salvage is worth more the further it is from the boat: full price out to 40 m,
+        /// then rising steadily (twice at 220 m, three times at 400 m) to 5 times at 760 m
+        /// and beyond. Exploring pays. Some sites are richer than others, too.
         /// </summary>
         public static float DistanceBonus(Vector3 p)
         {
             float d = MathF.Sqrt(p.X * p.X + p.Z * p.Z);
-            return 1f + Math.Clamp((d - 50f) / 300f, 0f, 2f);
+            return (1f + Math.Clamp((d - 40f) / 180f, 0f, 4f)) * WorldLayout.Richness;
         }
         private const int TargetIdOffset = 176;
 
@@ -83,8 +84,8 @@ namespace DeepContract.Game.Loot
             {
                 // The nearest big wrecks to the boat.
                 var found = new List<Wreck>();
-                for (int rz = -2; rz <= 1; rz++)
-                    for (int rx = -1; rx <= 3; rx++)
+                for (int rz = -3; rz <= 3; rz++)
+                    for (int rx = -3; rx <= 3; rx++)
                         foreach (var w in world.LayoutWrecks(rx, rz))
                             if (!w.IsSmall) found.Add(w);
                 found.Sort((a, b) => (a.Position.X * a.Position.X + a.Position.Z * a.Position.Z)
@@ -101,8 +102,10 @@ namespace DeepContract.Game.Loot
                 float x = 0f, zz = 0f;
                 for (int attempt = 0; attempt < 60; attempt++)
                 {
-                    x = rng.Range(-60f, 420f);
-                    zz = rng.Range(-70f, 70f);
+                    // Sampled in the site's frame (u towards the deep), so it doesn't matter which way that is.
+                    float u = rng.Range(-60f, 420f) - WorldLayout.Shift, v = rng.Range(-70f, 70f);
+                    Vector2 w = WorldLayout.FromSite(u, v);
+                    x = w.X; zz = w.Y;
                     if ((int)WorldLayout.ZoneAt(x, zz) == zone && WorldLayout.ProfileX(x, zz) < 400f) break;
                 }
                 _looseTargets.Add(new Vector3(x, 0f, zz));
@@ -138,7 +141,7 @@ namespace DeepContract.Game.Loot
                 if (fromBoat < NearBoatRadius && rng.NextFloat() > 0.3f + 0.7f * fromBoat / NearBoatRadius) continue;
                 Vector3 p = new Vector3(x, world.Seabed.HeightAt(x, z), z);
                 if (world.InWreck(p, 1.5f)) continue;
-                ItemDef def = PickDef(ref rng, zone, inWreck: false);
+                ItemDef def = PickDef(ref rng, zone, inWreck: false, fromBoat);
                 if (def != null) Spawn(baseId + n++, def, ref rng, p);
             }
 
@@ -156,7 +159,7 @@ namespace DeepContract.Game.Loot
                 for (int i = 0; i < count && n < TargetIdOffset; i++)
                 {
                     Vector3 local = spots[(start + i * 3) % spots.Count];
-                    ItemDef def = target && i == 0 ? _target : PickDef(ref rng, WorldLayout.ZoneAt(wreck.Position.X, wreck.Position.Z), inWreck: true);
+                    ItemDef def = target && i == 0 ? _target : PickDef(ref rng, WorldLayout.ZoneAt(wreck.Position.X, wreck.Position.Z), inWreck: true, wreckDist);
                     if (def != null) Spawn(baseId + n++, def, ref rng, wreck.ToWorld(local));
                 }
             }
@@ -216,27 +219,27 @@ namespace DeepContract.Game.Loot
             Items.Add(tool);
         }
 
-        private static ItemDef PickDef(ref SeededRandom rng, Zone zone, bool inWreck)
+        private static ItemDef PickDef(ref SeededRandom rng, Zone zone, bool inWreck, float fromBoat)
         {
             ZoneMask want = (ZoneMask)(1 << (int)zone);
             float total = 0f;
             var all = ItemCatalog.All;
             for (int i = 0; i < all.Length; i++)
-                if (Fits(all[i], want, inWreck)) total += all[i].Rarity;
+                if (Fits(all[i], want, inWreck, fromBoat)) total += all[i].Rarity;
             if (total <= 0f) return null;
             float r = rng.Range(0f, total);
             for (int i = 0; i < all.Length; i++)
             {
-                if (!Fits(all[i], want, inWreck)) continue;
+                if (!Fits(all[i], want, inWreck, fromBoat)) continue;
                 r -= all[i].Rarity;
                 if (r <= 0f) return all[i];
             }
             return null;
         }
 
-        private static bool Fits(ItemDef d, ZoneMask zone, bool inWreck)
+        private static bool Fits(ItemDef d, ZoneMask zone, bool inWreck, float fromBoat)
         {
-            if (!d.IsSalvage) return false;
+            if (!d.IsSalvage || fromBoat < d.MinDistance) return false;
             if (inWreck) return (d.Zones & ZoneMask.InWrecks) != 0 || (d.Zones & zone) != 0;
             return (d.Zones & zone) != 0;
         }

@@ -59,5 +59,5 @@
 // Terminal: keep the row picked with the keyboard or pad in view.
 window.dcHud.scrollSel = function () {
     const el = document.querySelector('.terminal .row.sel');
-    if (el) el.scrollIntoView({ block: 'nearest' });
+    if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 };

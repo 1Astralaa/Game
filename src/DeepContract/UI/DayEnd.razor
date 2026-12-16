@@ -15,6 +15,11 @@
                 <dt>Target</dt><dd>@GameState.TargetName @GameState.TargetsDeposited/@GameState.TargetsRequired</dd>
                 <dt>Credits</dt><dd>$@GameState.Credits</dd>
                 <dt>Days left</dt><dd>@(Met && GameState.DayEndDaysLeft > 0 ? $"{GameState.DayEndDaysLeft} · contract closes early" : GameState.DayEndDaysLeft.ToString())</dd>
+                @if (GameState.Courses.Length > 0)
+                {
+                    var c = GameState.Courses[Math.Clamp(GameState.CourseChoice, 0, GameState.Courses.Length - 1)];
+                    <dt>Sailing to</dt><dd>@c.Name · deep water to the @c.Heading</dd>
+                }
             </dl>
             <div class="bar"><div class="fill @(Met ? "ok" : "")" style="width:@Pct"></div></div>
             <p class="memo">“@GameState.DayEndMemo”</p>

@@ -12,7 +12,7 @@ using DeepContract.Game.World;
 namespace DeepContract.Game.Loot
 {
     /// <summary>What pressing interact would do right now.</summary>
-    public enum InteractKind { None, PickUp, Terminal, Deposit, BasketTake, BasketLoad, BasketSend }
+    public enum InteractKind { None, PickUp, Terminal, Deposit, BasketTake, BasketLoad, BasketSend, Helm }
 
     /// <summary>
     /// The salvage loop: looking at things, picking up, dropping, using tools, handing
@@ -123,6 +123,7 @@ namespace DeepContract.Game.Loot
 
             Matrix boat = world.Boat.World;
             Consider(Vector3.Transform(TerminalLocal, boat), 3.6f, 0.55f, InteractKind.Terminal, null);
+            Consider(Vector3.Transform(Boat.HelmLocal, boat), 2.6f, 0.6f, InteractKind.Helm, null);
             if (Inventory.SalvageCount > 0)
                 Consider(Vector3.Transform(DepositLocal, boat), 4.2f, 0.4f, InteractKind.Deposit, null);
 
@@ -167,6 +168,7 @@ namespace DeepContract.Game.Loot
                     break;
                 }
                 case InteractKind.Terminal: SetPrompt(2, "Use the Company terminal"); break;
+                case InteractKind.Helm: SetPrompt(7, "Take the helm · set tomorrow's course"); break;
                 case InteractKind.Deposit:
                     SetPrompt(3 + (Inventory.SalvageValue + Inventory.SalvageCount * 1000000L) * 16L,
                         $"Hand in salvage · {Inventory.SalvageCount} item{(Inventory.SalvageCount == 1 ? "" : "s")} · ${Inventory.SalvageValue}");
@@ -218,6 +220,13 @@ namespace DeepContract.Game.Loot
                 case InteractKind.Terminal:
                     _state.TerminalOpen = true;
                     _state.TerminalMessage = "";
+                    break;
+
+                case InteractKind.Helm:
+                    // The helm is the terminal's course page.
+                    _state.TerminalOpen = true;
+                    _state.TerminalIndex = ShopCatalog.All.Length + Math.Clamp(Run.CourseChoice, 0, Course.Count - 1);
+                    _state.TerminalMessage = "At the helm. Pick where the boat sails tonight.";
                     break;
 
                 case InteractKind.Deposit:

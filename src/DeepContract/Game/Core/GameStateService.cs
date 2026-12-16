@@ -114,6 +114,7 @@ namespace DeepContract.Game.Core
         public Microsoft.Xna.Framework.Vector3 DiverPosition;
         public bool Sprinting;
         public bool TorchOn;
+        public bool HasTorch;
         public float DistanceToBoat;
         /// <summary>Depth of the seabed directly below the diver.</summary>
         public float SeabedDepth;
@@ -191,6 +192,9 @@ namespace DeepContract.Game.Core
         public string TerminalMessage = "";
         /// <summary>Per shop item: null if it can be bought now, else why not ("Owned", "Can't afford"...).</summary>
         public string[] ShopStatus = Array.Empty<string>();
+        /// <summary>Tomorrow's dive sites, chosen at the helm (or the terminal), and which one is set.</summary>
+        public DeepContract.Game.Company.CourseOption[] Courses = Array.Empty<DeepContract.Game.Company.CourseOption>();
+        public int CourseChoice;
 
         // ---- Creatures ----
         /// <summary>Held by a Kelp Strangler.</summary>

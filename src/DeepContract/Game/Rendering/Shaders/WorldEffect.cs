@@ -54,11 +54,20 @@ void main()
 {
     vec3 n = normalize(vNormal);
     vec3 p = vWorldPos;
-    float sun = sunAt(p.y);
-    vec3 light = ambientAt(p.y) * (0.8 + 0.2 * n.y);
-    light += uSunColor * (max(dot(n, -uSunDir), 0.0) * sun);
-    if (p.y < 0.0)
-        light += uSunColor * (causticPattern(p.xz, uTime * uCaustics.z) * uCaustics.x * sun * max(n.y, 0.0));
+    vec3 light;
+    if (uEmissive.w > 0.5)
+    {
+        // Indoors (the boat's cabin and crew room): even lamp light, no sun, no caustics.
+        light = vec3(0.78, 0.74, 0.66) * (0.72 + 0.28 * max(n.y, 0.0) + 0.1 * abs(n.x));
+    }
+    else
+    {
+        float sun = sunAt(p.y);
+        light = ambientAt(p.y) * (0.8 + 0.2 * n.y);
+        light += uSunColor * (max(dot(n, -uSunDir), 0.0) * sun);
+        if (p.y < 0.0)
+            light += uSunColor * (causticPattern(p.xz, uTime * uCaustics.z) * uCaustics.x * sun * max(n.y, 0.0));
+    }
     vec3 col = vColor * light + vColor * uEmissive.rgb;
 
     vec3 v = p - uCamPos;
@@ -102,6 +111,9 @@ void main()
 
         /// <summary>Self-illumination as a fraction of the vertex colour (for glowing things).</summary>
         public void SetEmissive(Vector3 amount) => _emissive.SetValue(new Vector4(amount, 0f));
+
+        /// <summary>Lights the next draws as indoors: an even lamp light, no sun or caustics.</summary>
+        public void SetIndoor(bool indoor) => _emissive.SetValue(new Vector4(0f, 0f, 0f, indoor ? 1f : 0f));
 
         protected override void OnSetFrame(FrameEnvironment env) => _caustics.SetValue(env.Caustics);
     }

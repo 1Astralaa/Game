@@ -26,6 +26,7 @@ namespace DeepContract.Game.Net
         ReqStruggle,
         ReqDied,            // cause
         ReqClockOut,        // end the shift for the crew (from the terminal)
+        ReqCourse,          // course index: where the boat sails tonight
 
         // ---- Host → crew ----
         Welcome = 64,       // your slot
@@ -70,7 +71,7 @@ namespace DeepContract.Game.Net
     public static class NetConst
     {
         /// <summary>Bump when messages change, so mismatched builds refuse each other politely.</summary>
-        public const int Protocol = 6;
+        public const int Protocol = 7;
         public const int MaxPlayers = 4;
         public const float StateRate = 1f / 15f;
         public const float SnapshotRate = 1f / 10f;

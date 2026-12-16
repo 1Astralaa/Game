@@ -110,13 +110,16 @@ namespace DeepContract.Game.Creatures
                 Matrix body;
                 if (m.Standing)
                 {
-                    // Upright on deck: head just below eye height, feet on the deck, facing where they look.
+                    // Upright on deck (leaning with it as the boat rolls): head just below eye
+                    // height, feet on the deck, facing where they look.
+                    Vector3 up = m.Up.LengthSquared() > 0.5f ? m.Up : Vector3.Up;
                     Vector3 face = new Vector3(MathF.Sin(m.Yaw), 0f, -MathF.Cos(m.Yaw));
+                    face = Vector3.Normalize(face - up * Vector3.Dot(face, up));
                     Matrix stand = Matrix.Identity;
-                    stand.Right = Vector3.Up;
+                    stand.Right = up;
                     stand.Up = -face;
-                    stand.Backward = Vector3.Cross(Vector3.Up, -face);
-                    stand.Translation = m.Position - new Vector3(0f, 0.3f, 0f);
+                    stand.Backward = Vector3.Cross(up, -face);
+                    stand.Translation = m.Position - up * 0.3f;
                     Part(CreaturePart.DiverStand, stand, Vector3.Zero);
                     Part(CreaturePart.DiverStripe, Matrix.CreateTranslation(0.1f, 0.11f, 0f) * stand, m.Color * 0.55f);
                     Part(CreaturePart.DiverLamp, Matrix.CreateTranslation(-0.1f, -0.33f, 0f) * stand,

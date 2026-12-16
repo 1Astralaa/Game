@@ -82,8 +82,9 @@
     display: flex; align-items: center; gap: 10px;
     padding: 5px 8px; margin-bottom: 2px;
     border-radius: 6px; border: 1px solid transparent;
-    cursor: pointer; transition: background 0.12s, border-color 0.12s;
+    cursor: pointer; transition: background 0.12s, border-color 0.12s, box-shadow 0.12s, transform 0.12s;
 }
+.row.sel { transform: translateX(3px); }
 .row:hover { background: rgba(141, 255, 188, 0.07); }
 .row.sel { background: rgba(141, 255, 188, 0.16); border-color: rgba(141, 255, 188, 0.55); box-shadow: 0 0 12px rgba(80, 255, 150, 0.18); }
 .glyph { width: 24px; text-align: center; color: #f6d86b; flex: none; font-size: 0.9rem; }
@@ -139,6 +140,9 @@
 }
 .close:hover { background: rgba(141, 255, 188, 0.12); }
 
+.detail { animation: detail-in 0.16s ease-out; }
+.list { scroll-behavior: smooth; overscroll-behavior: contain; }
+@keyframes detail-in { from { opacity: 0.35; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @keyframes term-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes term-on { from { opacity: 0; transform: scale(0.97, 0.9); filter: brightness(2); } to { opacity: 1; transform: none; filter: none; } }
 @keyframes blink { 50% { opacity: 0; } }
@@ -152,3 +156,11 @@
     .detail { max-height: 40%; }
     .d-blurb { font-size: 0.78rem; }
 }
+
+/* Course (tomorrow's dive site) */
+.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; padding: 8px 0; border-top: 1px dashed rgba(141, 255, 188, 0.3); border-bottom: 1px dashed rgba(141, 255, 188, 0.3); }
+.facts div { display: flex; flex-direction: column; gap: 2px; }
+.facts span { font-size: 0.66rem; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.6; }
+.facts b { font-size: 0.92rem; text-transform: capitalize; }
+.facts b.good { color: #8dffbc; }
+.facts b.bad { color: #ff9c8c; }

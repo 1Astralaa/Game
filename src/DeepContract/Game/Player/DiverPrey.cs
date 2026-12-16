@@ -73,6 +73,8 @@ namespace DeepContract.Game.Player
                 CreatureKind.HullCrawler => Memos.Clawed,
                 CreatureKind.SiltRay => Memos.RayStung,
                 CreatureKind.GlassEel => Memos.EelBit,
+                CreatureKind.LureClam => Memos.ClamSnapped,
+                CreatureKind.Watcher => Memos.WatcherTouched,
                 _ => Memos.Bitten,
             });
         }

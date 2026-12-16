@@ -88,6 +88,22 @@ namespace DeepContract.Game.Company
             },
             new BestiaryEntry
             {
+                Kind = CreatureKind.LureClam, Name = "Lure Clam", Filed = "Tridacna mendax",
+                Habitat = "Sunk into the seabed from the kelp outwards, often near real salvage.", Danger = 2,
+                Notes = "A clam as big as a dinghy, lying open with a fleshy knob in its mouth that glints gold like treasure. Reach in for it and the shell slams shut on you. It stays shut for a while afterwards, sulking.",
+                Advice = new[] { "Real salvage doesn't breathe: watch for a glint that slowly pulses.", "A harpoon stun keeps it shut while you pass.", "Pick things up from above, not from in front of something with a lip." },
+                Quote = "\"Gold, I thought. Gold with teeth, it turned out.\"",
+            },
+            new BestiaryEntry
+            {
+                Kind = CreatureKind.Watcher, Name = "Stillwater Watcher", Filed = "Spectator immotus",
+                Habitat = "Standing in open water past the drop. Now and then on the wreck plain.", Danger = 4,
+                Notes = "Tall, pale, with arms that are far too long. It never moves while anyone is looking at it. Look away, or swim with your back to it, and it covers the distance faster than you can turn round. Its touch knocks the air out of you.",
+                Advice = new[] { "Keep it in front of you and back away. Your torch beam holds it still from further off.", "In co-op, one diver watches while the others work.", "A flare holds it still too." },
+                Quote = "\"Every time I checked, it was exactly where it had been. Just closer.\"",
+            },
+            new BestiaryEntry
+            {
                 Kind = CreatureKind.Leviathan, Name = "Leviathan", Filed = "[REDACTED]",
                 Habitat = "The drop-off and the abyss.", Danger = 5,
                 Notes = "Something very long. Nearly blind; it hunts by sound. Sprinting, scooters, harpoons and sonar pings all bring it in. It cannot be stunned or scared off.",

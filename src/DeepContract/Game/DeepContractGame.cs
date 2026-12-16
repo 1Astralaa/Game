@@ -238,7 +238,7 @@ namespace DeepContract.Game
         {
             var s = _currentState;
             if (s == null) return "";
-            return FormattableString.Invariant($"phase={s.Phase} paused={s.Paused} day={s.Day}/{s.DaysTotal} hour={s.Hour:0.00} contract={s.ContractNumber} quota={s.Deposited}/{s.Quota} credits={s.Credits} dead={s.Dead} save={s.HasSave} pos={s.DiverPosition.X:0.00},{s.DiverPosition.Y:0.00},{s.DiverPosition.Z:0.00} onBoat={s.OnBoat} calm={(_currentCreatures?.Calm ?? false)}");
+            return FormattableString.Invariant($"phase={s.Phase} paused={s.Paused} day={s.Day}/{s.DaysTotal} hour={s.Hour:0.00} contract={s.ContractNumber} quota={s.Deposited}/{s.Quota} credits={s.Credits} dead={s.Dead} save={s.HasSave} pos={s.DiverPosition.X:0.00},{s.DiverPosition.Y:0.00},{s.DiverPosition.Z:0.00} onBoat={s.OnBoat} calm={(_currentCreatures?.Calm ?? false)} site={s.WorldSeed} deep={World.WorldLayout.DeepDir.X:0.000},{World.WorldLayout.DeepDir.Y:0.000} shift={World.WorldLayout.Shift:0} course={s.CourseChoice} torch={s.HasTorch}");
         }
 
         /// <summary>Puts a tool in the diver's hands (testing aid).</summary>
@@ -384,8 +384,11 @@ namespace DeepContract.Game
             if (terminal) UpdateTerminal();
             if (_state.Phase != GamePhase.Diving) { Publish(gameTime); base.Update(gameTime); return; }
 
-            if (_input.TorchPressed && !_torch.Toggle())
-                _state.ShowToast(Memos.BatteryDead);
+            if (_input.TorchPressed)
+            {
+                if (!_oxygen.Gear.HasTorch) _state.ShowToast(Memos.NoTorch);
+                else if (!_torch.Toggle()) _state.ShowToast(Memos.BatteryDead);
+            }
             if (_input.QualityCyclePressed)
             {
                 settings.Quality = (QualityLevel)(((int)settings.Quality + 1) % 3);
@@ -416,6 +419,7 @@ namespace DeepContract.Game
             StreamWorld(settings);
             UpdateCreatures(dt, gameplay);
             UpdateShift(dt);
+            UpdateSurvey(dt);
             HandleDeath();
             if (_state.Phase == GamePhase.Diving)
             {
@@ -625,9 +629,10 @@ namespace DeepContract.Game
         /// <summary>The boat terminal is open: menu navigation and purchases.</summary>
         private void UpdateTerminal()
         {
-            // The shop's items, then one more row: clock out (end the day).
-            int count = ShopCatalog.All.Length + 1;
-            int clockOut = ShopCatalog.All.Length;
+            // The shop's items, tomorrow's courses, then clock out (end the day).
+            int firstCourse = ShopCatalog.All.Length;
+            int clockOut = firstCourse + Course.Count;
+            int count = clockOut + 1;
             int before = _state.TerminalIndex;
             if (_input.MenuUp) _state.TerminalIndex = (_state.TerminalIndex + count - 1) % count;
             if (_input.MenuDown) _state.TerminalIndex = (_state.TerminalIndex + 1) % count;
@@ -662,6 +667,12 @@ namespace DeepContract.Game
                         : "Clock out and end today's shift? Select again to confirm.";
                 }
             }
+            else if (buy >= firstCourse && buy < clockOut)
+            {
+                _clockOutArmed = false;
+                _state.TerminalIndex = buy;
+                SetCourse(buy - firstCourse);
+            }
             else if (buy >= 0)
             {
                 _clockOutArmed = false;
@@ -674,6 +685,35 @@ namespace DeepContract.Game
         }
 
         private bool _clockOutArmed;
+
+        /// <summary>Sets tomorrow's course (co-op crew members ask the host).</summary>
+        private void SetCourse(int k)
+        {
+            if (k < 0 || k >= Course.Count) return;
+            CourseOption to = Course.Options(_salvage.Run.SiteSeed)[k];
+            if (IsClient)
+            {
+                _w.Begin(Net.MsgType.ReqCourse).U8((byte)k);
+                SendHost();
+                _salvage.Run.CourseChoice = k; // shown at once; the host's snapshot confirms it
+                _state.TerminalMessage = $"Course set: {to.Name}, {to.Heading}.";
+                return;
+            }
+            HostSetCourse(k, Coop ? _players[_mySlot].Name : null);
+            _state.TerminalMessage = $"Course set: {to.Name}, {to.Heading}. The boat sails there tonight.";
+        }
+
+        private void HostSetCourse(int k, string who)
+        {
+            var run = _salvage.Run;
+            if (k < 0 || k >= Course.Count || run.CourseChoice == k) return;
+            run.CourseChoice = k;
+            if (Coop)
+            {
+                CourseOption to = Course.Options(run.SiteSeed)[k];
+                Announce($"{who ?? "The host"} set tomorrow's course: {to.Name}, to the {to.Heading}.");
+            }
+        }
 
         /// <summary>Ends the day early from the terminal (in co-op, <paramref name="by"/> is who asked).</summary>
         private void ClockOut(string by)
@@ -955,6 +995,7 @@ namespace DeepContract.Game
             _state.DiverPosition = _diver.Position;
             _state.Sprinting = _diver.Sprinting;
             _state.TorchOn = _torch.On;
+            _state.HasTorch = _oxygen.Gear.HasTorch;
             _state.Battery = _torch.Battery;
             _state.BatteryLow = _torch.Low;
             _state.DistanceToBoat = _world.Boat.DistanceTo(_diver.Position);
@@ -1086,6 +1127,13 @@ namespace DeepContract.Game
                 _ => "",
             };
 
+            if (_coursesFor != run.SiteSeed || _state.Courses.Length == 0)
+            {
+                _coursesFor = run.SiteSeed;
+                _state.Courses = Course.Options(run.SiteSeed);
+            }
+            _state.CourseChoice = run.CourseChoice;
+
             if (_state.TerminalOpen)
             {
                 if (_state.ShopStatus.Length != ShopCatalog.All.Length)
@@ -1094,6 +1142,8 @@ namespace DeepContract.Game
                     _state.ShopStatus[i] = run.CannotBuy(i, inv.HasRoomForTool);
             }
         }
+
+        private int _coursesFor;
 
         private static float WrapDegrees(float a)
         {

@@ -395,6 +395,12 @@ namespace DeepContract.Game
                     _creatures.Noise.Emit(at, MathHelper.Clamp(loud, 0f, 2f), MathHelper.Clamp(range, 0.1f, 3f));
                     break;
                 }
+                case MsgType.ReqCourse:
+                {
+                    int k = _r.U8();
+                    if (_state.Phase == GamePhase.Diving) HostSetCourse(k, p.Name);
+                    break;
+                }
                 case MsgType.ReqClockOut:
                     if (_state.Phase == GamePhase.Diving && p.HasState && p.Alive)
                         ClockOut(p.Name);
@@ -754,6 +760,7 @@ namespace DeepContract.Game
             _w.I32(c.TargetBonus);
             _w.I16((short)Array.IndexOf(ItemCatalog.All, c.Target));
             _w.I32(OwnedMask());
+            _w.U8((byte)run.CourseChoice);
 
             int count = 0;
             for (int i = 0; i < NetConst.MaxPlayers; i++) if (_players[i].Active && _players[i].HasState) count++;
@@ -829,6 +836,7 @@ namespace DeepContract.Game
             int target = _r.I16();
             if (target >= 0 && target < ItemCatalog.All.Length) c.Target = ItemCatalog.All[target];
             int mask = _r.I32();
+            run.CourseChoice = _r.U8();
             if (mask != _ownedMask)
             {
                 _ownedMask = mask;
@@ -1385,6 +1393,18 @@ namespace DeepContract.Game
                 m.Color = NetConst.SlotColors[i];
                 m.Swim = p.Velocity.Length();
                 m.Standing = p.OnBoat;
+                m.Up = Vector3.Up;
+                if (m.Standing)
+                {
+                    // Their boat bobs to their own clock, not ours: put them on the floor of
+                    // the boat as we see it (deck, cabin or crew room), leaning as it leans.
+                    Boat boat = _world.Boat;
+                    Vector3 local = Vector3.Transform(p.DrawPos, boat.Inverse);
+                    if (Boat.FloorAt(local.X, local.Z, local.Y - Player.DiverController.EyeHeight + 0.7f, out float floor))
+                        local.Y = floor + Player.DiverController.EyeHeight;
+                    m.Position = Vector3.Transform(local, boat.World);
+                    m.Up = Vector3.Normalize(Vector3.TransformNormal(Vector3.Up, boat.World));
+                }
             }
         }
 
@@ -1638,5 +1658,7 @@ namespace DeepContract.Game
         public float Swim;
         /// <summary>On the boat's deck: drawn upright, walking.</summary>
         public bool Standing;
+        /// <summary>Standing: the boat's up (it rolls), so they lean with the deck.</summary>
+        public Vector3 Up;
     }
 }

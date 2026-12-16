@@ -39,6 +39,8 @@ namespace DeepContract.Game.World
 
         /// <summary>The terminal screen: a kiosk on the deck against the deckhouse, port side, facing aft.</summary>
         public static readonly Vector3 TerminalLocal = new Vector3(-4.32f, 2.5f, -1.9f);
+        /// <summary>The ship's wheel at the front of the cabin, where the course is set (its hub).</summary>
+        public static Vector3 HelmLocal => new Vector3(3.5f, SheerAt(3.6f) + 1.3f, 0.08f);
         /// <summary>The salvage hatch on the dive platform, starboard of the steps.</summary>
         public static readonly Vector3 HatchLocal = new Vector3(-18.0f, 0.4f, 2.2f);
         /// <summary>Where the winch basket hangs when it's home, and the A-frame sheave above it.</summary>
@@ -818,8 +820,17 @@ namespace DeepContract.Game.World
             b.AddBoxFromTo(new Vector3(inF - 0.03f, d, -inH), new Vector3(inF + 0.03f, d + 1.0f, inH), CabinLower);
             b.AddBoxFromTo(new Vector3(inA, roofIn - 0.02f, -inH), new Vector3(inF, roofIn + 0.01f, inH), Ceiling);
             // Rubber matting on the cabin floor (it follows the deck's slope in two pieces).
-            b.AddWorldTriangleUp(new Vector3(inA, SheerAt(inA) + 0.01f, -inH), new Vector3(StairTopX - 0.25f, SheerAt(StairTopX) + 0.01f, -inH), new Vector3(StairTopX - 0.25f, SheerAt(StairTopX) + 0.01f, inH), RubberFloor);
-            b.AddWorldTriangleUp(new Vector3(inA, SheerAt(inA) + 0.01f, -inH), new Vector3(StairTopX - 0.25f, SheerAt(StairTopX) + 0.01f, inH), new Vector3(inA, SheerAt(inA) + 0.01f, inH), RubberFloor);
+            Mat(inA, StairTopX - 0.25f, -inH, inH);
+            // Forward of the stairs' top: beside the stairwell, then the full width up to the fore wall.
+            Mat(StairTopX - 0.25f, StairBottomX, -inH, StairZ0);
+            Mat(StairBottomX, inF, -inH, inH);
+
+            void Mat(float x0, float x1, float z0, float z1)
+            {
+                float y0 = SheerAt(x0) + 0.01f, y1 = SheerAt(x1) + 0.01f;
+                b.AddWorldTriangleUp(new Vector3(x0, y0, z0), new Vector3(x1, y1, z0), new Vector3(x1, y1, z1), RubberFloor);
+                b.AddWorldTriangleUp(new Vector3(x0, y0, z0), new Vector3(x1, y1, z1), new Vector3(x0, y0, z1), RubberFloor);
+            }
             foreach (float x in new[] { -1.6f, 2.0f })
                 b.AddBoxFromTo(new Vector3(x - 0.5f, HouseRoof - Wall - 0.05f, -0.25f), new Vector3(x + 0.5f, HouseRoof - Wall, 0.25f), Palette.Lamp);
 
@@ -855,6 +866,38 @@ namespace DeepContract.Game.World
             // A Company poster above it: EMPLOYEE OF THE MONTH (vacant).
             b.AddBoxFromTo(new Vector3(inF - 0.02f, 2.7f, -2.2f), new Vector3(inF, 3.6f, -1.3f), Palette.CompanyYellow);
             b.AddBoxFromTo(new Vector3(inF - 0.03f, 2.9f, -2.0f), new Vector3(inF - 0.01f, 3.35f, -1.5f), Palette.HullNavy);
+
+            // The helm: a console against the fore wall and a wooden wheel, where the crew sets
+            // tomorrow's course.
+            {
+                float hd = SheerAt(3.9f);
+                Vector3 hub = HelmLocal;
+                b.AddBoxFromTo(new Vector3(3.7f, d, -0.3f), new Vector3(inF, hd + 1.05f, 0.46f), Palette.HullNavy);
+                b.AddBoxFromTo(new Vector3(3.66f, hd + 1.05f, -0.32f), new Vector3(inF, hd + 1.1f, 0.48f), Palette.DarkMetal);
+                b.Transform = Matrix.CreateRotationZ(0.6f) * Matrix.CreateTranslation(3.98f, hd + 1.28f, 0.08f);
+                b.AddBox(Vector3.Zero, new Vector3(0.04f, 0.3f, 0.5f), Palette.ScreenGreen);
+                b.Transform = Matrix.Identity;
+                // The column the wheel turns on.
+                Shapes.Prism(b, new Vector3(3.72f, hub.Y, hub.Z), new Vector3(hub.X - 0.04f, hub.Y, hub.Z), 0.06f, 0.05f, 6, Palette.DarkMetal);
+                // Rim, spokes with handles, and the hub.
+                const int seg = 14;
+                const float r = 0.36f;
+                for (int i = 0; i < seg; i++)
+                {
+                    float a0 = i * MathHelper.TwoPi / seg, a1 = (i + 1) * MathHelper.TwoPi / seg;
+                    Vector3 p0 = hub + new Vector3(0f, MathF.Sin(a0) * r, MathF.Cos(a0) * r);
+                    Vector3 p1 = hub + new Vector3(0f, MathF.Sin(a1) * r, MathF.Cos(a1) * r);
+                    Shapes.Prism(b, p0, p1, 0.028f, 0.028f, 4, Wood);
+                }
+                for (int i = 0; i < 6; i++)
+                {
+                    float a = i * MathHelper.TwoPi / 6f + 0.26f;
+                    Vector3 dir = new Vector3(0f, MathF.Sin(a), MathF.Cos(a));
+                    Shapes.Prism(b, hub, hub + dir * (r + 0.13f), 0.02f, 0.02f, 4, Wood);
+                    Shapes.Prism(b, hub + dir * (r + 0.04f), hub + dir * (r + 0.15f), 0.032f, 0.026f, 5, Palette.CompanyYellow);
+                }
+                b.AddBoxFromTo(hub - new Vector3(0.05f, 0.07f, 0.07f), hub + new Vector3(0.03f, 0.07f, 0.07f), Palette.DarkMetal);
+            }
 
             // The chart table with a glowing plotter.
             float cd = SheerAt(3.8f);

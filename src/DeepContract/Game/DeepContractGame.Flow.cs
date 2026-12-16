@@ -66,6 +66,7 @@ namespace DeepContract.Game
             }
 
             _salvage.NewSite(seed, _world);
+            ResetSurvey();
             _renderer.SetItems(_salvage.Items);
             _creatureSeed = seed;
             _creatures.Reset(seed, _world, _allPrey, _salvage.Run.Contract.Number);
@@ -177,6 +178,8 @@ namespace DeepContract.Game
             var run = _salvage.Run;
             _world.Vents.RefillAll();
             _creatureSeed = run.SiteSeed + run.Contract.Day * 101;
+            ResetZonesReached();
+            run.CourseChoice = Course.DefaultChoice(run.SiteSeed);
             _creatures.Reset(_creatureSeed, _world, _allPrey, run.Contract.Number);
             Respawn();
             // Everyone's back from the dead for the new day.
@@ -305,7 +308,25 @@ namespace DeepContract.Game
         {
             // Like a quota deadline: meet it and the contract closes that evening.
             if (_salvage.Run.Contract.ClosesTonight) BeginReview();
-            else StartDay();
+            else SailOn(null);
+        }
+
+        /// <summary>
+        /// Overnight the boat sails to the course set at the helm: a new dive site for the
+        /// next shift (new seabed, wrecks, salvage and creatures). The contract carries on.
+        /// </summary>
+        private void SailOn(string loading)
+        {
+            var run = _salvage.Run;
+            CourseOption[] options = Course.Options(run.SiteSeed);
+            CourseOption to = options[Math.Clamp(run.CourseChoice, 0, Course.Count - 1)];
+            int seed = to.Site.Seed;
+            run.SiteSeed = seed;
+            Load(loading ?? $"Sailing {to.Heading} overnight to {to.Name}…", () =>
+            {
+                BuildSite(seed);
+                StartDay();
+            });
         }
 
         // ---------- Reviews ----------
@@ -377,13 +398,7 @@ namespace DeepContract.Game
             }
             var run = _salvage.Run;
             run.Contract = Contract.For(run.Contract.Number + 1);
-            run.SiteSeed = NewSeed();
-            int seed = run.SiteSeed;
-            Load($"Relocating to dive site #{run.Contract.Number}…", () =>
-            {
-                BuildSite(seed);
-                StartDay();
-            });
+            SailOn(null);
         }
 
         /// <summary>The run is over: record it among the best runs and delete the save.</summary>
@@ -495,6 +510,8 @@ namespace DeepContract.Game
                 int i = ShopCatalog.IndexOf(id);
                 if (i >= 0) run.Owned[i] = true;
             }
+            // Saves from before the torch was sold: anyone with the battery upgrade keeps a torch.
+            if (run.Owns("battery")) run.Owned[ShopCatalog.IndexOf("torch")] = true;
         }
 
         private void RefreshSaveSummary()

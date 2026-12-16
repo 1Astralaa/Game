@@ -8,7 +8,9 @@
 @if (GameState.InShift && GameState.TerminalOpen && !GameState.Dead)
 {
     var inv = System.Globalization.CultureInfo.InvariantCulture;
-    int clockOut = ShopCatalog.All.Length;
+    int firstCourse = ShopCatalog.All.Length;
+    int clockOut = firstCourse + Course.Count;
+    var courses = GameState.Courses;
     int sel = Math.Clamp(GameState.TerminalIndex, 0, clockOut);
     float quotaFrac = GameState.Quota > 0 ? Math.Min(1f, GameState.Deposited / (float)GameState.Quota) : 1f;
     bool met = GameState.Deposited >= GameState.Quota;
@@ -65,23 +67,59 @@
                             <div class="group">@(item.Kind == ShopKind.Upgrade ? "UPGRADES · kept for the whole run" : "EQUIPMENT · handed to you")</div>
                         }
                         <div class="row @(i == sel ? "sel" : "") @StatusClass(status)"
-                             @onclick="() => Buy(index)" @onmouseover="() => GameState.TerminalIndex = index">
+                             @onclick="() => Buy(index)" @onmousemove="() => Hover(index)">
                             <span class="glyph">@Glyph(item.Id)</span>
                             <span class="name">@item.Name</span>
                             <span class="chip">@Chip(item, status)</span>
                         </div>
                     }
+                    <div class="group">COURSE · where the boat sails tonight</div>
+                    @for (int k = 0; k < courses.Length; k++)
+                    {
+                        int index = firstCourse + k;
+                        var c = courses[k];
+                        bool set = k == GameState.CourseChoice;
+                        <div class="row course @(index == sel ? "sel" : "") @(set ? "owned" : "")"
+                             @onclick="() => Buy(index)" @onmousemove="() => Hover(index)">
+                            <span class="glyph">@(set ? "⚑" : "⌖")</span>
+                            <span class="name">@c.Name</span>
+                            <span class="chip">@(set ? "SET" : c.Heading.ToUpperInvariant())</span>
+                        </div>
+                    }
                     <div class="group">SHIFT</div>
                     <div class="row clockout @(sel == clockOut ? "sel" : "")"
-                         @onclick="() => Buy(clockOut)" @onmouseover="() => GameState.TerminalIndex = clockOut">
+                         @onclick="() => Buy(clockOut)" @onmousemove="() => Hover(clockOut)">
                         <span class="glyph">⏻</span>
                         <span class="name">Clock out</span>
                         <span class="chip">END DAY</span>
                     </div>
                 </div>
 
-                <div class="detail">
-                    @if (sel >= clockOut)
+                <div class="detail" @key="sel">
+                    @if (sel >= firstCourse && sel < clockOut && sel - firstCourse < courses.Length)
+                    {
+                        var c = courses[sel - firstCourse];
+                        bool set = sel - firstCourse == GameState.CourseChoice;
+                        <div class="d-kind">COURSE · TOMORROW'S DIVE SITE</div>
+                        <div class="d-name"><span class="glyph big">⌖</span>@c.Name</div>
+                        <div class="d-blurb">@c.Blurb</div>
+                        <div class="facts">
+                            <div><span>Deep water</span><b>@c.Heading</b></div>
+                            <div><span>Anchored over</span><b>@c.Anchorage</b></div>
+                            <div><span>Salvage</span><b class="@(c.Salvage == "Rich" ? "good" : c.Salvage == "Picked over" ? "bad" : "")">@c.Salvage</b></div>
+                            <div><span>Danger</span><b class="@(c.Danger == "High" ? "bad" : c.Danger == "Low" ? "good" : "")">@c.Danger</b></div>
+                        </div>
+                        <div class="d-note">A new site every day: new seabed, new wrecks, new salvage, and new things living there. @(GameState.Coop ? "Anyone in the crew can set the course." : "")</div>
+                        @if (set)
+                        {
+                            <div class="d-state owned">⚑ COURSE SET · the boat sails here tonight</div>
+                        }
+                        else
+                        {
+                            <button class="action" @onclick="() => Buy(sel)">SET COURSE</button>
+                        }
+                    }
+                    else if (sel >= clockOut)
                     {
                         <div class="d-kind">SHIFT</div>
                         <div class="d-name">Clock out</div>
@@ -134,8 +172,8 @@
     private System.Threading.Timer _timer;
 
     private string Keys => GameState.ActiveDevice == InputDevice.Gamepad
-        ? "D-pad select · A buy · B close"
-        : "↑↓ / W S select · Enter buy · E close";
+        ? "D-pad select · A buy / set · B close"
+        : "↑↓ / W S select · Enter buy / set · E close";
 
     private string Clock
     {
@@ -172,14 +210,28 @@
     };
 
     private void Buy(int index) => GameState.PurchaseRequest = index;
+    private void Hover(int index) { if (GameState.TerminalIndex != index) GameState.TerminalIndex = index; }
     private void Close() => GameState.TerminalCloseRequested = true;
 
     protected override void OnInitialized()
     {
-        _timer = new System.Threading.Timer(_ => InvokeAsync(StateHasChanged), null, 100, 100);
+        // Quick while the terminal is open (so keys feel instant), idle otherwise.
+        _timer = new System.Threading.Timer(_ => { if (GameState.TerminalOpen || _wasOpen) InvokeAsync(Refresh); }, null, 33, 33);
     }
 
     private int _shownIndex = -1;
+    private bool _wasOpen;
+    private string _lastKey = "";
+
+    // Only redraw when something on the screen changed.
+    private void Refresh()
+    {
+        _wasOpen = GameState.TerminalOpen;
+        string key = $"{GameState.TerminalOpen}|{GameState.TerminalIndex}|{GameState.TerminalMessage}|{GameState.Credits}|{GameState.Deposited}|{(int)(GameState.Hour * 60)}|{string.Join(",", GameState.ShopStatus)}|{GameState.CourseChoice}|{GameState.Courses.Length}";
+        if (key == _lastKey) return;
+        _lastKey = key;
+        StateHasChanged();
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
