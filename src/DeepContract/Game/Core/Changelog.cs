@@ -13,6 +13,15 @@ namespace DeepContract.Game.Core
 
         public static readonly Entry[] Entries =
         {
+            new("0.19", "2026-12-19", "Company issue", new[]
+            {
+                "A new look for the whole interface, styled as Company-issued dive gear and paperwork, with two bundled fonts so it looks the same on every computer.",
+                "HUD: a big shift clock and quota up front, a smaller depth panel with the gauge beside the number, and the air percentage.",
+                "Wider hand slots, so item names fit, and the load line no longer runs into the controls line.",
+                "Hazard tape for real danger: air nearly out, the boat about to leave, something hunting you.",
+                "Menus: a bigger title screen, a sliding yellow marker on menu rows, and Company letterhead on reports and letters.",
+                "Fixed: How to play didn't fit on smaller screens. Long panels now scroll.",
+            }),
             new("0.18", "2026-12-16", "Uncharted", new[]
             {
                 "Steer the boat: take the helm at the front of the cabin and pick where the boat sails overnight, from three dive sites. In co-op anyone can set the course.",

@@ -15,18 +15,45 @@ else if (GameState.InShift)
         <div class="hurt-flash" style="opacity:@((0.6f - (GameState.GameTime - GameState.HurtAt) * 1.2f).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))"></div>
     }
 
-    <div class="brand">
-        <span class="title">DEEP CONTRACT</span>
-        @if (GameState.Settings.ShowPerformance)
-        {
-            <span class="sub">build @GameState.BuildId · @GameState.Fps.ToString("0") fps · cpu @GameState.CpuFrameMs.ToString("0.0") ms (peak @GameState.CpuPeakMs.ToString("0")) · @GameState.Settings.Quality · res @GameState.RenderScale.ToString("0.00")×</span>
-        }
-    </div>
+    @if (GameState.Settings.ShowPerformance)
+    {
+        <div class="perf">
+            <span>build @GameState.BuildId · @GameState.Fps.ToString("0") fps · cpu @GameState.CpuFrameMs.ToString("0.0") ms (peak @GameState.CpuPeakMs.ToString("0")) · @GameState.Settings.Quality · res @GameState.RenderScale.ToString("0.00")×</span>
+        </div>
+    }
 
+    <div class="left-col">
+        @if (!GameState.Dead)
+        {
+            bool met = GameState.Deposited >= GameState.Quota;
+            <div class="contract hud-panel">
+                <div class="ph"><span>CONTRACT #@GameState.ContractNumber</span><span class="dim">DAY @GameState.Day / @GameState.DaysTotal</span></div>
+                <div class="clock @(GameState.Hour >= 17f ? "late" : GameState.Hour >= 16f ? "soon" : "")">
+                    <span class="time">@Clock</span>
+                    <span class="leaves">BOAT LEAVES<b>18:00</b></span>
+                </div>
+                <div class="quota">
+                    <span class="k">QUOTA</span>
+                    <span class="v @(met ? "met" : "")">$@GameState.Deposited<i> / $@GameState.Quota</i></span>
+                </div>
+                <div class="bar"><div class="fill @(met ? "met" : "")" style="width:@Pct(Math.Min(100f, GameState.Quota > 0 ? GameState.Deposited * 100f / GameState.Quota : 0f))"></div></div>
+                @if (met)
+                {
+                    <div class="closes">QUOTA MET · CONTRACT CLOSES TONIGHT</div>
+                }
+                <div class="kv"><span>Target</span><span class="@(GameState.TargetsDeposited >= GameState.TargetsRequired ? "met" : "")">@GameState.TargetName @GameState.TargetsDeposited/@GameState.TargetsRequired</span></div>
+                <div class="kv"><span>Credits</span><span class="credits">$@GameState.Credits</span></div>
+                <div class="kv" title="Salvage is worth more the further from the boat you find it"><span>Value here</span><span class="bonus @(ValueBonus >= 1.5f ? "high" : ValueBonus > 1.05f ? "up" : "")">×@ValueBonus.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)</span></div>
+                @if (GameState.BasketOwned)
+                {
+                    <div class="kv"><span>Basket</span><span>@GameState.BasketStatus@(GameState.BasketItems > 0 ? $" · {GameState.BasketItems} · ${GameState.BasketValue}" : "")</span></div>
+                }
+            </div>
+        }
     @if (GameState.Coop)
     {
-        <div class="crew @(GameState.Dead ? "solo" : "")">
-            <div class="row head"><span>CREW</span><span>@GameState.RoomCode</span></div>
+        <div class="crew hud-panel">
+            <div class="ph"><span>CREW</span><span class="dim">ROOM @GameState.RoomCode</span></div>
             @for (int i = 0; i < GameStateService.MaxCrew; i++)
             {
                 if (!GameState.CrewActive[i]) continue;
@@ -49,6 +76,7 @@ else if (GameState.InShift)
             }
         </div>
     }
+    </div>
 
     @if (GameState.Spectating)
     {
@@ -68,25 +96,6 @@ else if (GameState.InShift)
 
     @if (!GameState.Dead)
     {
-        @* ---- Contract ---- *@
-        <div class="contract">
-            <div class="row head"><span>CONTRACT #@GameState.ContractNumber</span><span>DAY @GameState.Day/@GameState.DaysTotal</span></div>
-            <div class="row clock @(GameState.Hour >= 17f ? "late" : GameState.Hour >= 16f ? "soon" : "")"><span>Shift</span><span>@Clock · boat leaves 18:00</span></div>
-            <div class="row"><span>Quota</span><span class="@(GameState.Deposited >= GameState.Quota ? "met" : "")">$@GameState.Deposited / $@GameState.Quota</span></div>
-            <div class="bar"><div class="fill @(GameState.Deposited >= GameState.Quota ? "met" : "")" style="width:@Pct(Math.Min(100f, GameState.Quota > 0 ? GameState.Deposited * 100f / GameState.Quota : 0f))"></div></div>
-            @if (GameState.Deposited >= GameState.Quota)
-            {
-                <div class="row closes"><span>Quota met: contract closes tonight</span></div>
-            }
-            <div class="row"><span>Target</span><span class="@(GameState.TargetsDeposited >= GameState.TargetsRequired ? "met" : "")">@GameState.TargetName @GameState.TargetsDeposited/@GameState.TargetsRequired</span></div>
-            <div class="row"><span>Credits</span><span class="credits">$@GameState.Credits</span></div>
-            <div class="row" title="Salvage is worth more the further from the boat you find it"><span>Value here</span><span class="bonus @(ValueBonus >= 1.5f ? "high" : ValueBonus > 1.05f ? "up" : "")">×@ValueBonus.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)</span></div>
-            @if (GameState.BasketOwned)
-            {
-                <div class="row"><span>Basket</span><span>@GameState.BasketStatus@(GameState.BasketItems > 0 ? $" · {GameState.BasketItems} · ${GameState.BasketValue}" : "")</span></div>
-            }
-        </div>
-
         @* ---- Compass ---- *@
         <div class="compass">
             @* Filled in and moved every frame by js/hud-bridge.js (smooth; Blazor only polls at 10 Hz). *@
@@ -99,21 +108,28 @@ else if (GameState.InShift)
         </div>
 
         @* ---- Depth gauge ---- *@
-        <div class="depth-panel @(GameState.Depth > GameState.DepthRating ? "danger" : "")">
-            <div class="depth"><span class="value">@GameState.Depth.ToString("0.0")</span><span class="unit">m</span></div>
-            <div class="zone">@GameState.ZoneName</div>
+        <div class="depth-panel hud-panel @(GameState.Depth > GameState.DepthRating ? "danger" : "")">
+            <div class="readout">
+                <div class="ph"><span>DEPTH</span></div>
+                <div class="depth"><span class="value">@GameState.Depth.ToString("0.0")</span><span class="unit">m</span></div>
+                <div class="zone">@GameState.ZoneName</div>
+                <dl class="small">
+                    <dt>rated</dt><dd class="rated">@GameState.DepthRating.ToString("0") m</dd>
+                    <dt>floor</dt><dd>@GameState.SeabedDepth.ToString("0") m</dd>
+                    <dt>max</dt><dd>@GameState.MaxDepth.ToString("0") m</dd>
+                </dl>
+            </div>
             <div class="depth-gauge">
                 <div class="band reef" style="top:0;height:@Pct(17 / GaugeMax * 100)"></div>
                 <div class="band kelp" style="top:@Pct(17 / GaugeMax * 100);height:@Pct(20 / GaugeMax * 100)"></div>
                 <div class="band wreck" style="top:@Pct(37 / GaugeMax * 100);height:@Pct(33 / GaugeMax * 100)"></div>
                 <div class="band drop" style="top:@Pct(70 / GaugeMax * 100);height:@Pct(67 / GaugeMax * 100)"></div>
                 <div class="band abyss" style="top:@Pct(137 / GaugeMax * 100);height:@Pct(43 / GaugeMax * 100)"></div>
-                <div class="rating" style="top:@Pct(GaugeY(GameState.DepthRating))"><span>RATED @GameState.DepthRating.ToString("0") m</span></div>
+                <div class="rating" style="top:@Pct(GaugeY(GameState.DepthRating))"></div>
                 <div class="floor" style="top:@Pct(GaugeY(GameState.SeabedDepth))"></div>
                 <div class="maxdepth" style="top:@Pct(GaugeY(GameState.MaxDepth))"></div>
                 <div class="me" style="top:@Pct(GaugeY(GameState.Depth))"></div>
             </div>
-            <div class="small">floor @GameState.SeabedDepth.ToString("0") m · max @GameState.MaxDepth.ToString("0") m</div>
             @if (GameState.PressureStress > 0.01f)
             {
                 <div class="stress">
@@ -124,7 +140,7 @@ else if (GameState.InShift)
         </div>
 
         @* ---- Oxygen ---- *@
-        <div class="o2-panel @O2Class">
+        <div class="o2-panel hud-panel @O2Class">
             <div class="o2-head">
                 <span class="label">O<sub>2</sub></span>
                 <span class="value">@MathF.Ceiling(GameState.Oxygen).ToString("0")</span><span class="unit">s</span>
@@ -137,14 +153,15 @@ else if (GameState.InShift)
                 }
             </div>
             <div class="o2-foot">
-                <span>Pulse @GameState.Pulse.ToString("0") bpm</span>
+                <span>PULSE <b>@GameState.Pulse.ToString("0")</b> bpm</span>
+                <span>@(MathF.Round(O2Fraction * 100f).ToString("0"))%</span>
             </div>
         </div>
 
         @* ---- Torch (once the crew has bought one) ---- *@
         @if (GameState.HasTorch)
         {
-        <div class="gear-panel">
+        <div class="gear-panel hud-panel">
             <div class="row">
                 <span class="label">TORCH</span>
                 <span class="@(GameState.TorchOn ? "on" : "off")">@(GameState.TorchOn ? "ON" : "OFF")</span>
@@ -158,6 +175,13 @@ else if (GameState.InShift)
 
         @* ---- Hands ---- *@
         <div class="hands">
+            <div class="load @(GameState.LoadFactor < 0.7f ? "heavy" : "")">
+                <span>LOAD <b>@GameState.LoadKg.ToString("0.#") kg</b></span>
+                @if (GameState.LoadKg > 0f)
+                {
+                    <span>SWIM <b>@((GameState.LoadFactor * 100f).ToString("0"))%</b></span>
+                }
+            </div>
             <div class="slot-row">
             <div class="slots">
                 @for (int i = 0; i < GameStateService.HandSlots; i++)
@@ -201,9 +225,6 @@ else if (GameState.InShift)
                     }
                 </div>
             }
-            </div>
-            <div class="load @(GameState.LoadFactor < 0.7f ? "heavy" : "")">
-                Load @GameState.LoadKg.ToString("0.#") kg@(GameState.LoadKg > 0f ? $" · swim speed {GameState.LoadFactor * 100f:0}%" : "")
             </div>
         </div>
 

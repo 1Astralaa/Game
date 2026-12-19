@@ -2,6 +2,21 @@
 
 What changed in each update of DEEP CONTRACT, newest first. The same list is in the game: title screen → **What's new**. (It lives in `src/DeepContract/Game/Core/Changelog.cs`; keep the two in step.)
 
+## v0.19: Company issue (2026-12-19)
+
+- **A new look for the whole interface,** styled as Company-issued dive gear and paperwork:
+  - two bundled fonts: Barlow Condensed for labels and headings and IBM Plex Mono for numbers and text. Before, the game used Consolas, which only Windows has, so most other computers fell back to Courier;
+  - every HUD panel and menu shares one style: dark smoked panels with clipped corners, a hairline edge and a yellow Company tick, and hazard tape for real danger (air nearly out, the boat about to leave, something hunting you).
+- **HUD:**
+  - the contract panel now leads with a big shift clock and the quota; the "DEEP CONTRACT" label in the corner is gone (the performance line, if you turn it on, moves to the bottom right);
+  - the depth panel is smaller, with the gauge beside the number instead of a tall, mostly empty box;
+  - the air panel shows the percentage too;
+  - the hand slots are wider, so item names fit ("Outboard Propeller", not "Outboard P…");
+  - the load and swim-speed line moved above the slots, so it no longer runs into the controls line;
+  - Company messages are stamped COMPANY, prompts show proper key caps, and the compass has a pointer with north in yellow.
+- **Menus:** a bigger title screen, menu rows with a sliding yellow marker, and Company letterhead on shift reports, reviews and termination letters.
+- **Fixed: How to play didn't fit on smaller screens.** Its top was cut off; long panels now scroll instead.
+
 ## v0.18: Uncharted (2026-12-16)
 
 - **Steer the boat:** there's a ship's wheel at the front of the cabin. Take the helm (E) to choose where the boat sails overnight, from three dive sites. Each one says which way the deep water lies, what the boat anchors over (reef or kelp), how rich the salvage is and how dangerous it is. If nobody chooses, the boat picks one of the three at random. In co-op anyone can set the course, and the crew is told. The shift report says where you're sailing. The same three courses are also on the terminal, under COURSE.
