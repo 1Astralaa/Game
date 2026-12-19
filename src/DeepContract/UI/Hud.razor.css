@@ -453,7 +453,9 @@
 
 /* ---------- Bottom left: oxygen ---------- */
 .o2-panel {
-    position: absolute;
+    /* It lives in the left column's markup (so touch screens can stack it under the contract),
+       but on a desktop it sits in the bottom-left corner of the screen. */
+    position: fixed;
     left: 14px;
     bottom: 14px;
     width: min(320px, 34vw);
@@ -1141,8 +1143,33 @@
     to { opacity: 1; transform: translate(-50%, 0); }
 }
 
-/* Phones: drop the depth gauge (the number stays) to make room for the touch buttons. */
+/* ---------- Touch screens ----------
+   The left thumb swims from anywhere on the left, so the air gauge moves up under the contract
+   where it can't be covered. The right thumb's buttons take the bottom-right corner and the
+   map / pause row the top-right, so the depth panel, torch and receipt move out of their way.
+   (touch-controls.js puts .dc-touch on the page while the on-screen controls are showing.) */
+.dc-touch .o2-panel {
+    position: relative;
+    left: auto;
+    bottom: auto;
+    width: auto;
+}
+.dc-touch .depth-panel { top: 60px; }
+.dc-touch .gear-panel { bottom: auto; top: 60px; right: 204px; width: 150px; }
+.dc-touch .hints { display: none; }
+.dc-touch .receipt { right: 200px; }
+.dc-touch .hands { bottom: 12px; }
+.dc-touch .slot { width: 116px; height: 62px; }
+.dc-touch .slots.belt .slot { width: 100px; }
+.dc-touch .spectate { bottom: 90px; }
+
+/* Phones (short landscape screens): only what you need at a glance. */
 @media (max-height: 520px) {
     .depth-gauge, .depth-panel dl.small { display: none; }
-    .depth-panel { grid-template-columns: 1fr; width: 150px; }
+    .depth-panel { grid-template-columns: 1fr; width: 150px; padding-right: 12px; }
+    .contract .kv.target, .contract .kv.credits-row, .contract .kv.basket { display: none; }
+    .left-col { width: 228px; }
+    .compass { width: min(360px, 40vw); }
+    .toast { max-width: 48vw; font-size: 0.8rem; }
+    .o2-foot { display: none; }
 }

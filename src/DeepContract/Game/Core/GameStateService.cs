@@ -172,6 +172,8 @@ namespace DeepContract.Game.Core
         public float LoadFactor = 1f;
         /// <summary>What interact would do (empty if nothing), without the key.</summary>
         public string Prompt = "";
+        /// <summary>Touch: what the action button does right now ("TAKE", "OPEN", "HAND IN"...), or "" for nothing.</summary>
+        public string TouchAction = "";
         /// <summary>Hint for using the item in hand ("" if none).</summary>
         public string UseHint = "";
         public bool ScooterRunning;
@@ -285,7 +287,6 @@ namespace DeepContract.Game.Core
         // ---- The map screen ----
         public bool MapOpen;
         /// <summary>Touch screens get an on-screen MAP button (there's no key to press).</summary>
-        public bool ShowMapButton => ActiveDevice == InputDevice.Touch;
         /// <summary>0, 1, 2: how far out the map is zoomed (see <see cref="MapSpans"/>).</summary>
         public int MapZoom = 1;
         public static readonly float[] MapSpans = { 240f, 600f, 1500f };

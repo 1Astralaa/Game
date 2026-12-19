@@ -94,22 +94,26 @@ On first launch the game asks which device you're playing on, then how much the 
 | Carry on after dying | E or Enter | A |
 | Co-op, after dying: switch which crewmate you watch | ← / → or click the "watching" banner | D-pad left / right |
 
-**Touch (phones and tablets).** Play in landscape; the game asks you to turn the phone sideways. The ⛶ button goes full screen.
+**Controller feel.** The sticks get one round dead zone (12% of the throw), so small movements register and diagonals stay smooth. Looking follows a curve: the first part of the throw is for fine aim, half tilt turns at about 50° a second, and full tilt at about 170° a second. Hold the stick at full tilt and it speeds up by about two-thirds for quick about-turns. Up and down turn a little slower than left and right. The controller rumbles when you're hurt, when something grabs you (and while it holds you), with a slow heartbeat while you hold your breath, and when you die (**Settings → Controls → Vibration**).
+
+**Touch (phones and tablets).** Play in landscape; the game asks you to turn the phone sideways. The ⛶ button goes full screen. Better still, add the game to your home screen (browser menu → **Add to Home screen** / **Install app**): it then opens full screen and sideways, like an app.
 
 | Action | Touch |
 |---|---|
 | Swim | Put your left thumb down anywhere on the left side and drag (a stick appears where you touch) |
-| Sprint | Push the stick past its edge (the ring turns yellow) |
+| Sprint | Push the stick past the dashed outer ring (the ring turns yellow) |
 | Look | Drag with your right thumb anywhere on the right side |
 | Ascend / descend | ▲ / ▼ (hold) |
 | Use the item in your hand | USE (hold for the scooter) |
-| Interact / drop / torch | E / DROP / TORCH |
+| Interact | The green action button. It says what it will do (TAKE, OPEN, STEER, HAND IN, LOAD, SEND, or KICK to break free) and pulses when there's something to do |
+| Drop / torch | DROP / TORCH (the torch button appears once you own a torch) |
 | Inventory slots | Tap a slot at the bottom of the screen |
-| Pause | ❚❚ |
-| Menus, terminal, death screen | Tap |
+| Map / pause / full screen | MAP / ❚❚ / ⛶ in the top-right corner |
+| Terminal | Tap an item to see it, tap it again or BUY to buy; swipe the list to scroll |
+| Menus, death screen | Tap |
 | Co-op, after dying: switch who you watch | Tap the "watching" banner |
 
-Look speed follows **Settings → Controls → Mouse sensitivity**.
+Look speed is **Settings → Controls → Touch sensitivity**. On touch screens the air gauge sits under the contract panel (top left), where your left thumb won't cover it, and the depth panel moves down under the corner buttons. On Android phones, getting hurt or grabbed buzzes the phone (**Settings → Controls → Vibration**).
 
 **Testing tips** (paste these into the browser's developer console, F12):
 
@@ -227,7 +231,7 @@ Starting money is $150. Prices, values and the quota are all in `Game/Company/Sh
 - **Settings** (saved automatically) come in four sections:
   - **Graphics:** quality, field of view, camera motion, "keep frame rate smooth" (auto resolution), and a performance read-out. **Camera motion → Reduced** keeps the view steady: no swimming sway or bob, no camera roll or shake, a boat that sits still in the water, an eased head height when floating on the waves, and a still title screen.
   - **Sound:** master, effects, ambience and music volume.
-  - **Controls:** the control device, mouse and controller sensitivity, and invert look.
+  - **Controls:** the control device, mouse, controller and touch sensitivity, invert look, and vibration.
   - **Gameplay:** what death does in single player.
 
 ---
@@ -311,6 +315,7 @@ src/DeepContract/
   Pages/         the page that hosts the canvas and runs the game loop
   wwwroot/       index.html, CSS, data files
     js/          input-bridge.js (pointer lock, device detection); touch-controls.js (on-screen stick and buttons);
+                 haptics.js (controller rumble, phone vibration);
                  audio-bridge.js (the synthesiser); net-bridge.js (rooms and messages);
                  trystero-nostr.js (bundled Trystero, MIT); KNI support scripts
 .github/workflows/deploy.yml   build + deploy to GitHub Pages
@@ -364,7 +369,7 @@ Friends can also join in the middle of a shift. They start at the boat.
 - Needs a browser with WebGL and WebAssembly (any recent Chrome, Edge, Firefox or Safari).
 - Co-op uses peer-to-peer WebRTC. Some strict networks (school, office, some mobile data) block it. If joining fails, try another network.
 - The co-op host must keep the game open: the dive runs in their browser.
-- Touch controls need landscape. Very small phones are cramped.
+- Touch controls need landscape. Very small phones are cramped. iPhones don't let web pages vibrate.
 - Controller-only players need one click or key press before sound starts (a browser rule).
 
 ---

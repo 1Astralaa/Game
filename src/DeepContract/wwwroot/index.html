@@ -3,11 +3,18 @@
 
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>DEEP CONTRACT</title>
     <!-- The GitHub Pages workflow rewrites this to "/<repo-name>/". Keep it as "/" for local runs. -->
     <base href="/" />
     <link rel="icon" href="favicon.ico" />
+    <!-- Add to Home Screen: opens full screen and sideways, like an app. -->
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#04121a" />
     <link href="css/app.css" rel="stylesheet" />
     <link href="DeepContract.styles.css" rel="stylesheet" />
 </head>
@@ -81,6 +88,7 @@
     <script src="js/audio-bridge.js"></script>
     <script src="js/hud-bridge.js"></script>
     <script src="js/touch-controls.js"></script>
+    <script src="js/haptics.js"></script>
 
     <script>
         // Game loop: the browser calls us every display frame and we tick the C# game.

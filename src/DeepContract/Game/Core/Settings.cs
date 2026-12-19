@@ -18,6 +18,10 @@ namespace DeepContract.Game.Core
         public QualityLevel Quality { get; set; } = QualityLevel.Medium;
         public float MouseSensitivity { get; set; } = 1f;
         public float GamepadSensitivity { get; set; } = 1f;
+        /// <summary>How far the view turns for a drag across a touch screen.</summary>
+        public float TouchSensitivity { get; set; } = 1f;
+        /// <summary>Controller rumble and phone vibration when you're hurt or grabbed.</summary>
+        public bool Vibration { get; set; } = true;
         public bool InvertY { get; set; }
         /// <summary>Single player: dying ends the run (true) or only loses carried loot (false).</summary>
         public bool DeathEndsRun { get; set; } = true;

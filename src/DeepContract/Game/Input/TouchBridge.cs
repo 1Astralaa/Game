@@ -10,6 +10,11 @@ namespace DeepContract.Game.Input
         [JSImport("globalThis.dcTouch.read")]
         internal static partial void Read([JSMarshalAs<JSType.MemoryView>] Span<double> values);
 
+        /// <summary>Shows the torch button once you own a torch, and labels the action button
+        /// with what it would do ("" = nothing to do: the button dims).</summary>
+        [JSImport("globalThis.dcTouch.setContext")]
+        internal static partial void SetContext(bool torch, string action);
+
         [JSImport("globalThis.dcTouch.setActive")]
         internal static partial void SetActive(bool active);
     }

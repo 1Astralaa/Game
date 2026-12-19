@@ -485,16 +485,40 @@ html, body {
     background: rgba(4, 16, 24, 0.45);
     border: 2px solid rgba(216, 238, 242, 0.35);
 }
-#touch-ui .t-btn.on { background: rgba(244, 196, 48, 0.35); border-color: var(--dc-yellow); }
-#touch-ui .t-use { right: 24px; bottom: 120px; width: 78px; height: 78px; font-size: 1rem; border-color: rgba(244, 196, 48, 0.6); }
-#touch-ui .t-interact { right: 116px; bottom: 150px; font-size: 1.2rem; }
-#touch-ui .t-drop { right: 116px; bottom: 82px; font-size: 0.7rem; }
-#touch-ui .t-torch { right: 186px; bottom: 116px; font-size: 0.65rem; }
-#touch-ui .t-up { right: 24px; bottom: 270px; }
-#touch-ui .t-down { right: 24px; bottom: 206px; width: 58px; height: 58px; }
-#touch-ui .t-pause { right: 290px; top: 12px; width: 44px; height: 44px; border-radius: 8px; }
-#touch-ui .t-full { right: 342px; top: 12px; width: 44px; height: 44px; border-radius: 8px; font-size: 1.1rem; }
+#touch-ui .t-btn.on { background: rgba(244, 196, 48, 0.35); border-color: var(--dc-yellow); transform: scale(0.94); }
+#touch-ui .t-btn[hidden] { display: none; }
+#touch-ui .t-btn { font-family: var(--dc-cond); font-weight: 700; letter-spacing: 0.08em; transition: transform 0.08s, background 0.12s, opacity 0.2s; }
+
+/* The right thumb's cluster, around the big USE button. Safe-area insets keep it clear of notches. */
+#touch-ui .t-use { right: calc(20px + env(safe-area-inset-right)); bottom: 22px; width: 84px; height: 84px; font-size: 1.15rem; border-color: rgba(244, 196, 48, 0.7); }
+#touch-ui .t-interact { right: calc(116px + env(safe-area-inset-right)); bottom: 74px; width: 66px; height: 66px; font-size: 0.95rem; border-color: rgba(127, 230, 162, 0.8); color: #dfffe9; background: rgba(10, 60, 36, 0.55); }
+#touch-ui .t-interact.long { font-size: 0.72rem; }
+#touch-ui .t-interact span { display: block; text-align: center; line-height: 1; }
+#touch-ui .t-interact:not(.idle) { animation: t-ready 1.2s ease-in-out infinite; }
+#touch-ui .t-interact.idle { opacity: 0.45; border-color: rgba(216, 238, 242, 0.35); background: rgba(4, 16, 24, 0.45); color: rgba(255, 255, 255, 0.85); }
+@keyframes t-ready { 0%, 100% { box-shadow: 0 0 0 0 rgba(127, 230, 162, 0.55); } 50% { box-shadow: 0 0 0 8px rgba(127, 230, 162, 0); } }
+#touch-ui .t-drop { right: calc(122px + env(safe-area-inset-right)); bottom: 10px; width: 50px; height: 50px; font-size: 0.72rem; }
+#touch-ui .t-torch { right: calc(196px + env(safe-area-inset-right)); bottom: 36px; width: 54px; height: 54px; font-size: 0.72rem; }
+#touch-ui .t-up { right: calc(26px + env(safe-area-inset-right)); bottom: 198px; width: 62px; height: 62px; font-size: 1.1rem; }
+#touch-ui .t-down { right: calc(26px + env(safe-area-inset-right)); bottom: 126px; width: 62px; height: 62px; font-size: 1.1rem; }
+
+/* Map, pause and full screen: a row in the top-right corner (the depth panel moves down to make room). */
+#touch-ui .t-top { position: absolute; top: 8px; right: calc(10px + env(safe-area-inset-right)); display: flex; gap: 8px; }
+#touch-ui .t-top .t-btn { position: static; width: 48px; height: 40px; border-radius: 6px; font-size: 0.85rem; }
+#touch-ui .t-top .t-map { width: 62px; color: var(--dc-yellow); border-color: rgba(244, 196, 48, 0.6); }
+#touch-ui .t-full { font-size: 1.1rem; }
+
+/* The swim stick: an outer dashed ring marks where sprinting starts. */
+#touch-ui .t-stick::after {
+    content: "";
+    position: absolute;
+    inset: -12px;
+    border-radius: 50%;
+    border: 1px dashed rgba(244, 196, 48, 0.35);
+}
+/* The old one-line help: How to play explains the controls now, and it sat under the hotbar. */
 #touch-ui .t-help {
+    display: none;
     position: absolute;
     left: 50%;
     bottom: 8px;
@@ -505,19 +529,13 @@ html, body {
     pointer-events: none;
 }
 
-/* Small landscape screens (phones): shrink the HUD and menus to fit. */
+/* Small landscape screens (phones): shrink the HUD a little, and keep it readable. */
 @media (max-height: 520px) {
-    .ui-layer { zoom: 0.62; }
-    #touch-ui .t-btn { transform: scale(0.85); }
-    #touch-ui .t-up { bottom: 272px; }
-    #touch-ui .t-down { bottom: 212px; }
-    #touch-ui .t-pause, #touch-ui .t-full { top: 6px; left: auto; margin-left: 0; }
-    #touch-ui .t-pause { right: 168px; }
-    #touch-ui .t-full { right: 218px; }
+    .ui-layer { zoom: 0.78; }
     #touch-ui .t-help { display: none; }
 }
 @media (min-height: 521px) and (max-height: 760px) and (pointer: coarse) {
-    .ui-layer { zoom: 0.8; }
+    .ui-layer { zoom: 0.85; }
 }
 
 /* Phones held upright: ask for landscape. */

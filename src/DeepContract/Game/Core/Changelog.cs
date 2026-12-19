@@ -13,6 +13,14 @@ namespace DeepContract.Game.Core
 
         public static readonly Entry[] Entries =
         {
+            new("0.20", "2026-12-19", "Thumbs and sticks", new[]
+            {
+                "Controller: the camera is fixed. The right stick did nothing until it was pushed 40% of the way, then turned slowly, then suddenly fast. Now small movements register, half tilt turns at a useful speed, and holding full tilt speeds up for quick about-turns.",
+                "Controller rumble (and a buzz on Android phones) when you're hurt, grabbed or holding your breath. Settings → Controls → Vibration.",
+                "Phones: the terminal works. The shop list was squashed to nothing; tap an item to see it, tap again or BUY to buy.",
+                "Touch: the action button says what it does (TAKE, OPEN, HAND IN...), the air gauge moved out from under your thumb, MAP sits with pause in the corner, and the torch button only shows once you own one.",
+                "Touch: a bigger, clearer phone HUD, a separate touch look sensitivity, and you can add the game to your home screen to play full screen.",
+            }),
             new("0.19", "2026-12-19", "Company issue", new[]
             {
                 "A new look for the whole interface, styled as Company-issued dive gear and paperwork, with two bundled fonts so it looks the same on every computer.",

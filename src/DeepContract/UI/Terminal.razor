@@ -67,7 +67,7 @@
                             <div class="group">@(item.Kind == ShopKind.Upgrade ? "UPGRADES · kept for the whole run" : "EQUIPMENT · handed to you")</div>
                         }
                         <div class="row @(i == sel ? "sel" : "") @StatusClass(status)"
-                             @onclick="() => Buy(index)" @onmousemove="() => Hover(index)">
+                             @onclick="() => Pick(index)" @onpointermove="e => PointerHover(e, index)">
                             <span class="glyph">@Glyph(item.Id)</span>
                             <span class="name">@item.Name</span>
                             <span class="chip">@Chip(item, status)</span>
@@ -80,7 +80,7 @@
                         var c = courses[k];
                         bool set = k == GameState.CourseChoice;
                         <div class="row course @(index == sel ? "sel" : "") @(set ? "owned" : "")"
-                             @onclick="() => Buy(index)" @onmousemove="() => Hover(index)">
+                             @onclick="() => Pick(index)" @onpointermove="e => PointerHover(e, index)">
                             <span class="glyph">@(set ? "⚑" : "⌖")</span>
                             <span class="name">@c.Name</span>
                             <span class="chip">@(set ? "SET" : c.Heading.ToUpperInvariant())</span>
@@ -88,7 +88,7 @@
                     }
                     <div class="group">SHIFT</div>
                     <div class="row clockout @(sel == clockOut ? "sel" : "")"
-                         @onclick="() => Buy(clockOut)" @onmousemove="() => Hover(clockOut)">
+                         @onclick="() => Pick(clockOut)" @onpointermove="e => PointerHover(e, clockOut)">
                         <span class="glyph">⏻</span>
                         <span class="name">Clock out</span>
                         <span class="chip">END DAY</span>
@@ -171,9 +171,12 @@
 @code {
     private System.Threading.Timer _timer;
 
-    private string Keys => GameState.ActiveDevice == InputDevice.Gamepad
-        ? "D-pad select · A buy / set · B close"
-        : "↑↓ / W S select · Enter buy / set · E close";
+    private string Keys => GameState.ActiveDevice switch
+    {
+        InputDevice.Gamepad => "D-pad select · A buy / set · B close",
+        InputDevice.Touch => "Tap to see an item, tap again or BUY to buy · swipe to scroll",
+        _ => "↑↓ / W S select · Enter buy / set · E close",
+    };
 
     private string Clock
     {
@@ -211,6 +214,16 @@
 
     private void Buy(int index) => GameState.PurchaseRequest = index;
     private void Hover(int index) { if (GameState.TerminalIndex != index) GameState.TerminalIndex = index; }
+    /// <summary>Only a real mouse selects by hovering: a tap also sends a mouse move, and that would
+    /// make every tap a purchase.</summary>
+    private void PointerHover(Microsoft.AspNetCore.Components.Web.PointerEventArgs e, int index) { if (e.PointerType == "mouse") Hover(index); }
+    /// <summary>A click on a row buys it (the mouse has already selected it by hovering). A tap on a
+    /// touch screen selects it first, so you can read the details; tap it again, or BUY, to buy.</summary>
+    private void Pick(int index)
+    {
+        if (GameState.ActiveDevice == InputDevice.Touch && GameState.TerminalIndex != index) { GameState.TerminalIndex = index; return; }
+        Buy(index);
+    }
     private void Close() => GameState.TerminalCloseRequested = true;
 
     protected override void OnInitialized()

@@ -1,12 +1,14 @@
 // DEEP CONTRACT: on-screen controls for phones and tablets.
-// Left side: a floating stick to swim (push it to the edge to sprint). Right side: drag to
-// look. Buttons for up/down, use, interact, drop, torch and pause. The game reads the state
-// once a frame through dcTouch.read(view) (a Float64 view, see InputManager.cs).
+// Left side: a floating stick to swim (push past the ring to sprint). Right side: drag to
+// look. Buttons for up/down, use, the action button (labelled with what it does), drop,
+// torch (once you own one), map, pause and full screen. The game reads the state once a
+// frame through dcTouch.read(view) (a Float64 view, see InputManager.cs) and keeps the
+// buttons in step through dcTouch.setContext.
 (function () {
     'use strict';
 
     // Bits in the held / pressed masks (keep in step with InputManager.cs).
-    const B = { up: 1, down: 2, use: 4, interact: 8, drop: 16, torch: 32, pause: 128, sprint: 256 };
+    const B = { up: 1, down: 2, use: 4, interact: 8, drop: 16, torch: 32, map: 64, pause: 128, sprint: 256 };
 
     const st = {
         active: false,
@@ -18,7 +20,7 @@
     };
     const STICK_RADIUS = 58;
 
-    let root, stickBase, stickKnob;
+    let root, stickBase, stickKnob, actBtn, torchBtn;
 
     function build() {
         root = document.createElement('div');
@@ -28,16 +30,21 @@
             <div class="t-btn t-up" data-b="up">▲</div>
             <div class="t-btn t-down" data-b="down">▼</div>
             <div class="t-btn t-use" data-b="use">USE</div>
-            <div class="t-btn t-interact" data-b="interact">E</div>
+            <div class="t-btn t-interact idle" data-b="interact"><span>ACT</span></div>
             <div class="t-btn t-drop" data-b="drop">DROP</div>
-            <div class="t-btn t-torch" data-b="torch">TORCH</div>
-            <div class="t-btn t-pause" data-b="pause">❚❚</div>
-            <div class="t-btn t-full" data-full="1">⛶</div>
-            <div class="t-help">Left thumb: swim (push to the edge to sprint) · Right thumb: look</div>`;
+            <div class="t-btn t-torch" data-b="torch" hidden>TORCH</div>
+            <div class="t-top">
+                <div class="t-btn t-map" data-b="map">MAP</div>
+                <div class="t-btn t-pause" data-b="pause">❚❚</div>
+                <div class="t-btn t-full" data-full="1">⛶</div>
+            </div>
+            <div class="t-help">Left thumb: swim (push past the ring to sprint) · Right thumb: look</div>`;
         const holder = document.getElementById('canvasHolder');
         (holder && holder.parentNode ? holder.parentNode : document.body).insertBefore(root, holder ? holder.nextSibling : null);
         stickBase = root.querySelector('.t-stick');
         stickKnob = root.querySelector('.t-knob');
+        actBtn = root.querySelector('.t-interact');
+        torchBtn = root.querySelector('.t-torch');
 
         root.addEventListener('pointerdown', down, { passive: false });
         root.addEventListener('pointermove', move, { passive: false });
@@ -133,6 +140,16 @@
         st.active = on;
         if (!on) reset();
         if (root) root.classList.toggle('active', on);
+        // Lets the HUD make room for the buttons (see .dc-touch in the stylesheets).
+        document.body.classList.toggle('dc-touch', on);
+    }
+
+    function setContext(torch, action) {
+        if (!root) return;
+        torchBtn.hidden = !torch;
+        actBtn.classList.toggle('idle', !action);
+        actBtn.classList.toggle('long', !!action && action.length > 5);
+        actBtn.firstElementChild.textContent = action || 'ACT';
     }
 
     function toggleFullscreen() {
@@ -152,6 +169,7 @@
 
     window.dcTouch = {
         setActive(on) { if (on !== st.active) setActive(on); },
+        setContext,
         // [moveX, moveForward, lookDX (px), lookDY (px), held mask, pressed mask]
         read(view) {
             out[0] = st.moveX; out[1] = st.moveY; out[2] = st.lookX; out[3] = st.lookY;

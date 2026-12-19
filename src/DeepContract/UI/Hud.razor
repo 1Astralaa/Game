@@ -41,15 +41,37 @@ else if (GameState.InShift)
                 {
                     <div class="closes">QUOTA MET · CONTRACT CLOSES TONIGHT</div>
                 }
-                <div class="kv"><span>Target</span><span class="@(GameState.TargetsDeposited >= GameState.TargetsRequired ? "met" : "")">@GameState.TargetName @GameState.TargetsDeposited/@GameState.TargetsRequired</span></div>
-                <div class="kv"><span>Credits</span><span class="credits">$@GameState.Credits</span></div>
-                <div class="kv" title="Salvage is worth more the further from the boat you find it"><span>Value here</span><span class="bonus @(ValueBonus >= 1.5f ? "high" : ValueBonus > 1.05f ? "up" : "")">×@ValueBonus.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)</span></div>
+                <div class="kv target"><span>Target</span><span class="@(GameState.TargetsDeposited >= GameState.TargetsRequired ? "met" : "")">@GameState.TargetName @GameState.TargetsDeposited/@GameState.TargetsRequired</span></div>
+                <div class="kv credits-row"><span>Credits</span><span class="credits">$@GameState.Credits</span></div>
+                <div class="kv value" title="Salvage is worth more the further from the boat you find it"><span>Value here</span><span class="bonus @(ValueBonus >= 1.5f ? "high" : ValueBonus > 1.05f ? "up" : "")">×@ValueBonus.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)</span></div>
                 @if (GameState.BasketOwned)
                 {
-                    <div class="kv"><span>Basket</span><span>@GameState.BasketStatus@(GameState.BasketItems > 0 ? $" · {GameState.BasketItems} · ${GameState.BasketValue}" : "")</span></div>
+                    <div class="kv basket"><span>Basket</span><span>@GameState.BasketStatus@(GameState.BasketItems > 0 ? $" · {GameState.BasketItems} · ${GameState.BasketValue}" : "")</span></div>
                 }
             </div>
         }
+    @if (!GameState.Dead)
+    {
+        @* ---- Oxygen ---- *@
+        <div class="o2-panel hud-panel @O2Class">
+            <div class="o2-head">
+                <span class="label">O<sub>2</sub></span>
+                <span class="value">@MathF.Ceiling(GameState.Oxygen).ToString("0")</span><span class="unit">s</span>
+                <span class="rate">@RateText</span>
+            </div>
+            <div class="o2-bar">
+                @for (int i = 0; i < O2Segments; i++)
+                {
+                    <div class="seg @(i < LitSegments ? "lit" : "")"></div>
+                }
+            </div>
+            <div class="o2-foot">
+                <span>PULSE <b>@GameState.Pulse.ToString("0")</b> bpm</span>
+                <span>@(MathF.Round(O2Fraction * 100f).ToString("0"))%</span>
+            </div>
+        </div>
+
+    }
     @if (GameState.Coop)
     {
         <div class="crew hud-panel">
@@ -137,25 +159,6 @@ else if (GameState.InShift)
                     <div class="bar"><div class="fill" style="width:@Pct(GameState.PressureStress * 100f)"></div></div>
                 </div>
             }
-        </div>
-
-        @* ---- Oxygen ---- *@
-        <div class="o2-panel hud-panel @O2Class">
-            <div class="o2-head">
-                <span class="label">O<sub>2</sub></span>
-                <span class="value">@MathF.Ceiling(GameState.Oxygen).ToString("0")</span><span class="unit">s</span>
-                <span class="rate">@RateText</span>
-            </div>
-            <div class="o2-bar">
-                @for (int i = 0; i < O2Segments; i++)
-                {
-                    <div class="seg @(i < LitSegments ? "lit" : "")"></div>
-                }
-            </div>
-            <div class="o2-foot">
-                <span>PULSE <b>@GameState.Pulse.ToString("0")</b> bpm</span>
-                <span>@(MathF.Round(O2Fraction * 100f).ToString("0"))%</span>
-            </div>
         </div>
 
         @* ---- Torch (once the crew has bought one) ---- *@
@@ -452,8 +455,13 @@ else if (GameState.InShift)
         0 => "$", 1 => "TARGET", 2 => "AIR?", 3 => "!", _ => "!!!",
     };
 
-    private string InteractKey => GameState.ActiveDevice == InputDevice.Gamepad ? "X" : "E";
-    private string UseKey => GameState.ActiveDevice == InputDevice.Gamepad ? "RT" : "Click";
+    private string InteractKey => GameState.ActiveDevice switch
+    {
+        InputDevice.Gamepad => "X",
+        InputDevice.Touch => GameState.TouchAction.Length > 0 ? GameState.TouchAction : "ACT",
+        _ => "E",
+    };
+    private string UseKey => GameState.ActiveDevice switch { InputDevice.Gamepad => "RT", InputDevice.Touch => "USE", _ => "Click" };
 
     public void Dispose() => _timer?.Dispose();
 }

@@ -2,6 +2,25 @@
 
 What changed in each update of DEEP CONTRACT, newest first. The same list is in the game: title screen → **What's new**. (It lives in `src/DeepContract/Game/Core/Changelog.cs`; keep the two in step.)
 
+## v0.20: Thumbs and sticks (2026-12-19)
+
+- **Controller: the camera is fixed.** Two dead zones were stacked on top of each other (the engine's and the game's), so the right stick did nothing until it was pushed about 40% of the way, then turned slowly, then suddenly very fast. Now:
+  - the sticks are read raw and get one round dead zone (12%), so small movements register and diagonals stay smooth;
+  - a new look curve: fine aim at the start of the throw, about 50° a second at half tilt, about 170° a second at full tilt;
+  - hold the stick at full tilt and turning speeds up (by about two-thirds) for quick about-turns;
+  - up and down turn a little slower than left and right, and the stick look is lightly smoothed so it doesn't jitter;
+  - the left stick (swimming) uses the same dead zone, so you can swim slowly.
+- **Vibration:** the controller rumbles when you're hurt, when something grabs you (and keeps struggling while it holds you), with a slow heartbeat while you hold your breath, and when you die. On Android phones the same moments buzz the phone. **Settings → Controls → Vibration** turns it off.
+- **Touch screens:**
+  - **the terminal works on phones.** On a phone held sideways the shop list was squashed to nothing. The list and the details now sit side by side. Tapping an item shows it, and tapping it again (or BUY) buys it, instead of every tap buying;
+  - **the action button says what it does:** TAKE, OPEN, STEER, HAND IN, LOAD, SEND or KICK, and pulses when there's something to do. Prompts show USE and the action instead of "Click" and "E";
+  - **the air gauge moved** from the bottom left (under your swimming thumb) to under the contract panel;
+  - MAP, pause and full screen sit together in the top-right corner, the buttons are bigger, and the TORCH button only appears once you own a torch;
+  - the swim stick has a small dead zone, and a dashed ring shows where sprinting starts;
+  - a separate **Touch sensitivity** setting (it used to share the mouse's);
+  - the phone HUD is bigger and easier to read (it was shrunk to 62%), and shows only what you need at a glance;
+  - **add the game to your home screen** and it opens full screen and sideways, like an app.
+
 ## v0.19: Company issue (2026-12-19)
 
 - **A new look for the whole interface,** styled as Company-issued dive gear and paperwork:
