@@ -159,12 +159,14 @@ The boat is at x = 0 and the seabed falls away towards +x.
 - **Creature attacks** knock air out of your tank (see Creatures below).
 - **Dying** shows an incident report. By default, in single player, that ends the run: you get a termination letter. Switch **Settings → Gameplay → Single-player death** to "Respawn, lose loot" to carry on instead; then everything you were carrying sinks where you died and you can go back for it.
 
-The HUD shows:
+The HUD is styled as a Company-issued dive computer: dark panels with clipped corners and a yellow Company tick, labels in Barlow Condensed and numbers in IBM Plex Mono (both bundled with the game, so it looks the same on every computer). It shows:
+- the contract (top left): the shift clock and when the boat leaves, the quota and its bar, the target, your credits and **Value here**; in co-op the crew list sits under it;
 - a compass along the top, with a boat marker (it moves every frame, straight from the game, so it doesn't stutter as you turn);
-- air left, the drain or refill rate, and your pulse (bottom left);
-- depth, zone, seabed depth, the suit's rated depth and suit pressure (right);
-- torch battery (bottom right);
-- messages from the Company.
+- depth and zone (top right), with a depth gauge beside it marking the seabed, your deepest point and the suit's rated depth, and suit pressure when it's too deep;
+- air left, the drain or refill rate, the percentage and your pulse (bottom left); hazard tape across the top when it's nearly out;
+- your hands (bottom centre): the load you're carrying and your swim speed above them, the controls line below;
+- torch battery (bottom right, once you own a torch);
+- messages from the Company, stamped COMPANY (red when urgent), and hazard tape when the boat is about to leave.
 
 All the oxygen numbers live in `Game/Oxygen/OxygenTuning.cs` and `DiveGear.cs`. Shop upgrades change the `DiveGear` values.
 
@@ -372,4 +374,5 @@ Friends can also join in the middle of a shift. They start at the boat.
 - Game code: this repository.
 - [KNI](https://github.com/kniEngine/kni) (MonoGame/XNA-compatible framework) and [.NET](https://github.com/dotnet/runtime): open source, see their repositories for licence terms.
 - [Trystero](https://github.com/dmotz/trystero) 0.27.0 and its `@noble` dependencies, bundled in `wwwroot/js/trystero-nostr.js`: MIT licence (the notice is kept at the top of the file).
-- No third-party art or audio: every model, texture and sound is generated in code.
+- Fonts, bundled in `wwwroot/fonts/` (Latin subsets, as served by Google Fonts): [Barlow Condensed](https://github.com/jpt/barlow) by The Barlow Project Authors and [IBM Plex Mono](https://github.com/IBM/plex) by IBM Corp. Both are under the SIL Open Font License 1.1; the licence texts are next to the fonts.
+- No other third-party art or audio: every model, texture and sound is generated in code.

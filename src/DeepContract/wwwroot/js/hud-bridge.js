@@ -18,7 +18,7 @@
             const tick = document.createElement('div');
             tick.className = 'dc-tick' + (norm % 90 === 0 ? ' cardinal' : label ? ' major' : '');
             tick.style.left = ((a - FROM) / WIDTH * 100) + '%';
-            if (label) { const s = document.createElement('span'); s.textContent = label; tick.appendChild(s); }
+            if (label) { const s = document.createElement('span'); s.textContent = label; tick.appendChild(s); if (norm === 0) tick.dataset.n = 'N'; }
             frag.appendChild(tick);
         }
         t.appendChild(frag);
