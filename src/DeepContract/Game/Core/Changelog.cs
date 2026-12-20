@@ -13,6 +13,15 @@ namespace DeepContract.Game.Core
 
         public static readonly Entry[] Entries =
         {
+            new("1.2", "2026-12-20", "All hands", new[]
+            {
+                "Hull Crawlers no longer get stuck in walls. They were starting out inside the lab benches and patrolling to spots on top of them; now they stay on open floor, bump off walls and furniture, and pick a new route if they get stuck.",
+                "The boat is a hub: walk up to a labelled station and press E (the touch button says what it does). The specimen lab on the deck (lit tanks) opens the Field guide; the crew lockers open your Survey log; the archive board in the cabin shows the recovered lab logs; the chart table opens the map; the workbench below deck sells gear; the bunks end the expedition; and the galley and the radio have something to say.",
+                "The deck feels lived in: string lights from the deckhouse to the A-frame, deck chairs and a cool box by the stern.",
+                "More life, none of it dangerous: schools of fish that scatter when you swim close, sea turtles, a pod of dolphins porpoising past, gulls circling over the boat, and a flock of seabirds on the horizon.",
+                "Islands on the horizon in every direction, one with a Nereid relay mast and its red light.",
+                "A more realistic sky and sea: puffy clouds lit from the sun's side with darker bases, high wispy cirrus, a proper sun glow, haze near the horizon, wind gusts darkening patches of the sea, and whitecaps further out.",
+            }),
             new("1.1", "2026-12-20", "Room to breathe", new[]
             {
                 "Less clutter on phones (tested at iPhone 16 size in Safari): the survey panel folds down to one line (orders done, RP, anything waiting to upload); tap it to see the full orders. The depth panel is just the number, and the air panel drops the pulse line.",

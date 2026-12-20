@@ -150,6 +150,10 @@ namespace DeepContract.Pages
         [JSInvokable]
         public static void DebugLook(float yawDegrees, float pitchDegrees) => DeepContractGame.RequestLook(yawDegrees, pitchDegrees);
 
+        /// <summary>Testing aid: where the fish schools, turtles and dolphins are.</summary>
+        [JSInvokable]
+        public static string DebugAmbient() => Game.Rendering.WorldRenderer.Current?.Life.Describe() ?? "";
+
         /// <summary>Testing aid: phase, survey and research. <c>DotNet.invokeMethod('DeepContract', 'DebugRun')</c></summary>
         [JSInvokable]
         public static string DebugRun() => DeepContractGame.DescribeRun();

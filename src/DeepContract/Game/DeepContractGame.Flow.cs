@@ -28,7 +28,7 @@ namespace DeepContract.Game
 
         /// <summary>True while the pause menu should be up (and the world frozen).</summary>
         private bool IsPaused =>
-            _state.Phase == GamePhase.Diving && !_oxygen.Dead && !_state.TerminalOpen &&
+            _state.Phase == GamePhase.Diving && !_oxygen.Dead && !_state.OverlayOpen &&
             (_padPaused || _state.NeedsDeviceChoice ||
              (_input.ActiveDevice == InputDevice.KeyboardMouse && !_input.PointerLocked && !NoAutoPause));
 
@@ -97,7 +97,7 @@ namespace DeepContract.Game
         {
             _state.Phase = GamePhase.Loading;
             _state.LoadingMessage = message;
-            _state.TerminalOpen = false;
+            _state.TerminalOpen = false; _state.HubPanel = "";
             _loadDelay = 0.25f;
             _afterLoad = work;
         }
@@ -185,7 +185,7 @@ namespace DeepContract.Game
         {
             if (!IsClient && _state.Phase == GamePhase.Diving) SaveProfile();
             _padPaused = false;
-            _state.TerminalOpen = false;
+            _state.TerminalOpen = false; _state.HubPanel = "";
             _state.Phase = GamePhase.Menu;
             _state.Paused = false;
             ClearPendingResearch();
@@ -227,7 +227,7 @@ namespace DeepContract.Game
             _state.Phase = GamePhase.Diving;
             _state.ShiftNotStarted = true;
             _state.MapOpen = false;
-            _state.TerminalOpen = false;
+            _state.TerminalOpen = false; _state.HubPanel = "";
             _state.ShowToast($"Survey #{run.Survey.Number}. {Memos.Pick(Memos.DayStart, _memoCounter++)}");
             SaveProfile();
             BroadcastSite();
@@ -268,7 +268,7 @@ namespace DeepContract.Game
             int basket = _salvage.RecoverBasket();
             if (basket > 0) extra += $" The winch hauled the basket in: +{basket} RP.";
 
-            _state.TerminalOpen = false;
+            _state.TerminalOpen = false; _state.HubPanel = "";
             _state.DayEndTitle = by == null ? "Expedition complete" : $"{by} ended the expedition";
             int deaths = run.Deaths - _diveDeathsStart;
             int minutes = Math.Max(1, (int)MathF.Round(_shift.Elapsed / 60f));

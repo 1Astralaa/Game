@@ -187,6 +187,15 @@ namespace DeepContract.Game.Rendering
             return new Mesh(vb, ib, ic / 3);
         }
 
+        /// <summary>The mesh so far as a plain triangle list (three vertices per triangle), for
+        /// templates that are transformed on the CPU and drawn in one batch (see AmbientRenderer).</summary>
+        public VertexPositionNormalColor[] ToTriangleList()
+        {
+            var list = new VertexPositionNormalColor[_indices.Count];
+            for (int i = 0; i < _indices.Count; i++) list[i] = _vertices[_indices[i]];
+            return list;
+        }
+
         public static Color Shade(Color c, float k) =>
             new Color((int)Math.Clamp(c.R * k, 0, 255), (int)Math.Clamp(c.G * k, 0, 255), (int)Math.Clamp(c.B * k, 0, 255), c.A);
 

@@ -2,7 +2,7 @@
 @inject GameStateService GameState
 
 @* Floating markers over the 3D view, refreshed faster than the rest of the HUD so they keep up:
-   the boat (always, unless you're aboard or right beside it) and, in co-op, the other divers' names. *@
+   the boat (always, unless you're aboard or right beside it), the hub stations while you're aboard, and, in co-op, the other divers' names. *@
 
 @if (GameState.InShift)
 {
@@ -15,6 +15,11 @@
             </span>
             <span class="label">BOAT <span class="dist">@Dist(GameState.BoatMarkDist)</span></span>
         </div>
+    }
+    @for (int i = 0; i < GameStateService.MaxStationTags; i++)
+    {
+        if (!GameState.StationTagVisible[i]) continue;
+        <div class="station-tag @(GameState.StationTagTarget[i] ? "on" : "")" style="left:@P(GameState.StationTagX[i]);top:@P(GameState.StationTagY[i])">@GameState.StationTagName[i]</div>
     }
     @if (GameState.Coop)
     {

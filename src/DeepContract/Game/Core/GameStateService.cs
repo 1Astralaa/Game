@@ -190,6 +190,18 @@ namespace DeepContract.Game.Core
         public int BasketItems;
         public int BasketValue;
 
+        // ---- The boat hub ----
+        /// <summary>A hub panel opened from a station aboard: "guide", "archive", "log", or "" for none.</summary>
+        public string HubPanel = "";
+        /// <summary>The terminal or a hub panel is up (gameplay waits behind it).</summary>
+        public bool OverlayOpen => TerminalOpen || HubPanel.Length > 0;
+        /// <summary>Floating labels over the hub stations when you're aboard, in screen percent.</summary>
+        public const int MaxStationTags = 12;
+        public readonly bool[] StationTagVisible = new bool[MaxStationTags];
+        public readonly float[] StationTagX = new float[MaxStationTags], StationTagY = new float[MaxStationTags];
+        public readonly string[] StationTagName = new string[MaxStationTags];
+        public readonly bool[] StationTagTarget = new bool[MaxStationTags];
+
         // ---- Terminal ----
         public bool TerminalOpen;
         public int TerminalIndex;

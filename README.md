@@ -12,6 +12,8 @@ Written in **C#** with **KNI** (a MonoGame/XNA-compatible framework) compiled to
 - **The bioscanner:** hold SCAN on a creature until the ring fills. New species and **mutated strains** (Lumen, Gigas, Pallid and Chimera, escaped Nereid experiments with their own colours, glow and size) earn research points (RP). Everything you scan is filed in the **Field guide**, with Nereid's own notes on how each animal came to be.
 - **Abandoned Nereid labs:** concrete stations on the seafloor, marked by a red beacon, with specimen tanks, lockers and a terminal. Download its research log; 16 logs tell the story, kept in the **Lab archive**.
 - **Nereid's leftovers everywhere:** supply crates with the logo, chemical drums, sensor tripods still blinking, mooring buoys, dead survey drones, plus lab finds (specimen jars, data cores, mutagen vials) to carry back and catalogue.
+- **The boat is your hub:** walk up to a labelled station and press E: the specimen lab (Field guide), crew lockers (Survey log), archive board (lab logs), chart table (map), workbench (gear), bunks (end the expedition), plus the galley and the radio.
+- **A living ocean:** harmless fish schools, turtles, dolphins and seabirds, and islands on the horizon.
 - **Upload or lose it:** scans and logs sit in your scanner until you're back at the boat. Die and they're gone (you wake up on the boat).
 - **Daily survey orders** (scan species, find a strain, reach a depth, recover an item, enter labs) pay bonus RP. Spend RP at the **field station** on tanks, a suit, a scooter, a winch basket and tools, and end the expedition there to file a report.
 - **Air is the clock:** surface or find a vent before you drown. Sprinting, depth, weight and fear all burn it faster.

@@ -351,7 +351,8 @@ namespace DeepContract.Game
             }
 
             bool alive = !_oxygen.Dead;
-            bool terminal = _state.TerminalOpen;
+            if (!alive && !_spectating) _state.HubPanel = "";
+            bool terminal = _state.OverlayOpen;
             // In co-op the ocean doesn't pause: the menu comes up but the world carries on.
             // The pause that comes from the mouse being free mustn't stop us asking for the mouse
             // back, or the two chase each other: lock, unpause, lock released, pause, ... every frame.
@@ -386,7 +387,8 @@ namespace DeepContract.Game
                     AfterDeath();
             }
             _state.RespawnRequested = false;
-            if (terminal) UpdateTerminal();
+            if (_state.TerminalOpen) UpdateTerminal();
+            else if (_state.HubPanel.Length > 0) PublishNav();
             if (_state.Phase != GamePhase.Diving) { Publish(gameTime); base.Update(gameTime); return; }
 
             if (_input.TorchPressed)
@@ -430,6 +432,7 @@ namespace DeepContract.Game
             if (_state.Phase == GamePhase.Diving)
             {
                 _salvage.Update(dt, gameplay, _input, _diver, _camera, _world);
+                if (_salvage.UsedStation != null) { UseStation(_salvage.UsedStation); _salvage.UsedStation = null; }
                 _renderer.Highlight = _salvage.TargetItem;
             }
 
@@ -956,6 +959,7 @@ namespace DeepContract.Game
             PublishCreatures();
             PublishCrew();
             PublishBoatMarker(MathF.Min((float)gameTime.ElapsedGameTime.TotalSeconds, 0.1f));
+            PublishStationTags();
             _audio.Update(MathF.Min((float)gameTime.ElapsedGameTime.TotalSeconds, 0.1f), _camera, _creatures);
         }
 
@@ -1052,6 +1056,7 @@ namespace DeepContract.Game
                 InteractKind.PickUp or InteractKind.BasketTake => "TAKE",
                 InteractKind.Terminal => "OPEN",
                 InteractKind.Helm => "READ",
+                InteractKind.Station => _salvage.TargetStation?.TouchVerb ?? "USE",
                 InteractKind.Deposit => "HAND IN",
                 InteractKind.BasketLoad => "LOAD",
                 InteractKind.BasketSend => "SEND",

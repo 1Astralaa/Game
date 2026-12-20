@@ -35,6 +35,12 @@ namespace DeepContract.Game.Rendering
         private readonly Mesh _cableMesh;
         private ItemManager _items;
         private readonly CreatureRenderer _creatureRenderer;
+        private readonly AmbientRenderer _ambient;
+        /// <summary>Fish, turtles, dolphins and birds (harmless; simulated here, round the camera).</summary>
+        public readonly AmbientLife Life;
+        private float _lastTime = -1f;
+        /// <summary>The live renderer (for testing hooks).</summary>
+        public static WorldRenderer Current;
         private CreatureDirector _creatures;
         private readonly BoundingFrustum _frustum = new BoundingFrustum(Matrix.Identity);
 
@@ -59,6 +65,10 @@ namespace DeepContract.Game.Rendering
             _tagMesh = ItemMeshes.BuildTag(device);
             _cableMesh = ItemMeshes.BuildCable(device);
             _creatureRenderer = new CreatureRenderer(device, _world, _cableMesh);
+            _ambient = new AmbientRenderer(device);
+            _ambient.BuildIslands(seed, Atmosphere.Haze);
+            Life = new AmbientLife(seed);
+            Current = this;
 
             var rng = new SeededRandom(seed ^ 0x5EED);
             _snowCloud = new QuadCloud(device, QualityProfile.MaxSnowParticles,
@@ -78,6 +88,7 @@ namespace DeepContract.Game.Rendering
         public void SetWorld(GameWorld world)
         {
             _bubbleColumns.SetVents(world.Vents);
+            _ambient.BuildIslands(world.Seed, Atmosphere.Haze);
         }
         public void SetCreatures(CreatureDirector creatures) => _creatures = creatures;
 
@@ -101,6 +112,10 @@ namespace DeepContract.Game.Rendering
             _sky.SetFrame(env);
             _sky.Apply();
             _dome.Draw(_device);
+            // Islands on the horizon: over the sky, under everything else (the sea hides their feet).
+            _world.SetFrame(env);
+            _world.SetTint(Vector3.One, 0f);
+            _ambient.DrawIslands(_world, env);
 
             // 2. Opaque world geometry.
             _device.DepthStencilState = DepthStencilState.Default;
@@ -146,6 +161,15 @@ namespace DeepContract.Game.Rendering
             _world.World = Matrix.Identity;
 
             if (_items != null) DrawItems(world, env, MathF.Min(maxDist, 70f));
+            // The harmless life: moved on here (it only exists round the camera), then drawn in one batch.
+            float dtLife = _lastTime < 0f ? 0f : env.Time - _lastTime;
+            _lastTime = env.Time;
+            Life.ActiveSchools = quality.SnowParticles < 600 ? 3 : AmbientLife.MaxSchools;
+            Life.Update(dtLife, env.Time, env.CamPos, env.CamPos, world.Boat.Position, world.Seabed);
+            _device.RasterizerState = NoCull;
+            _ambient.Draw(Life, _world, env, _frustum);
+            _device.RasterizerState = RasterizerState.CullCounterClockwise;
+
             if (_creatures != null)
             {
                 // Creature parts include thin double-sided fins and tiny fish.
@@ -265,6 +289,7 @@ namespace DeepContract.Game.Rendering
         {
             foreach (var m in _itemMeshes) m.Dispose();
             _creatureRenderer.Dispose();
+            _ambient.Dispose();
             _tagMesh.Dispose();
             _cableMesh.Dispose();
             _snowCloud.Dispose();
