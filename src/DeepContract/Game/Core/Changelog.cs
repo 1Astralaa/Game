@@ -13,6 +13,15 @@ namespace DeepContract.Game.Core
 
         public static readonly Entry[] Entries =
         {
+            new("1.1", "2026-12-20", "Room to breathe", new[]
+            {
+                "Less clutter on phones (tested at iPhone 16 size in Safari): the survey panel folds down to one line (orders done, RP, anything waiting to upload); tap it to see the full orders. The depth panel is just the number, and the air panel drops the pulse line.",
+                "Touch buttons re-laid out: all in the bottom-right corner, sized for a thumb, and no longer hidden under the depth readout or stacked on top of each other. Up and down sit in a column above SCAN; pause and full screen sit beside the depth readout.",
+                "The title screen fits a phone in landscape: logo, PLAY and the menus on the left, today's survey on the right, nothing cut off.",
+                "The compass's BOAT marker has its own row under the N/E/S/W letters, so the two no longer overlap.",
+                "Finds are catalogued on the boat: they're filed the moment you climb aboard, or press E anywhere on deck. No more hunting for the stern hatch.",
+                "A clear Back button on every menu screen: a big arrow in the top-left corner that says where it goes (to the title screen, the pause menu, the dive) and which key does the same (Esc, or B on a controller). The old Back rows now have an arrow too.",
+            }),
             new("1.0", "2026-12-20", "Nereid", new[]
             {
                 "The game is now NEREID: Deep Survey. You're a Recovery Division contract surveyor for Nereid Biogenics, a marine biotech company that abandoned its seafloor programme after the Thetis incident in 2011.",

@@ -7,6 +7,14 @@
 @if (Visible)
 {
     <div class="dc-menu pause">
+        @if (_screen == Screen.Main)
+        {
+            <BackButton OnClick="() => Activate(0)" To="@(GameState.ShiftNotStarted ? "the boat" : "the dive")" />
+        }
+        else
+        {
+            <BackButton OnClick="ToMain" To="@(GameState.ShiftNotStarted ? "the survey" : "the pause menu")" />
+        }
         @switch (_screen)
         {
             case Screen.Main:

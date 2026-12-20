@@ -25,8 +25,15 @@ else if (GameState.InShift)
     <div class="left-col">
         @if (!GameState.Dead)
         {
-            <div class="contract hud-panel survey">
+            <div class="contract hud-panel survey @(_surveyOpen ? "open" : "")" @onclick="() => _surveyOpen = !_surveyOpen">
                 <div class="ph"><NereidMark Class="hud" /><span>SURVEY #@GameState.SurveyNumber</span><span class="dim">@GameState.SurveyDate</span></div>
+                @* Phones show this one line instead of the full panel; tap it to open the orders. *@
+                <div class="mini">
+                    <span>Orders <b>@OrdersDone/@GameState.OrderCount</b></span>
+                    <span class="credits">@GameState.Credits RP</span>
+                    @if (GameState.PendingCount > 0) { <span class="pend">● @GameState.PendingCount to upload</span> }
+                    <span class="more">@(_surveyOpen ? "▴" : "▾")</span>
+                </div>
                 <div class="orders">
                     @for (int o = 0; o < GameState.OrderCount; o++)
                     {
@@ -350,6 +357,18 @@ else if (GameState.InShift)
 }
 
 @code {
+    private bool _surveyOpen;
+
+    private int OrdersDone
+    {
+        get
+        {
+            int n = 0;
+            for (int o = 0; o < GameState.OrderCount; o++) if (GameState.OrderProgress[o] >= GameState.OrderGoal[o]) n++;
+            return n;
+        }
+    }
+
     private float ValueBonus => DeepContract.Game.Loot.ItemManager.DistanceBonus(GameState.DiverPosition);
 
     private const float CompassHalf = 75f;

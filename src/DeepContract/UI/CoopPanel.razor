@@ -31,7 +31,7 @@
 
     <div class="dc-row @(Focus == 3 ? "sel" : "")" @onmouseover="() => Focus = 3" @onclick="() => OnBack.InvokeAsync()">
         <span class="cursor">@(Focus == 3 ? ">" : "")</span>
-        <span class="label">Back</span>
+        <span class="label">← Back</span>
     </div>
 
     <p class="dc-note small">Peer-to-peer connections can be blocked on strict networks (school, office, some mobile data). If joining fails, try another network.</p>

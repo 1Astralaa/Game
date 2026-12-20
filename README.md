@@ -92,7 +92,7 @@ On first launch the game asks which device you're playing on, then how much the 
 | Carry on after dying | E or Enter | A |
 | Co-op, after dying: switch which crewmate you watch | ← / → or click the "watching" banner | D-pad left / right |
 
-**Touch (phones and tablets).** Play in landscape; the game asks you to turn the phone sideways. The ⛶ button goes full screen.
+**Touch (phones and tablets).** Play in landscape; the game asks you to turn the phone sideways. The ⛶ button goes full screen. On phones the survey panel folds down to one line; tap it to open the full orders. Every menu screen has a Back button in the top-left corner.
 
 | Action | Touch |
 |---|---|
@@ -174,7 +174,7 @@ All the oxygen numbers live in `Game/Oxygen/OxygenTuning.cs` and `DiveGear.cs`. 
 
 - **Today's ocean.** `DailySurvey.SeedFor(date)` turns the UTC date into the world seed, so the seabed, wrecks, labs, items, creatures and strains are the same for everyone that day. The survey number counts days from 1 January 2026. The title screen counts down to the next ocean.
 - **Expeditions.** PLAY → Single player (or Co-op) puts you on the boat. Dive for as long as you like; end the expedition at the **field station** in the cabin (or take the helm) to file a report, then dive again or go back to the title.
-- **Research points (RP)** are the only currency. Sources: scans (25 RP plus 22 per danger level, ×1.5 for a species you'd never scanned, ×2–3.5 for a mutated strain), lab logs (70–160 RP, more further out), finds catalogued at the stern hatch or sent up in the winch basket (worth more the further from the boat), wreck survey fees, and survey order bonuses.
+- **Research points (RP)** are the only currency. Sources: scans (25 RP plus 22 per danger level, ×1.5 for a species you'd never scanned, ×2–3.5 for a mutated strain), lab logs (70–160 RP, more further out), finds catalogued as soon as you climb aboard the boat or sent up in the winch basket (worth more the further from the boat), wreck survey fees, and survey order bonuses.
 - **Scanner memory.** Scans and logs are held until you're at the boat, where they upload by themselves. Dying loses them. A scan of a species/strain already filed today, or a log already recovered, earns nothing.
 - **Survey orders.** Four a day, from the date: scan N species, recover today's item for Recovery Division, and two of: scan a mutated strain, reach a depth, download logs, enter labs.
 - **Mutated strains.** About 1 creature in 8 (more in the deep) is a Nereid strain: **Lumen** (bioluminescent), **Gigas** (1.6× size), **Pallid** (bleached) or **Chimera** (spliced colours). The Leviathan has no strains.
@@ -312,7 +312,7 @@ Friends can also join in the middle of a shift. They start at the boat.
 - Needs a browser with WebGL and WebAssembly (any recent Chrome, Edge, Firefox or Safari).
 - Co-op uses peer-to-peer WebRTC. Some strict networks (school, office, some mobile data) block it. If joining fails, try another network.
 - The co-op host must keep the game open: the dive runs in their browser.
-- Touch controls need landscape. Very small phones are cramped.
+- Touch controls need landscape.
 - Controller-only players need one click or key press before sound starts (a browser rule).
 
 ---

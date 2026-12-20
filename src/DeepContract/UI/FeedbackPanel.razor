@@ -59,7 +59,7 @@
     </div>
     <div class="dc-row @(Focus == BackRow ? "sel" : "")" @onmouseover="() => Focus = BackRow" @onclick="() => OnBack.InvokeAsync()">
         <span class="cursor">@(Focus == BackRow ? ">" : "")</span>
-        <span class="label">Back</span>
+        <span class="label">← Back</span>
     </div>
     @if (!string.IsNullOrEmpty(_message))
     {

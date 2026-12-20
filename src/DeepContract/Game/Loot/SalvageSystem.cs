@@ -87,6 +87,10 @@ namespace DeepContract.Game.Loot
                 if (input.SlotPressed >= 0) Inventory.Select(input.SlotPressed);
                 if (input.SlotCycle != 0) Inventory.Cycle(input.SlotCycle);
 
+                // Finds are catalogued the moment you step aboard: no need to find the stern hatch.
+                if (diver.OnBoat && !_wasOnBoat && Inventory.SalvageCount > 0) HandIn();
+                _wasOnBoat = diver.OnBoat;
+
                 FindTarget(camera, world, diver);
                 if (input.InteractPressed && !InteractBlocked) Interact(diver);
                 if (input.DropPressed) DropActive(camera, diver);
@@ -103,6 +107,7 @@ namespace DeepContract.Game.Loot
         }
 
         private Vector3 _handsAt;
+        private bool _wasOnBoat;
 
         // ---------- Looking at things ----------
 
@@ -133,6 +138,8 @@ namespace DeepContract.Game.Loot
             else if (basket.AtDepth)
                 Consider(basket.Center, 3.6f, 0.45f, Inventory.SalvageCount > 0 ? InteractKind.BasketLoad : InteractKind.BasketSend, null);
             if (kind == InteractKind.BasketSend && basket.Contents.Count == 0) kind = InteractKind.None;
+            // Anywhere on deck counts: if you're aboard holding finds and not looking at anything else, catalogue them.
+            if (kind == InteractKind.None && diver.OnBoat && Inventory.SalvageCount > 0) kind = InteractKind.Deposit;
 
             TargetKind = kind;
             TargetItem = best;
@@ -293,7 +300,7 @@ namespace DeepContract.Game.Loot
                 return;
             }
             int count = 0, value = 0, bonus = 0;
-                        var receipt = StartReceipt("CATALOGUED · STERN HATCH", "");
+                        var receipt = StartReceipt("CATALOGUED · ON BOARD", "");
             for (int i = 0; i < Inventory.SlotCount; i++)
             {
                 WorldItem it = Inventory[i];
@@ -705,7 +712,7 @@ namespace DeepContract.Game.Loot
         public void HostDeposit(int slot, System.ReadOnlySpan<int> ids, string who)
         {
             int count = 0, value = 0, bonus = 0;
-                        var receipt = StartReceipt("CATALOGUED · STERN HATCH", who.TrimEnd(' ', ':'));
+                        var receipt = StartReceipt("CATALOGUED · ON BOARD", who.TrimEnd(' ', ':'));
             foreach (int id in ids)
             {
                 WorldItem it = Find(id);

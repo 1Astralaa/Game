@@ -38,7 +38,7 @@ namespace DeepContract.Game.Company
 
         // ---- Finds ----
         public const string HandsFull = "Hands full. Drop something (Q) or catalogue it at the boat.";
-        public const string TargetPickedUp = "That's today's recovery order. Bring it to the stern hatch.";
+        public const string TargetPickedUp = "That's today's recovery order. Bring it back aboard the boat.";
         public const string HandedIn = "Catalogued";
         public const string BasketDelivered = "Basket catalogued:";
         public const string BasketEmpty = "The basket came back empty.";

@@ -57,15 +57,21 @@
                                 <div class="mode-text">Up to 4 divers. Host a room or join one with a code: everyone surveys the same ocean.</div>
                             </div>
                         </div>
-                        <div class="sec-row">
-                            <div class="sec-item @(_focus == 2 ? "sel" : "")" @onmouseover="() => _focus = 2" @onclick="ToMain">‹ Back</div>
-                        </div>
                     }
                 </div>
                 <div class="title-right">
                     <SurveyCard />
                 </div>
             </div>
+        }
+
+        @if (_screen == Screen.Coop)
+        {
+            <BackButton OnClick="ToMode" To="single player or co-op" />
+        }
+        else if (_screen != Screen.Main)
+        {
+            <BackButton OnClick="ToMain" To="the title screen" />
         }
 
         @switch (_screen)
@@ -148,10 +154,8 @@
                 else if (key == NavKey.Select) Activate(_focus);
                 break;
             case Screen.Mode:
-                if (key == NavKey.Left || key == NavKey.Right) _focus = _focus == 2 ? 0 : 1 - _focus;
-                else if (key == NavKey.Down) _focus = 2;
-                else if (key == NavKey.Up && _focus == 2) _focus = 0;
-                else if (key == NavKey.Select) { if (_focus == 2) ToMain(); else PickMode(_focus); }
+                if (key == NavKey.Left || key == NavKey.Right) _focus = 1 - _focus;
+                else if (key == NavKey.Select) PickMode(_focus);
                 else if (key == NavKey.Back) ToMain();
                 break;
             case Screen.Coop:

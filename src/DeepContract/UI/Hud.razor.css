@@ -264,7 +264,7 @@
 
 .compass-strip {
     position: relative;
-    height: 34px;
+    height: 46px;
     overflow: hidden;
     background: linear-gradient(90deg, transparent, rgba(4, 16, 24, 0.7) 18%, rgba(4, 16, 24, 0.7) 82%, transparent);
     border-bottom: 1px solid rgba(150, 215, 230, 0.25);
@@ -272,9 +272,13 @@
     mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
 }
 
+/* Its own row under the N/E/S/W letters, so the two never overlap. */
 .boat-marker {
     position: absolute;
-    bottom: 1px;
+    bottom: 2px;
+    padding: 0 4px;
+    line-height: 1.25;
+    background: rgba(4, 16, 24, 0.85);
     transform: translateX(-50%);
     font-family: var(--dc-cond);
     font-weight: 600;
@@ -1141,11 +1145,6 @@
     to { opacity: 1; transform: translate(-50%, 0); }
 }
 
-/* Phones: drop the depth gauge (the number stays) to make room for the touch buttons. */
-@media (max-height: 520px) {
-    .depth-gauge, .depth-panel dl.small { display: none; }
-    .depth-panel { grid-template-columns: 1fr; width: 150px; }
-}
 
 /* ---- Today's survey (top left) ---- */
 .contract.survey { width: 290px; }
@@ -1155,6 +1154,11 @@
 .contract.survey .order .n { opacity: 0.6; }
 .contract.survey .order.met .txt { text-decoration: line-through; opacity: 0.5; }
 .contract.survey .scanmem { display: flex; justify-content: space-between; gap: 8px; font-size: 0.72rem; padding: 4px 6px; margin: 2px 0 4px; background: rgba(150, 215, 230, 0.06); }
+.contract.survey .mini { display: none; align-items: baseline; gap: 10px; font-size: 0.78rem; white-space: nowrap; }
+.contract.survey .mini b { color: #fff; }
+.contract.survey .mini .credits { color: var(--dc-yellow); }
+.contract.survey .mini .pend { color: #ffc27a; }
+.contract.survey .mini .more { margin-left: auto; opacity: 0.6; }
 .contract.survey .scanmem .k { font-family: var(--dc-cond); letter-spacing: 0.14em; opacity: 0.7; }
 .contract.survey .scanmem.on { background: rgba(255, 170, 60, 0.14); color: #ffd7a0; animation: scanmem-pulse 2.4s ease-in-out infinite; }
 @keyframes scanmem-pulse { 0%, 100% { box-shadow: inset 0 0 0 1px rgba(255, 170, 60, 0.15); } 50% { box-shadow: inset 0 0 0 1px rgba(255, 170, 60, 0.5); } }
@@ -1202,3 +1206,30 @@
 
 /* Gentle wet-lens edge on the whole view. */
 .vignette { box-shadow: inset 0 0 160px rgba(0, 10, 20, 0.45); }
+
+/* Phones (landscape): keep only what you need mid-dive. The survey folds down to one line (tap to
+   open), the depth gauge becomes a number, and the bottom right is left clear for the touch buttons. */
+@media (max-height: 520px) {
+    .left-col { top: 8px; left: 8px; width: 250px; }
+    .contract.survey { width: 250px; padding: 6px 10px 7px; pointer-events: auto; cursor: pointer; }
+    .contract.survey .ph { margin-bottom: 3px; padding-bottom: 3px; }
+    .contract.survey .mini { display: flex; }
+    .contract.survey:not(.open) .orders,
+    .contract.survey:not(.open) .kv,
+    .contract.survey:not(.open) .scanmem { display: none; }
+    .contract.survey.open .mini .credits, .contract.survey.open .mini .pend { display: none; }
+
+    .depth-gauge, .depth-panel dl.small, .depth-panel .ph { display: none; }
+    .depth-panel { top: 8px; right: 8px; grid-template-columns: 1fr; width: 118px; padding: 5px 10px 6px; }
+
+    .o2-panel { left: 8px; bottom: 8px; width: 230px; padding: 6px 10px 7px; }
+    .o2-foot { display: none; }
+    .gear-panel { left: 8px; right: auto; bottom: 74px; width: 230px; padding: 5px 10px 6px; }
+    .gear-panel .small { display: none; }
+
+    .hands { bottom: 10px; }
+    .hands .slot { width: 104px; height: 44px; }
+    .hands .slot .meta { display: none; }
+    .toast { top: 64px; max-width: 60vw; }
+    .receipt { right: auto; left: 8px; top: 64px; transform: none; width: 250px; }
+}

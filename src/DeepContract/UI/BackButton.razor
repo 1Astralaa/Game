@@ -1,0 +1,32 @@
+@inject GameStateService GameState
+
+@* The way out of any menu screen: a big arrow button pinned to the top-left corner, saying where it
+   goes and which key does the same (Esc on a keyboard, B on a controller). *@
+
+<button type="button" class="back-btn" @onclick="() => OnClick.InvokeAsync()" aria-label="@($"Back to {To}")">
+    <span class="arrow" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M15 5 L8 12 L15 19" /></svg>
+    </span>
+    <span class="txt">
+        <span class="main">BACK</span>
+        <span class="to">to @To</span>
+    </span>
+    @if (KeyHint.Length > 0)
+    {
+        <span class="key">@KeyHint</span>
+    }
+</button>
+
+@code {
+    [Parameter] public EventCallback OnClick { get; set; }
+
+    /// <summary>Where it goes, e.g. "the title screen".</summary>
+    [Parameter] public string To { get; set; } = "the title screen";
+
+    private string KeyHint => GameState.ActiveDevice switch
+    {
+        InputDevice.Gamepad => "B",
+        InputDevice.Touch => "",
+        _ => "Esc",
+    };
+}

@@ -509,15 +509,21 @@ html, body {
     pointer-events: none;
 }
 
-/* Small landscape screens (phones): shrink the HUD and menus to fit. */
+/* Small landscape screens (phones, e.g. an iPhone in Safari): shrink the HUD a little and pack the
+   buttons into the bottom-right corner, sized for a thumb, clear of the depth readout. */
 @media (max-height: 520px) {
-    .ui-layer { zoom: 0.62; }
-    #touch-ui .t-btn { transform: scale(0.85); }
-    #touch-ui .t-up { bottom: 272px; }
-    #touch-ui .t-down { bottom: 212px; }
-    #touch-ui .t-pause, #touch-ui .t-full { top: 6px; left: auto; margin-left: 0; }
-    #touch-ui .t-pause { right: 168px; }
-    #touch-ui .t-full { right: 218px; }
+    .ui-layer { zoom: 0.72; }
+    #touch-ui .t-btn { width: 48px; height: 48px; font-size: 0.62rem; }
+    #touch-ui .t-use { right: 12px; bottom: 12px; width: 70px; height: 70px; font-size: 0.85rem; }
+    #touch-ui .t-interact { right: 92px; bottom: 16px; width: 54px; height: 54px; font-size: 1.05rem; }
+    #touch-ui .t-drop { right: 156px; bottom: 12px; width: 44px; height: 44px; font-size: 0.56rem; }
+    #touch-ui .t-scan { right: 22px; bottom: 92px; width: 52px; height: 52px; }
+    #touch-ui .t-torch { right: 88px; bottom: 82px; width: 46px; height: 46px; font-size: 0.56rem; }
+    #touch-ui .t-down { right: 22px; bottom: 156px; width: 46px; height: 46px; }
+    #touch-ui .t-up { right: 22px; bottom: 208px; width: 46px; height: 46px; }
+    #touch-ui .t-pause, #touch-ui .t-full { top: 8px; left: auto; margin-left: 0; width: 38px; height: 38px; }
+    #touch-ui .t-pause { right: 104px; }
+    #touch-ui .t-full { right: 148px; font-size: 1rem; }
     #touch-ui .t-help { display: none; }
 }
 @media (min-height: 521px) and (max-height: 760px) and (pointer: coarse) {
@@ -1086,3 +1092,69 @@ html, body {
 .paper.report .order.done { color: #1d6b4a; }
 .paper.report .buttons { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
 .paper .dc-button.sel { border-color: #1d4d5a; box-shadow: 0 0 0 2px rgba(29, 77, 90, 0.25); }
+
+/* ---------- The Back button: pinned top-left on every menu screen ---------- */
+.back-btn {
+    position: absolute;
+    top: 18px;
+    left: 18px;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 14px 8px 8px;
+    font-family: var(--dc-mono);
+    color: var(--dc-ink);
+    background: rgba(4, 18, 26, 0.82);
+    border: 1px solid rgba(92, 225, 212, 0.45);
+    border-radius: 10px;
+    cursor: pointer;
+    pointer-events: auto;
+    transition: background 0.12s, border-color 0.12s, transform 0.12s;
+}
+.back-btn:hover, .back-btn:focus-visible { background: rgba(92, 225, 212, 0.16); border-color: var(--dc-yellow); outline: none; }
+.back-btn:active { transform: scale(0.97); }
+.back-btn .arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: var(--dc-yellow);
+}
+.back-btn .arrow svg { width: 22px; height: 22px; fill: none; stroke: #04121a; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.back-btn .txt { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.1; }
+.back-btn .main { font-family: var(--dc-cond); font-weight: 700; font-size: 1.05rem; letter-spacing: 0.16em; color: #fff; }
+.back-btn .to { font-size: 0.7rem; opacity: 0.65; }
+.back-btn .key {
+    margin-left: 4px;
+    padding: 1px 6px;
+    font-size: 0.68rem;
+    border: 1px solid rgba(216, 238, 242, 0.4);
+    border-radius: 4px;
+    opacity: 0.75;
+}
+/* Leave room under it so it never sits on top of a panel's heading. */
+.dc-menu:has(> .back-btn) { padding-top: 78px; }
+
+/* Phones (landscape): the title screen side by side and nothing cut off at the top; the
+   keyboard hints at the bottom mean nothing on a touch screen. */
+@media (max-height: 520px) {
+    .dc-menu { justify-content: safe center; }
+    .dc-menu.title-screen { padding: 14px 18px; }
+    .title-grid { grid-template-columns: minmax(0, 1.1fr) minmax(260px, 0.9fr); gap: 28px; }
+    .title-left .tag { display: none; }
+    .brand { gap: 14px; margin-bottom: 14px; }
+    .nereid-mark.big { width: 72px; height: 72px; }
+    .brand-text .logo { font-size: 3.6rem; }
+    .survey-card { padding: 10px 14px; }
+    .survey-card .sc-profile { display: none; }
+    .survey-card .sc-orders li { padding: 4px 0; }
+    .dc-footer { display: none; }
+    .back-btn { top: 10px; left: 10px; }
+    .dc-row.big { font-size: 1.05rem; padding: 1px 0; }
+    .dc-menu.pause .dc-panel { padding-top: 10px; padding-bottom: 10px; }
+    .dc-menu:has(> .back-btn) { padding-top: 70px; }
+}
+@media (pointer: coarse) { .back-btn .key { display: none; } }
