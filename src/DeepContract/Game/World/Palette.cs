@@ -55,8 +55,21 @@ namespace DeepContract.Game.World
         public static readonly Color TubeWorm = new Color(222, 218, 204);
         public static readonly Color TubeWormTip = new Color(214, 44, 52);
 
+        // Nereid Biogenics: weathered white modules with a teal band, navy trim.
+        public static readonly Color NereidWhite = new Color(188, 196, 198);
+        public static readonly Color NereidTeal = new Color(26, 150, 158);
+        public static readonly Color NereidNavy = new Color(20, 34, 50);
+        public static readonly Color Concrete = new Color(104, 110, 112);
+        public static readonly Color LabGlass = new Color(28, 52, 62);
+        public static readonly Color TankGlow = new Color(70, 230, 190);
+        public static readonly Color TankMurk = new Color(36, 70, 60);
+        public static readonly Color ScreenGlow = new Color(90, 210, 255);
+        public static readonly Color LampGlow = new Color(255, 232, 186);
+        public static readonly Color BeaconRed = new Color(255, 64, 44);
+        public static readonly Color Biohazard = new Color(236, 168, 40);
+
         // Boat and Company branding.
-        public static readonly Color CompanyYellow = new Color(244, 196, 48);
+        public static readonly Color CompanyYellow = new Color(36, 166, 170); // Nereid teal on the survey vessel
         public static readonly Color HullWhite = new Color(222, 222, 212);
         public static readonly Color HullRed = new Color(150, 52, 40);
         public static readonly Color Deck = new Color(150, 126, 96);

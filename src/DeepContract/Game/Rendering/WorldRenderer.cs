@@ -107,6 +107,7 @@ namespace DeepContract.Game.Rendering
             _device.RasterizerState = RasterizerState.CullCounterClockwise;
             _world.SetFrame(env);
             _world.World = Matrix.Identity;
+            _world.SetTint(Vector3.One, 1f);
             _world.Apply();
 
             _frustum.Matrix = env.ViewProj;
@@ -130,7 +131,8 @@ namespace DeepContract.Game.Rendering
             }
             ChunksDrawn = drawn;
 
-            // Boat (its own transform; no sway).
+            // Boat (its own transform; no sway, no weathering).
+            _world.SetTint(Vector3.One, 0f);
             _world.World = world.Boat.World;
             _world.Apply();
             world.Boat.Mesh.Draw(_device);

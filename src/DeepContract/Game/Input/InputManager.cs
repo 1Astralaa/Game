@@ -31,6 +31,7 @@ namespace DeepContract.Game.Input
 
         private KeyboardState _kb, _prevKb;
         private GamePadState _pad, _prevPad;
+        private bool _rightDown;
         private bool _mouseDown, _prevMouseDown;
         private int _wheel, _prevWheel;
         private long _upRepeatAt, _downRepeatAt;
@@ -38,7 +39,7 @@ namespace DeepContract.Game.Input
 
         // Touch: what the on-screen controls report (see touch-controls.js).
         private const float TouchRadiansPerPixel = 0.0048f;
-        private const int TouchUp = 1, TouchDown = 2, TouchUse = 4, TouchInteract = 8, TouchDrop = 16, TouchTorch = 32, TouchPause = 128, TouchSprint = 256;
+        private const int TouchUp = 1, TouchDown = 2, TouchUse = 4, TouchInteract = 8, TouchDrop = 16, TouchTorch = 32, TouchPause = 128, TouchSprint = 256, TouchScan = 512;
         private readonly double[] _touch = new double[6];
         private bool _touchSeen, _touchShown;
 
@@ -61,6 +62,8 @@ namespace DeepContract.Game.Input
         /// <summary>Use the item in your hands: left mouse button (while the pointer is locked) or RT.</summary>
         public bool UsePressed;
         public bool UseHeld;
+        /// <summary>Hold to scan what's in the middle of the view: R or the right mouse button, LB, or SCAN on touch.</summary>
+        public bool ScanHeld;
 
         // Menu navigation (read even while gameplay is paused).
         public bool MenuUp;
@@ -102,6 +105,7 @@ namespace DeepContract.Game.Input
             _prevMouseDown = _mouseDown;
             MouseState mouse = Mouse.GetState();
             _mouseDown = mouse.LeftButton == ButtonState.Pressed;
+            _rightDown = mouse.RightButton == ButtonState.Pressed;
             _prevWheel = _wheel;
             _wheel = mouse.ScrollWheelValue;
             float mdx = (float)BrowserInput.TakeMouseDX();
@@ -130,7 +134,7 @@ namespace DeepContract.Game.Input
                 || (_pad.IsConnected && (PadPressed(Buttons.A) || PadPressed(Buttons.Start)));
             ReadMenu();
             PausePressed |= (touchPressed & TouchPause) != 0;
-            UsePressed = UseHeld = false;
+            UsePressed = UseHeld = ScanHeld = false;
             if (!gameplayActive) return;
 
             // Mouse use only counts while the pointer is locked, so the click that locks it doesn't fire.
@@ -138,6 +142,7 @@ namespace DeepContract.Game.Input
             {
                 UseHeld |= _mouseDown;
                 UsePressed |= _mouseDown && !_prevMouseDown;
+                ScanHeld |= _rightDown;
             }
             if (_pad.IsConnected)
             {
@@ -158,6 +163,7 @@ namespace DeepContract.Game.Input
             TorchPressed |= Pressed(Keys.F);
             InteractPressed |= Pressed(Keys.E);
             DropPressed |= Pressed(Keys.Q);
+            ScanHeld |= Down(Keys.R);
             QualityCyclePressed |= Pressed(Keys.F2);
             MapPressed |= Pressed(Keys.M);
             MapZoomPressed |= Pressed(Keys.Z);
@@ -188,6 +194,7 @@ namespace DeepContract.Game.Input
                 TorchPressed |= PadPressed(Buttons.Y);
                 InteractPressed |= PadPressed(Buttons.X);
                 DropPressed |= PadPressed(Buttons.RightShoulder);
+                ScanHeld |= PadDown(Buttons.LeftShoulder);
                 QualityCyclePressed |= PadPressed(Buttons.Back);
                 MapPressed |= PadPressed(Buttons.DPadUp);
                 MapZoomPressed |= PadPressed(Buttons.DPadDown);
@@ -212,6 +219,7 @@ namespace DeepContract.Game.Input
                 UsePressed |= (touchPressed & TouchUse) != 0;
                 InteractPressed |= (touchPressed & TouchInteract) != 0;
                 DropPressed |= (touchPressed & TouchDrop) != 0;
+                ScanHeld |= (touchHeld & TouchScan) != 0;
                 TorchPressed |= (touchPressed & TouchTorch) != 0;
                 float k = TouchRadiansPerPixel * settings.MouseSensitivity;
                 Look.X += (float)_touch[2] * k;

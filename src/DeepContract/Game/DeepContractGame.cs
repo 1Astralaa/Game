@@ -54,16 +54,12 @@ namespace DeepContract.Game
         private static float _pendingYaw, _pendingPitch;
         private static bool? _pendingTorch;
         private static float? _pendingOxygen;
-        private static float? _pendingHour;
         /// <summary>Testing aid: don't pause when the mouse pointer isn't locked (automated browsers can't lock it).</summary>
         public static bool NoAutoPause;
 
         public static void RequestCommand(string command) { if (_currentState != null) _currentState.Command = command; }
 
-        /// <summary>Sets the shift clock (testing aid).</summary>
-        public static void RequestHour(float hour) => _pendingHour = hour;
         private static int? _pendingCredits;
-        private static int? _pendingQuota;
         private static string _pendingTool;
         private static bool _pendingUse, _pendingInteract;
         private static CreatureDirector _currentCreatures;
@@ -121,7 +117,15 @@ namespace DeepContract.Game
             if (_current == null) return "";
             var sb = new System.Text.StringBuilder();
             foreach (var w in _current.Wrecks)
-                sb.AppendLine(FormattableString.Invariant($"{w.Name},{w.Position.X:0},{w.Position.Y:0.0},{w.Position.Z:0}"));
+            {
+                sb.Append(FormattableString.Invariant($"{w.Name},{w.Position.X:0},{w.Position.Y:0.0},{w.Position.Z:0}"));
+                if (w.IsLab)
+                {
+                    Vector3 t = w.ToWorld(w.TerminalLocal);
+                    sb.Append(FormattableString.Invariant($",lab,{t.X:0.00},{t.Y:0.00},{t.Z:0.00}"));
+                }
+                sb.AppendLine();
+            }
             return sb.ToString();
         }
 
@@ -233,12 +237,12 @@ namespace DeepContract.Game
 
         private static GameStateService _currentState;
         private static DeepContractGame _currentGame;
-        /// <summary>Phase, day, clock and money, for testing.</summary>
+        /// <summary>Phase, survey, research and position, for testing.</summary>
         public static string DescribeRun()
         {
             var s = _currentState;
             if (s == null) return "";
-            return FormattableString.Invariant($"phase={s.Phase} paused={s.Paused} day={s.Day}/{s.DaysTotal} hour={s.Hour:0.00} contract={s.ContractNumber} quota={s.Deposited}/{s.Quota} credits={s.Credits} dead={s.Dead} save={s.HasSave} pos={s.DiverPosition.X:0.00},{s.DiverPosition.Y:0.00},{s.DiverPosition.Z:0.00} onBoat={s.OnBoat} calm={(_currentCreatures?.Calm ?? false)} site={s.WorldSeed} deep={World.WorldLayout.DeepDir.X:0.000},{World.WorldLayout.DeepDir.Y:0.000} shift={World.WorldLayout.Shift:0} course={s.CourseChoice} torch={s.HasTorch}");
+            return FormattableString.Invariant($"phase={s.Phase} paused={s.Paused} survey={s.SurveyNumber} date={s.SurveyDate} rp={s.Credits} pending={s.PendingCount}/{s.PendingResearch} today={s.ResearchToday} dead={s.Dead} save={s.HasSave} pos={s.DiverPosition.X:0.00},{s.DiverPosition.Y:0.00},{s.DiverPosition.Z:0.00} onBoat={s.OnBoat} calm={(_currentCreatures?.Calm ?? false)} site={s.WorldSeed} deep={World.WorldLayout.DeepDir.X:0.000},{World.WorldLayout.DeepDir.Y:0.000} shift={World.WorldLayout.Shift:0} torch={s.HasTorch}");
         }
 
         /// <summary>Puts a tool in the diver's hands (testing aid).</summary>
@@ -253,7 +257,6 @@ namespace DeepContract.Game
 
         /// <summary>Adds credits (testing aid).</summary>
         public static void RequestCredits(int amount) => _pendingCredits = amount;
-        public static void RequestQuota(int amount) => _pendingQuota = amount;
 
         /// <summary>Sets the tank to this many seconds (testing aid).</summary>
         public static void RequestOxygen(float seconds) => _pendingOxygen = seconds;
@@ -421,6 +424,7 @@ namespace DeepContract.Game
             UpdateShift(dt);
             UpdateSurvey(dt);
             HandleDeath();
+            if (_state.Phase == GamePhase.Diving) UpdateResearch(dt, gameplay);
             if (_state.Phase == GamePhase.Diving)
             {
                 _salvage.Update(dt, gameplay, _input, _diver, _camera, _world);
@@ -478,24 +482,11 @@ namespace DeepContract.Game
             }
         }
 
-        /// <summary>The death screen was dismissed: end the run, or (respawn mode) back to the boat.</summary>
+        /// <summary>The death screen was dismissed: back to the boat, minus whatever the scanner was holding.</summary>
         private void AfterDeath()
         {
-            if (Coop)
-            {
-                // The crew carries on: watch them until the shift ends.
-                _spectating = true;
-                _spectateSlot = -1;
-                return;
-            }
-            if (_state.Settings.DeathEndsRun)
-            {
-                EndRunDeceased();
-                return;
-            }
-            bool leftBehind = _oxygen.Death == DeathCause.LeftBehind || _shift.Over;
             Respawn();
-            if (leftBehind) EndDay("Left behind", Memos.Pick(Memos.LeftBehind, _memoCounter++) + " You were collected the next morning. Invoice to follow.");
+            if (_state.ResearchLost > 0) _state.ShowToast(Memos.ScanMemoryLost);
         }
 
         /// <summary>
@@ -626,56 +617,50 @@ namespace DeepContract.Game
             _warnedLeviathan = _warnedHunted = false;
         }
 
-        /// <summary>The boat terminal is open: menu navigation and purchases.</summary>
+        /// <summary>The field station is open: menu navigation, purchases, and ending the expedition.</summary>
         private void UpdateTerminal()
         {
-            // The shop's items, tomorrow's courses, then clock out (end the day).
-            int firstCourse = ShopCatalog.All.Length;
-            int clockOut = firstCourse + Course.Count;
-            int count = clockOut + 1;
+            // The shop's items, then "End expedition".
+            int endIndex = ShopCatalog.All.Length;
+            int count = endIndex + 1;
             int before = _state.TerminalIndex;
             if (_input.MenuUp) _state.TerminalIndex = (_state.TerminalIndex + count - 1) % count;
             if (_input.MenuDown) _state.TerminalIndex = (_state.TerminalIndex + 1) % count;
-            if (_state.TerminalIndex != before) _clockOutArmed = false;
+            if (_state.TerminalIndex != before) _endArmed = false;
             int buy = _state.PurchaseRequest;
             _state.PurchaseRequest = -1;
             if (_input.MenuSelect) buy = _state.TerminalIndex;
-            if (buy == clockOut)
+            if (buy == endIndex)
             {
                 _state.TerminalIndex = buy;
-                if (_clockOutArmed)
+                if (_endArmed)
                 {
-                    _clockOutArmed = false;
+                    _endArmed = false;
                     if (IsClient)
                     {
-                        // Anyone in the crew can call it a day: the host ends it for everyone.
+                        // Anyone in the crew can end it: the host ends it for everyone.
                         _w.Begin(Net.MsgType.ReqClockOut);
                         SendHost();
-                        _state.TerminalMessage = "Clocking the crew out…";
+                        _state.TerminalMessage = "Filing the expedition report…";
                     }
                     else
                     {
-                        ClockOut(Coop ? _players[_mySlot].Name : null);
+                        _state.TerminalOpen = false;
+                        EndExpedition(Coop ? _players[_mySlot].Name : null);
                         return;
                     }
                 }
                 else
                 {
-                    _clockOutArmed = true;
+                    _endArmed = true;
                     _state.TerminalMessage = Coop
-                        ? "Clock out and end the shift for the whole crew? Select again to confirm."
-                        : "Clock out and end today's shift? Select again to confirm.";
+                        ? "End the expedition for the whole crew and file the report? Select again to confirm."
+                        : "End the expedition and file today's report? Select again to confirm.";
                 }
-            }
-            else if (buy >= firstCourse && buy < clockOut)
-            {
-                _clockOutArmed = false;
-                _state.TerminalIndex = buy;
-                SetCourse(buy - firstCourse);
             }
             else if (buy >= 0)
             {
-                _clockOutArmed = false;
+                _endArmed = false;
                 _state.TerminalIndex = buy;
                 _state.TerminalMessage = _salvage.Buy(buy);
             }
@@ -684,61 +669,10 @@ namespace DeepContract.Game
             _state.TerminalCloseRequested = false;
         }
 
-        private bool _clockOutArmed;
-
-        /// <summary>Sets tomorrow's course (co-op crew members ask the host).</summary>
-        private void SetCourse(int k)
-        {
-            if (k < 0 || k >= Course.Count) return;
-            CourseOption to = Course.Options(_salvage.Run.SiteSeed)[k];
-            if (IsClient)
-            {
-                _w.Begin(Net.MsgType.ReqCourse).U8((byte)k);
-                SendHost();
-                _salvage.Run.CourseChoice = k; // shown at once; the host's snapshot confirms it
-                _state.TerminalMessage = $"Course set: {to.Name}, {to.Heading}.";
-                return;
-            }
-            HostSetCourse(k, Coop ? _players[_mySlot].Name : null);
-            _state.TerminalMessage = $"Course set: {to.Name}, {to.Heading}. The boat sails there tonight.";
-        }
-
-        private void HostSetCourse(int k, string who)
-        {
-            var run = _salvage.Run;
-            if (k < 0 || k >= Course.Count || run.CourseChoice == k) return;
-            run.CourseChoice = k;
-            if (Coop)
-            {
-                CourseOption to = Course.Options(run.SiteSeed)[k];
-                Announce($"{who ?? "The host"} set tomorrow's course: {to.Name}, to the {to.Heading}.");
-            }
-        }
-
-        /// <summary>Ends the day early from the terminal (in co-op, <paramref name="by"/> is who asked).</summary>
-        private void ClockOut(string by)
-        {
-            string at = FormatHour(_shift.Hour);
-            string reason = by == null
-                ? $"You clocked out at {at}. Early departures are noted, neutrally, in your file."
-                : $"{by} clocked the crew out at {at}. Early departures are noted, neutrally, in everyone's file.";
-            if (Coop) Announce($"{by} clocked the crew out.");
-            EndDay("Clocked out", reason);
-        }
-
-        private static string FormatHour(float hour)
-        {
-            int minutes = (int)(hour * 60f);
-            return $"{minutes / 60:00}:{minutes % 60:00}";
-        }
+        private bool _endArmed;
 
         private void ApplyDebugRequests()
         {
-            if (_pendingHour.HasValue)
-            {
-                _shift.SetHour(_pendingHour.Value);
-                _pendingHour = null;
-            }
             if (_pendingBoard.HasValue)
             {
                 Vector3 at = _pendingBoard.Value;
@@ -763,14 +697,6 @@ namespace DeepContract.Game
             {
                 _salvage.Run.Credits += _pendingCredits.Value;
                 _pendingCredits = null;
-            }
-            if (_pendingQuota.HasValue)
-            {
-                var run = _salvage.Run;
-                run.Credits += _pendingQuota.Value;
-                run.TotalEarned += _pendingQuota.Value;
-                run.Contract.Deposited += _pendingQuota.Value;
-                _pendingQuota = null;
             }
             if (_pendingTool != null)
             {
@@ -878,6 +804,8 @@ namespace DeepContract.Game
             _deadFor = 0f;
             _torch.SetOn(false);
             _state.SalvageLost = _salvage.DropAll(_diver.Position);
+            _state.ResearchLost = _pending.Count;
+            _pending.Clear();
             _state.TerminalOpen = false;
             if (IsClient)
             {
@@ -894,7 +822,7 @@ namespace DeepContract.Game
             {
                 DeathCause.Crushed => Memos.Crushed,
                 DeathCause.Eaten => Memos.Eaten,
-                DeathCause.LeftBehind => Memos.LeftBehind,
+                
                 _ => _prey.RecentlyAttacked(25f) ? Memos.DrownedAfterAttack : Memos.Drowned,
             };
             _state.DeathMemo = Memos.Pick(memos, _memoCounter++);
@@ -1017,13 +945,10 @@ namespace DeepContract.Game
             _state.DiveSeconds = _diveSeconds;
             _state.CanRespawn = _oxygen.Dead && _deadFor > RespawnDelay;
             PublishSalvage();
+            PublishOrders();
             _state.ActiveDevice = _input.ActiveDevice;
             _state.PointerLocked = _input.PointerLocked;
             _state.ChunksDrawn = _renderer.ChunksDrawn;
-            _state.Day = _salvage.Run.Contract.Day;
-            _state.DaysTotal = _salvage.Run.Contract.DaysTotal;
-            _state.Hour = _shift.Hour;
-            _state.ShiftSecondsLeft = _shift.SecondsLeft;
             _state.ShiftElapsed = _shift.Elapsed;
             _state.CreaturesDrawn = _renderer.CreaturesDrawn;
             PublishCreatures();
@@ -1067,16 +992,11 @@ namespace DeepContract.Game
         private void PublishSalvage()
         {
             var run = _salvage.Run;
-            var c = run.Contract;
+            var c = run.Survey;
             _state.Credits = run.Credits;
-            _state.ContractNumber = c.Number;
-            _state.Quota = c.Quota;
-            _state.Deposited = c.Deposited;
-            _state.DaysLeft = c.DaysLeft;
             _state.TargetName = c.Target?.Name ?? "";
             _state.TargetsDeposited = c.TargetsDeposited;
             _state.TargetsRequired = c.TargetsRequired;
-            _state.TargetBonus = c.TargetBonus;
 
             var inv = _salvage.Inventory;
             _state.BeltSlots = inv.BeltSlots;
@@ -1127,13 +1047,6 @@ namespace DeepContract.Game
                 _ => "",
             };
 
-            if (_coursesFor != run.SiteSeed || _state.Courses.Length == 0)
-            {
-                _coursesFor = run.SiteSeed;
-                _state.Courses = Course.Options(run.SiteSeed);
-            }
-            _state.CourseChoice = run.CourseChoice;
-
             if (_state.TerminalOpen)
             {
                 if (_state.ShopStatus.Length != ShopCatalog.All.Length)
@@ -1142,8 +1055,6 @@ namespace DeepContract.Game
                     _state.ShopStatus[i] = run.CannotBuy(i, inv.HasRoomForTool);
             }
         }
-
-        private int _coursesFor;
 
         private static float WrapDegrees(float a)
         {

@@ -1,52 +1,56 @@
 @inherits MenuBase
 
-@* End-of-day summary. *@
+@* The expedition report: what was found today, filed with Recovery Division. *@
 
 @if (Visible)
 {
     <div class="dc-menu paper-backdrop">
-        <div class="paper">
-            <div class="kicker">SHIFT REPORT · CONTRACT #@GameState.ContractNumber · DAY @(GameState.DaysTotal - GameState.DayEndDaysLeft) OF @GameState.DaysTotal</div>
+        <div class="paper report">
+            <div class="kicker">EXPEDITION REPORT · SURVEY #@GameState.SurveyNumber · @GameState.SurveyDate</div>
             <h1>@GameState.DayEndTitle.ToUpperInvariant()</h1>
             <p>@GameState.DayEndReason</p>
             <dl>
-                <dt>Earned today</dt><dd>$@GameState.EarnedToday</dd>
-                <dt>Quota</dt><dd class="@(Met ? "ok" : "")">$@GameState.Deposited / $@GameState.Quota@(Met ? " · MET" : "")</dd>
-                <dt>Target</dt><dd>@GameState.TargetName @GameState.TargetsDeposited/@GameState.TargetsRequired</dd>
-                <dt>Credits</dt><dd>$@GameState.Credits</dd>
-                <dt>Days left</dt><dd>@(Met && GameState.DayEndDaysLeft > 0 ? $"{GameState.DayEndDaysLeft} · contract closes early" : GameState.DayEndDaysLeft.ToString())</dd>
-                @if (GameState.Courses.Length > 0)
-                {
-                    var c = GameState.Courses[Math.Clamp(GameState.CourseChoice, 0, GameState.Courses.Length - 1)];
-                    <dt>Sailing to</dt><dd>@c.Name · deep water to the @c.Heading</dd>
-                }
+                <dt>Research this expedition</dt><dd>@GameState.EarnedToday RP</dd>
+                <dt>Research today</dt><dd>@GameState.ResearchToday RP</dd>
+                <dt>Balance</dt><dd>@GameState.Credits RP</dd>
+                <dt>Recovery order</dt><dd>@GameState.TargetName @GameState.TargetsDeposited/@GameState.TargetsRequired</dd>
             </dl>
-            <div class="bar"><div class="fill @(Met ? "ok" : "")" style="width:@Pct"></div></div>
+            <div class="orders">
+                @for (int i = 0; i < GameState.OrderCount; i++)
+                {
+                    bool done = GameState.OrderProgress[i] >= GameState.OrderGoal[i];
+                    <div class="order @(done ? "done" : "")"><span>@(done ? "☑" : "☐")</span> @GameState.OrderText[i] <span class="rp">+@GameState.OrderReward[i] RP</span></div>
+                }
+            </div>
             <p class="memo">“@GameState.DayEndMemo”</p>
             @if (GameState.Coop && !GameState.CoopHost)
             {
-                <div class="hint waiting">Waiting for the host to @(ReviewNext ? "open the performance review" : "start the next day")…</div>
+                <div class="hint waiting">Waiting for the host to start the next expedition…</div>
+                <div class="dc-button @(_focus == 1 ? "sel" : "")" @onclick="ToMenu">Leave the crew</div>
             }
             else
             {
-                <div class="dc-button" @onclick="Continue">@(ReviewNext ? "Attend your performance review" : $"Start day {GameState.DaysTotal - GameState.DayEndDaysLeft + 1}")</div>
-                <div class="hint">@(GameState.ActiveDevice == InputDevice.Gamepad ? "or press A" : "or press Enter")</div>
+                <div class="buttons">
+                    <div class="dc-button @(_focus == 0 ? "sel" : "")" @onmouseover="() => _focus = 0" @onclick="Dive">Dive again</div>
+                    <div class="dc-button @(_focus == 1 ? "sel" : "")" @onmouseover="() => _focus = 1" @onclick="ToMenu">@(GameState.Coop ? "Leave the crew" : "Back to the title")</div>
+                </div>
+                <div class="hint">The ocean stays the same until midnight UTC. New creatures and labs drift in as you explore further.</div>
             }
         </div>
     </div>
 }
 
 @code {
-    protected override bool Visible => GameState.IsRunning && GameState.Phase == GamePhase.DayEnd;
-    private bool Met => GameState.Deposited >= GameState.Quota;
-    /// <summary>The contract closes tonight: quota met, or out of days.</summary>
-    private bool ReviewNext => Met || GameState.DayEndDaysLeft <= 0;
-    private string Pct => FormattableString.Invariant($"{Math.Min(100f, GameState.Quota > 0 ? GameState.Deposited * 100f / GameState.Quota : 0f):0.#}%");
+    private int _focus;
+    protected override bool Visible => GameState.IsRunning && GameState.Phase == GamePhase.Report;
+    private bool Waiting => GameState.Coop && !GameState.CoopHost;
 
     protected override void OnNav(NavKey key)
     {
-        if (key == NavKey.Select && !(GameState.Coop && !GameState.CoopHost)) Continue();
+        if (key is NavKey.Left or NavKey.Right or NavKey.Up or NavKey.Down) _focus = Waiting ? 1 : 1 - _focus;
+        else if (key == NavKey.Select) { if (_focus == 0 && !Waiting) Dive(); else ToMenu(); }
     }
 
-    private void Continue() => GameState.Command = "day-continue";
+    private void Dive() => GameState.Command = "report-dive";
+    private void ToMenu() => GameState.Command = "report-menu";
 }

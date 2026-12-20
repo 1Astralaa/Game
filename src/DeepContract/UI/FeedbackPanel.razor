@@ -91,7 +91,7 @@
 
     private string Where => GameState.Phase == GamePhase.Menu
         ? ", on the title screen"
-        : $", contract {GameState.ContractNumber} day {GameState.Day}{(GameState.Coop ? " in co-op" : "")}";
+        : $", survey #{GameState.SurveyNumber}{(GameState.Coop ? " in co-op" : "")}";
 
     /// <summary>Keyboard / controller navigation from the menu. Returns true to go back.</summary>
     public bool Nav(NavKey key)

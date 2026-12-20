@@ -1,90 +1,95 @@
 @inherits MenuBase
 @using DeepContract.Game.Company
 
-@* The title screen: continue / new run / settings / how to play / best runs / what's new. *@
+@* The title screen: one big PLAY (then solo or co-op), today's survey, and the archive menus. *@
 
 @if (Visible)
 {
-    <div class="dc-menu title-screen @(_screen is Screen.Main or Screen.ConfirmNew ? "" : "sub")">
-        @if (_screen is Screen.Main or Screen.ConfirmNew)
+    <div class="dc-menu title-screen @(_screen is Screen.Main or Screen.Mode ? "" : "sub")">
+        @if (_screen is Screen.Main or Screen.Mode)
         {
-            <div class="title-block">
-                <div class="kicker">◆ THE COMPANY · DIVER SERVICES</div>
-                <div class="logo">DEEP CONTRACT</div>
-                <div class="tape"></div>
-                <div class="tag">Salvage diving for a grateful Company. Terms and drowning apply.</div>
-            </div>
-        }
+            <div class="title-grid">
+                <div class="title-left">
+                    <div class="brand">
+                        <NereidMark Class="big" />
+                        <div class="brand-text">
+                            <div class="kicker">@Memos.Division.ToUpperInvariant() · FIELD SURVEY</div>
+                            <div class="logo">NEREID</div>
+                            <div class="sub-logo">BIOGENICS</div>
+                        </div>
+                    </div>
+                    <div class="tag">“@Memos.Motto” The seafloor programme closed in 2011. The ocean it left behind is still full of our work. Go and find it.</div>
 
-        @if (!string.IsNullOrEmpty(GameState.MenuNotice) && _screen is Screen.Main or Screen.Coop)
-        {
-            <div class="dc-notice" @onclick="ClearNotice">@GameState.MenuNotice</div>
+                    @if (!string.IsNullOrEmpty(GameState.MenuNotice))
+                    {
+                        <div class="dc-notice" @onclick="ClearNotice">@GameState.MenuNotice</div>
+                    }
+
+                    @if (_screen == Screen.Main)
+                    {
+                        <div class="play-btn @(_focus == 0 ? "sel" : "")" @onmouseover="() => _focus = 0" @onclick="() => Activate(0)">
+                            <span class="play-icon">▶</span> PLAY
+                        </div>
+                        <div class="play-sub">@GameState.SaveSummary</div>
+                        <div class="sec-row">
+                            @for (int i = 1; i < Items.Length; i++)
+                            {
+                                int row = i;
+                                <div class="sec-item @(row == _focus ? "sel" : "")" @onmouseover="() => _focus = row" @onclick="() => Activate(row)">
+                                    @Items[row]
+                                    @if (HasBadge(Items[row]))
+                                    {
+                                        <span class="dc-badge">NEW</span>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="mode-pick">
+                            <div class="mode-card @(_focus == 0 ? "sel" : "")" @onmouseover="() => _focus = 0" @onclick="() => PickMode(0)">
+                                <div class="mode-title">SINGLE PLAYER</div>
+                                <div class="mode-text">Dive today's ocean alone. Your scanner, your research, your profile.</div>
+                            </div>
+                            <div class="mode-card @(_focus == 1 ? "sel" : "")" @onmouseover="() => _focus = 1" @onclick="() => PickMode(1)">
+                                <div class="mode-title">CO-OP</div>
+                                <div class="mode-text">Up to 4 divers. Host a room or join one with a code: everyone surveys the same ocean.</div>
+                            </div>
+                        </div>
+                        <div class="sec-row">
+                            <div class="sec-item @(_focus == 2 ? "sel" : "")" @onmouseover="() => _focus = 2" @onclick="ToMain">‹ Back</div>
+                        </div>
+                    }
+                </div>
+                <div class="title-right">
+                    <SurveyCard />
+                </div>
+            </div>
         }
 
         @switch (_screen)
         {
-            case Screen.Main:
-                <div class="dc-panel main">
-                    @for (int i = 0; i < Items.Count; i++)
-                    {
-                        int row = i;
-                        <div class="dc-row big @(row == _focus ? "sel" : "")" @onmouseover="() => _focus = row" @onclick="() => Activate(row)">
-                            <span class="cursor">@(row == _focus ? ">" : "")</span>
-                            <span class="label">@Items[row]</span>
-                            @if (Items[row] == "Bestiary" && Bestiary.AnyUnread(GameState.Settings))
-                            {
-                                <span class="dc-badge" title="New creatures to read about">NEW</span>
-                            }
-                            @if (Items[row] == "What's new" && HasNewUpdate)
-                            {
-                                <span class="dc-badge" title="There's been an update since you last looked">NEW</span>
-                            }
-                        </div>
-                        @if (Items[row] == "Continue")
-                        {
-                            <div class="dc-sub">@GameState.SaveSummary</div>
-                        }
-                    }
-                </div>
-                break;
-
-            case Screen.ConfirmNew:
-                <div class="dc-panel">
-                    <div class="dc-head">ABANDON YOUR SAVED RUN?</div>
-                    <p class="dc-note">@GameState.SaveSummary. Starting a new run deletes it.</p>
-                    @for (int i = 0; i < 2; i++)
-                    {
-                        int row = i;
-                        <div class="dc-row @(row == _focus ? "sel" : "")" @onmouseover="() => _focus = row" @onclick="() => Confirm(row == 0)">
-                            <span class="cursor">@(row == _focus ? ">" : "")</span>
-                            <span class="label">@(row == 0 ? "Yes, start over" : "No, go back")</span>
-                        </div>
-                    }
-                </div>
-                break;
-
             case Screen.Coop:
-                <CoopPanel @ref="_coop" OnBack="ToMain" />
+                <CoopPanel @ref="_coop" OnBack="ToMode" />
                 break;
-
             case Screen.Settings:
                 <SettingsPanel @ref="_settings" OnBack="ToMain" />
                 break;
-
             case Screen.Help:
                 <HelpPanel OnBack="ToMain" />
                 break;
-
             case Screen.FirstRun:
                 <HelpPanel FirstRun="true" OnBack="FinishFirstRunHelp" />
                 break;
-
             case Screen.Runs:
                 <BestRunsPanel OnBack="ToMain" />
                 break;
-
             case Screen.Bestiary:
                 <BestiaryPanel @ref="_bestiary" OnBack="ToMain" />
+                break;
+            case Screen.Archive:
+                <ArchivePanel @ref="_archive" OnBack="ToMain" />
                 break;
             case Screen.Feedback:
                 <FeedbackPanel @ref="_feedback" OnBack="ToMain" />
@@ -99,7 +104,7 @@
 }
 
 @code {
-    private enum Screen { Main, ConfirmNew, Coop, Settings, Help, Runs, FirstRun, News, Bestiary, Feedback }
+    private enum Screen { Main, Mode, Coop, Settings, Help, Runs, FirstRun, News, Bestiary, Archive, Feedback }
     /// <summary>What to do once the first-run How to play is closed.</summary>
     private string _afterHelp;
     private Screen _screen;
@@ -108,52 +113,49 @@
     private CoopPanel _coop;
     private ChangelogPanel _news;
     private BestiaryPanel _bestiary;
+    private ArchivePanel _archive;
     private FeedbackPanel _feedback;
     /// <summary>What the player had seen before opening What's new (so the new entries stay marked while they read).</summary>
     private string _newsSeen = "";
 
     /// <summary>An update came out since this player last opened What's new.</summary>
     private bool HasNewUpdate => GameState.Settings.SeenUpdate != Changelog.Latest;
-    private readonly System.Collections.Generic.List<string> _items = new();
+
+    private static readonly string[] Items = { "Play", "Field guide", "Lab archive", "Survey log", "How to play", "Settings", "What's new", "Feedback" };
 
     protected override bool Visible => GameState.IsRunning && GameState.Phase == GamePhase.Menu && !GameState.NeedsDeviceChoice;
 
-    private System.Collections.Generic.List<string> Items
+    private bool HasBadge(string item) => item switch
     {
-        get
-        {
-            _items.Clear();
-            if (GameState.HasSave) _items.Add("Continue");
-            _items.Add("New run");
-            _items.Add("Play with friends");
-            _items.Add("Settings");
-            _items.Add("How to play");
-            _items.Add("Bestiary");
-            _items.Add("Best runs");
-            _items.Add("What's new");
-            _items.Add("Feedback");
-            return _items;
-        }
-    }
+        "Field guide" => Bestiary.AnyUnread(GameState.Settings),
+        "Lab archive" => LabLore.AnyUnread(GameState.Settings),
+        "What's new" => HasNewUpdate,
+        _ => false,
+    };
 
-    private string Keys => GameState.ActiveDevice == InputDevice.Gamepad ? "D-pad / stick select · A choose · B back" : "↑↓ select · Enter choose · Esc back · or use the mouse";
+    private string Keys => GameState.ActiveDevice == InputDevice.Gamepad ? "D-pad / stick select · A choose · B back" : "Arrows select · Enter choose · Esc back · or use the mouse";
 
     protected override void OnNav(NavKey key)
     {
         switch (_screen)
         {
             case Screen.Main:
-                if (key == NavKey.Up) _focus = Wrap(_focus - 1, Items.Count);
-                else if (key == NavKey.Down) _focus = Wrap(_focus + 1, Items.Count);
+                if (key == NavKey.Down && _focus == 0) _focus = 1;
+                else if (key == NavKey.Up && _focus > 0) _focus = 0;
+                else if (key == NavKey.Left && _focus > 0) _focus = Math.Max(1, _focus - 1);
+                else if (key == NavKey.Right && _focus > 0) _focus = Math.Min(Items.Length - 1, _focus + 1);
+                else if (key == NavKey.Right && _focus == 0) _focus = 1;
                 else if (key == NavKey.Select) Activate(_focus);
                 break;
-            case Screen.ConfirmNew:
-                if (key == NavKey.Up || key == NavKey.Down) _focus = 1 - _focus;
-                else if (key == NavKey.Select) Confirm(_focus == 0);
+            case Screen.Mode:
+                if (key == NavKey.Left || key == NavKey.Right) _focus = _focus == 2 ? 0 : 1 - _focus;
+                else if (key == NavKey.Down) _focus = 2;
+                else if (key == NavKey.Up && _focus == 2) _focus = 0;
+                else if (key == NavKey.Select) { if (_focus == 2) ToMain(); else PickMode(_focus); }
                 else if (key == NavKey.Back) ToMain();
                 break;
             case Screen.Coop:
-                if (_coop != null && _coop.Nav(key)) ToMain();
+                if (_coop != null && _coop.Nav(key)) ToMode();
                 break;
             case Screen.Settings:
                 if (_settings != null && _settings.Nav(key)) ToMain();
@@ -163,6 +165,9 @@
                 break;
             case Screen.Bestiary:
                 if (_bestiary != null && _bestiary.Nav(key)) ToMain();
+                break;
+            case Screen.Archive:
+                if (_archive != null && _archive.Nav(key)) ToMain();
                 break;
             case Screen.Feedback:
                 if (_feedback != null && _feedback.Nav(key)) ToMain();
@@ -182,19 +187,12 @@
         _focus = row;
         switch (Items[row])
         {
-            case "Continue": GameState.Command = "continue"; break;
-            case "New run":
-                if (GameState.HasSave) { _screen = Screen.ConfirmNew; _focus = 1; }
-                else StartRun("new-run");
-                break;
-            case "Play with friends":
-                if (!GameState.Settings.SeenHowToPlay) { _afterHelp = "coop"; _screen = Screen.FirstRun; }
-                else _screen = Screen.Coop;
-                break;
+            case "Play": _screen = Screen.Mode; _focus = 0; break;
             case "Settings": _screen = Screen.Settings; break;
             case "How to play": _screen = Screen.Help; break;
-            case "Best runs": _screen = Screen.Runs; break;
-            case "Bestiary": _screen = Screen.Bestiary; break;
+            case "Survey log": _screen = Screen.Runs; break;
+            case "Field guide": _screen = Screen.Bestiary; break;
+            case "Lab archive": _screen = Screen.Archive; break;
             case "Feedback": _screen = Screen.Feedback; break;
             case "What's new":
                 _newsSeen = GameState.Settings.SeenUpdate;
@@ -204,16 +202,17 @@
         }
     }
 
-    private void Confirm(bool yes)
+    private void PickMode(int mode)
     {
-        ToMain();
-        if (yes) StartRun("new-run");
+        if (mode == 0) Start("play");
+        else if (!GameState.Settings.SeenHowToPlay) { _afterHelp = "coop"; _screen = Screen.FirstRun; }
+        else _screen = Screen.Coop;
     }
 
-    /// <summary>Starts a run, showing How to play first if this player has never seen it.</summary>
-    private void StartRun(string command)
+    /// <summary>Starts diving, showing How to play first if this player has never seen it.</summary>
+    private void Start(string command)
     {
-        if (GameState.Settings.SeenHowToPlay) { GameState.Command = command; return; }
+        if (GameState.Settings.SeenHowToPlay) { GameState.Command = command; ToMain(); return; }
         _afterHelp = command;
         _screen = Screen.FirstRun;
     }
@@ -235,5 +234,11 @@
     {
         _screen = Screen.Main;
         _focus = 0;
+    }
+
+    private void ToMode()
+    {
+        _screen = Screen.Mode;
+        _focus = 1;
     }
 }

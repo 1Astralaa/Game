@@ -36,9 +36,7 @@ namespace DeepContract.Game
         private bool _welcomed;
         private float _joinTimer, _helloTimer, _stateTimer, _snapshotTimer, _itemsTimer;
         private int _creatureSeed;
-        private float _allDeadFor;
         private int _ownedMask = -1;
-        private float _hourFromHost = -1f;
 
         // The last shift report / review, re-sent to anyone who joins while it's showing.
         private readonly byte[] _screenMsg = new byte[8192];
@@ -206,8 +204,7 @@ namespace DeepContract.Game
             {
                 // The run belonged to the host: put your own save back behind the title screen.
                 _salvage.ResetRun();
-                _save = _state.Store?.LoadRun();
-                if (_save != null) ApplySaveToRun(_save);
+                LoadProfile();
             }
             QuitToMenu();
             _state.MenuNotice = reason ?? "";
@@ -395,15 +392,16 @@ namespace DeepContract.Game
                     _creatures.Noise.Emit(at, MathHelper.Clamp(loud, 0f, 2f), MathHelper.Clamp(range, 0.1f, 3f));
                     break;
                 }
-                case MsgType.ReqCourse:
+                case MsgType.ReqResearch:
                 {
-                    int k = _r.U8();
-                    if (_state.Phase == GamePhase.Diving) HostSetCourse(k, p.Name);
+                    byte kind = _r.U8();
+                    int key = _r.I32(), value = _r.I32();
+                    if (_state.Phase == GamePhase.Diving && kind <= ResearchEntry.Depth) HostResearch(p.Name, kind, key, value);
                     break;
                 }
                 case MsgType.ReqClockOut:
-                    if (_state.Phase == GamePhase.Diving && p.HasState && p.Alive)
-                        ClockOut(p.Name);
+                    if (_state.Phase == GamePhase.Diving && p.HasState)
+                        EndExpedition(p.Name);
                     break;
                 case MsgType.ReqStruggle:
                     _creatures.HolderOf(p.Prey)?.Struggle();
@@ -455,7 +453,7 @@ namespace DeepContract.Game
                     if (i != _mySlot && !_players[i].Active) slot = i;
                 if (slot < 0)
                 {
-                    _w.Begin(MsgType.Reject).Str("That crew is full (4 divers is the most the Company insures).");
+                    _w.Begin(MsgType.Reject).Str("That crew is full (4 divers is the most Nereid insures).");
                     SendTo(peer);
                     return;
                 }
@@ -491,7 +489,7 @@ namespace DeepContract.Game
         private void SendJoinSync(int peer)
         {
             GamePhase phase = _state.Phase;
-            if (phase != GamePhase.Diving && phase != GamePhase.DayEnd && phase != GamePhase.Review) return;
+            if (phase != GamePhase.Diving && phase != GamePhase.Report) return;
             WriteSite(phase);
             SendTo(peer);
             WriteItems();
@@ -592,7 +590,7 @@ namespace DeepContract.Game
                     SetMySlot(slot);
                     if (first)
                     {
-                        _state.CoopStatus = "On the crew. Waiting for the host to start the shift…";
+                        _state.CoopStatus = "On the crew. Waiting for the host to start the expedition…";
                         Console.WriteLine($"[coop] joined as slot {slot}");
                     }
                     break;
@@ -632,7 +630,6 @@ namespace DeepContract.Game
                     rc.TargetBonus = _r.I32();
                     rc.Before = _r.I32();
                     rc.After = _r.I32();
-                    rc.Quota = _r.I32();
                     _state.ShowReceipt(rc);
                     break;
                 }
@@ -697,9 +694,6 @@ namespace DeepContract.Game
                 case MsgType.DayEnd:
                     ReadDayEnd();
                     break;
-                case MsgType.Review:
-                    ReadReview();
-                    break;
             }
         }
 
@@ -746,21 +740,22 @@ namespace DeepContract.Game
         private void WriteSnapshot()
         {
             var run = _salvage.Run;
-            var c = run.Contract;
-            _w.Begin(MsgType.Snapshot).F32(_shift.Hour);
-            _w.I32(run.Credits);
+            var c = run.Survey;
+            _w.Begin(MsgType.Snapshot).I32(run.Credits);
             _w.I32(run.TotalEarned);
-            _w.I32(c.Deposited);
-            _w.I32(c.Quota);
-            _w.U8((byte)c.DaysLeft);
-            _w.U8((byte)c.DaysTotal);
-            _w.I16((short)c.Number);
             _w.U8((byte)c.TargetsDeposited);
-            _w.U8((byte)c.TargetsRequired);
-            _w.I32(c.TargetBonus);
-            _w.I16((short)Array.IndexOf(ItemCatalog.All, c.Target));
+            _w.I32(c.ResearchToday);
+            _w.F32(c.Deepest);
+            _w.U8((byte)Math.Min(c.Scanned.Count, 255));
+            int sent = 0;
+            foreach (int k in c.Scanned) { if (sent++ >= 255) break; _w.I16((short)k); }
+            _w.U8((byte)Math.Min(c.Logs.Count, 255));
+            sent = 0;
+            foreach (int k in c.Logs) { if (sent++ >= 255) break; _w.I32(k); }
+            _w.U8((byte)Math.Min(c.LabsEntered.Count, 255));
+            sent = 0;
+            foreach (int k in c.LabsEntered) { if (sent++ >= 255) break; _w.I32(k); }
             _w.I32(OwnedMask());
-            _w.U8((byte)run.CourseChoice);
 
             int count = 0;
             for (int i = 0; i < NetConst.MaxPlayers; i++) if (_players[i].Active && _players[i].HasState) count++;
@@ -821,29 +816,29 @@ namespace DeepContract.Game
         private void ReadSnapshot()
         {
             var run = _salvage.Run;
-            var c = run.Contract;
-            float hour = _r.F32();
+            var c = run.Survey;
             run.Credits = _r.I32();
             run.TotalEarned = _r.I32();
-            c.Deposited = _r.I32();
-            c.Quota = _r.I32();
-            c.DaysLeft = _r.U8();
-            c.DaysTotal = _r.U8();
-            c.Number = _r.I16();
             c.TargetsDeposited = _r.U8();
-            c.TargetsRequired = _r.U8();
-            c.TargetBonus = _r.I32();
-            int target = _r.I16();
-            if (target >= 0 && target < ItemCatalog.All.Length) c.Target = ItemCatalog.All[target];
+            c.ResearchToday = _r.I32();
+            c.Deepest = _r.F32();
+            int n0 = _r.U8();
+            c.Scanned.Clear();
+            for (int i = 0; i < n0; i++) c.Scanned.Add(_r.I16());
+            n0 = _r.U8();
+            c.Logs.Clear();
+            for (int i = 0; i < n0; i++) c.Logs.Add(_r.I32());
+            n0 = _r.U8();
+            c.LabsEntered.Clear();
+            for (int i = 0; i < n0; i++) c.LabsEntered.Add(_r.I32());
+            c.Refresh(null);
             int mask = _r.I32();
-            run.CourseChoice = _r.U8();
             if (mask != _ownedMask)
             {
                 _ownedMask = mask;
                 for (int i = 0; i < run.Owned.Length && i < 31; i++) run.Owned[i] = (mask & (1 << i)) != 0;
                 _salvage.ApplyGear();
             }
-            if (_state.Phase == GamePhase.Diving) _hourFromHost = hour;
 
             int count = _r.U8();
             for (int n = 0; n < count; n++)
@@ -884,7 +879,7 @@ namespace DeepContract.Game
             if (!match)
             {
                 // Out of step (a new day crossed a snapshot): start over and catch up next time.
-                _creatures.Reset(_creatureSeed, _world, _allPrey, _salvage.Run.Contract.Number);
+                _creatures.Reset(_creatureSeed, _world, _allPrey, _salvage.Run.Danger);
             }
 
             var all = _creatures.All;
@@ -913,14 +908,12 @@ namespace DeepContract.Game
             var run = _salvage.Run;
             _w.Begin(MsgType.Site).I32(run.SiteSeed);
             _w.I32(_creatureSeed);
-            _w.I16((short)run.Contract.Number);
-            _w.U8((byte)run.Contract.DaysLeft);
-            _w.U8((byte)run.Contract.DaysTotal);
+            _w.Str(run.Survey.Date);
+            _w.I16((short)run.DaysDived);
             _w.U8((byte)phase);
-            _w.F32(_shift.Hour);
         }
 
-        /// <summary>Host: a new shift (or dive site) has started.</summary>
+        /// <summary>Host: a new expedition (or ocean) has started.</summary>
         private void BroadcastSite()
         {
             if (!IsHost) return;
@@ -935,38 +928,34 @@ namespace DeepContract.Game
         {
             int seed = _r.I32();
             int creatureSeed = _r.I32();
-            int contract = _r.I16();
-            int daysLeft = _r.U8(), daysTotal = _r.U8();
+            string date = _r.Str();
+            int days = _r.I16();
             var phase = (GamePhase)_r.U8();
-            float hour = _r.F32();
-            Load(seed == _state.WorldSeed ? "Kitting up…" : "Sailing to the crew's dive site…", () =>
+            Load(seed == _state.WorldSeed ? "Kitting up…" : "Sailing to the crew's survey area…", () =>
             {
                 var run = _salvage.Run;
-                bool newSite = seed != _state.WorldSeed || run.Contract.Number != contract;
+                if (run.Survey.Date != date) run.Survey = DailySurvey.For(date);
                 run.SiteSeed = seed;
-                if (run.Contract.Number != contract) run.Contract = Contract.For(contract);
-                run.Contract.DaysLeft = daysLeft;
-                run.Contract.DaysTotal = daysTotal;
-                if (newSite) BuildSite(seed);
+                run.DaysDived = days;
+                if (seed != _state.WorldSeed) BuildSite(seed);
                 _creatureSeed = creatureSeed;
-                _creatures.Reset(creatureSeed, _world, _allPrey, contract);
+                _creatures.Reset(creatureSeed, _world, _allPrey, run.Danger);
                 _world.Vents.RefillAll();
                 if (phase == GamePhase.Diving)
                 {
                     Respawn();
+                    ClearPendingResearch();
                     _shift.Reset();
-                    _shift.SetHour(hour);
-                    _hourFromHost = hour;
                     _padPaused = false;
                     _state.Phase = GamePhase.Diving;
                     _state.ShiftNotStarted = true;
                     _state.TerminalOpen = false;
-                    _state.ShowToast($"Day {run.Contract.Day} of {run.Contract.DaysTotal}. {Memos.Pick(Memos.DayStart, _memoCounter++)} The boat leaves at 18:00.");
+                    _state.ShowToast($"Survey #{run.Survey.Number}. {Memos.Pick(Memos.DayStart, _memoCounter++)}");
                 }
                 else
                 {
                     _state.Phase = GamePhase.Lobby;
-                    _state.CoopStatus = "The crew is between shifts. You'll join the next one.";
+                    _state.CoopStatus = "The crew is filing a report. You'll join the next expedition.";
                 }
             });
         }
@@ -1086,9 +1075,9 @@ namespace DeepContract.Game
             _releasedNext = (_releasedNext + 1) % _releasedId.Length;
         }
 
-        // ---------- Shift reports and reviews ----------
+        // ---------- Expedition reports ----------
 
-        /// <summary>Host: sends the shift report (and keeps it for anyone joining while it's up).</summary>
+        /// <summary>Host: sends the expedition report (and keeps it for anyone joining while it's up).</summary>
         private void BroadcastDayEnd()
         {
             if (!IsHost) return;
@@ -1099,13 +1088,8 @@ namespace DeepContract.Game
             _w.Str(_state.DayEndReason);
             _w.Str(_state.DayEndMemo);
             _w.I32(_state.EarnedToday);
-            _w.U8((byte)_state.DayEndDaysLeft);
-            _w.U8((byte)_salvage.Run.Contract.DaysTotal);
-            // Totals as they stand after the end-of-day collection: snapshots stop once the day is over.
             _w.I32(_salvage.Run.Credits);
-            _w.I32(_salvage.Run.Contract.Deposited);
-            _w.I32(_salvage.Run.Contract.Quota);
-            _w.U8((byte)_salvage.Run.Contract.TargetsDeposited);
+            _w.I32(_salvage.Run.Survey.ResearchToday);
             CacheScreen();
             Broadcast();
         }
@@ -1116,79 +1100,10 @@ namespace DeepContract.Game
             _state.DayEndReason = _r.Str();
             _state.DayEndMemo = _r.Str();
             _state.EarnedToday = _r.I32();
-            _state.DayEndDaysLeft = _r.U8();
-            _salvage.Run.Contract.DaysTotal = _r.U8();
-            _salvage.Run.Contract.DaysLeft = _state.DayEndDaysLeft;
             _salvage.Run.Credits = _r.I32();
-            _salvage.Run.Contract.Deposited = _r.I32();
-            _salvage.Run.Contract.Quota = _r.I32();
-            _salvage.Run.Contract.TargetsDeposited = _r.U8();
-            EnterScreen(GamePhase.DayEnd);
-        }
-
-        private void BroadcastReview(string ending)
-        {
-            if (!IsHost) return;
-            _w.Begin(MsgType.Review).Bool(_state.ReviewPassed);
-            _w.Str(_state.ReviewRating);
-            _w.Str(_state.ReviewMemo);
-            _w.I32(_state.ReviewOvertime);
-            _w.I32(_state.NextContractNumber);
-            _w.I32(_state.NextQuota);
-            _w.Str(_state.NextTargetName);
-            _w.I32(_state.RunEarned);
-            _w.I32(_state.RunContracts);
-            _w.I32(_state.RunDays);
-            _w.I32(_state.RunDeaths);
-            _w.I32(_state.RunDeepest);
-            _w.Str(ending ?? "");
-            _w.Str(_salvage.Run.StartedOn);
-            _w.I32(_salvage.Run.Contract.Number);
-            _w.I32(_salvage.Run.Contract.Quota);
-            _w.I32(_salvage.Run.Contract.Deposited);
-            _w.I32(_salvage.Run.Credits);
-            CacheScreen();
-            Broadcast();
-        }
-
-        private void ReadReview()
-        {
-            _state.ReviewPassed = _r.Bool();
-            _state.ReviewDeceased = false;
-            _state.ReviewRating = _r.Str();
-            _state.ReviewMemo = _r.Str();
-            _state.ReviewOvertime = _r.I32();
-            _state.NextContractNumber = _r.I32();
-            _state.NextQuota = _r.I32();
-            _state.NextTargetName = _r.Str();
-            _state.RunEarned = _r.I32();
-            _state.RunContracts = _r.I32();
-            _state.RunDays = _r.I32();
-            _state.RunDeaths = _r.I32();
-            _state.RunDeepest = _r.I32();
-            string ending = _r.Str();
-            string startedOn = _r.Str();
-            var c = _salvage.Run.Contract;
-            c.Number = _r.I32();
-            c.Quota = _r.I32();
-            c.Deposited = _r.I32();
-            _salvage.Run.Credits = _r.I32();
-            _state.Credits = _salvage.Run.Credits;
-            _state.NewRecordIndex = -1;
-            if (!_state.ReviewPassed && ending.Length > 0)
-            {
-                // The crew's run is over: it goes in your best runs too.
-                RecordRun(new RunRecord
-                {
-                    Date = startedOn,
-                    Earned = _state.RunEarned,
-                    ContractsCompleted = _state.RunContracts,
-                    DaysDived = _state.RunDays,
-                    Deepest = _state.RunDeepest,
-                    Ending = ending + " (co-op)",
-                });
-            }
-            EnterScreen(GamePhase.Review);
+            _salvage.Run.Survey.ResearchToday = _r.I32();
+            ClearPendingResearch();
+            EnterScreen(GamePhase.Report);
         }
 
         private void CacheScreen()
@@ -1310,24 +1225,6 @@ namespace DeepContract.Game
                 p.SyncPrey();
             }
 
-            if (IsClient)
-            {
-                // The host's clock is the clock.
-                if (_hourFromHost >= 0f && MathF.Abs(_hourFromHost - _shift.Hour) > 0.02f) _shift.SetHour(_hourFromHost);
-                _hourFromHost = -1f;
-                return;
-            }
-
-            // Host: when every diver is dead, the day is over.
-            bool anyAlive = !_oxygen.Dead;
-            for (int i = 0; i < NetConst.MaxPlayers; i++)
-                if (i != _mySlot && _players[i].Active && _players[i].HasState && _players[i].Alive) anyAlive = true;
-            _allDeadFor = anyAlive ? 0f : _allDeadFor + dt;
-            if (_allDeadFor > 5f && _state.Phase == GamePhase.Diving)
-            {
-                _allDeadFor = 0f;
-                EndDay("No survivors", "The whole crew was lost. The Company sent a smaller boat to collect the paperwork.");
-            }
         }
 
         // ---------- Spectating ----------
@@ -1558,7 +1455,17 @@ namespace DeepContract.Game
             _w.Begin(MsgType.ReqBuy).U8((byte)index);
             _w.Bool(handsFree);
             SendHost();
-            return "Placing your order with the Company…";
+            return "Placing your order with the field station…";
+        }
+
+        /// <summary>Crew member: one discovery (or a lab visit, or a depth record) for the host's survey.</summary>
+        private void SendResearch(byte type, int key, int value)
+        {
+            if (!IsClient) return;
+            _w.Begin(MsgType.ReqResearch).U8(type);
+            _w.I32(key);
+            _w.I32(value);
+            SendHost();
         }
 
         public void SendReceipt(Receipt r, int slot)
@@ -1573,7 +1480,6 @@ namespace DeepContract.Game
             _w.I32(r.TargetBonus);
             _w.I32(r.Before);
             _w.I32(r.After);
-            _w.I32(r.Quota);
             if (slot < 0) Broadcast();
             else if (_players[slot].Active) SendTo(_players[slot].Peer);
         }

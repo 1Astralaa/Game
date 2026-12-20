@@ -1,0 +1,100 @@
+@using DeepContract.Game.Company
+@inject GameStateService GameState
+
+@* The lab archive: research logs recovered from Nereid's abandoned seafloor stations. *@
+
+<div class="dc-panel bestiary archive">
+    <div class="dc-head">LAB ARCHIVE · @LabLore.FoundCount(GameState.Settings) / @LabLore.Count LOGS RECOVERED</div>
+    <div class="cols">
+        <div class="list">
+            @for (int i = 0; i <= LabLore.Count; i++)
+            {
+                int index = i;
+                <div class="dc-row @(index == _focus ? "sel" : "") @(index == LabLore.Count ? "back" : "")" @onmouseover="() => Focus(index)" @onclick="() => Click(index)">
+                    <span class="cursor">@(index == _focus ? ">" : "")</span>
+                    @if (index < LabLore.Count)
+                    {
+                        bool found = LabLore.Found(GameState.Settings, index);
+                        <span class="label @(found ? "" : "unknown")">@(found ? LabLore.Get(index).Title : "— encrypted —")</span>
+                        @if (found && _unread.Contains(index))
+                        {
+                            <span class="dc-badge">NEW</span>
+                        }
+                    }
+                    else
+                    {
+                        <span class="label">Back</span>
+                    }
+                </div>
+            }
+        </div>
+        <div class="page">
+            @if (_focus < LabLore.Count)
+            {
+                var log = LabLore.Get(_focus);
+                if (LabLore.Found(GameState.Settings, _focus))
+                {
+                    <div class="sub">NEREID BIOGENICS · @log.Station.ToUpperInvariant()</div>
+                    <div class="name">@log.Title</div>
+                    <div class="filed">@log.Author · @log.Date</div>
+                    <p class="log-body">@log.Body</p>
+                }
+                else
+                {
+                    <div class="sub">NEREID BIOGENICS · @log.Station.ToUpperInvariant()</div>
+                    <div class="name unknown">Encrypted</div>
+                    <p class="dc-note">This log is still on a terminal somewhere on the seafloor. Find an abandoned Nereid lab (look for the red beacon on its mast), swim inside and hold interact at the terminal to download it.</p>
+                    <div class="redacted"><span></span><span></span><span></span><span></span></div>
+                }
+            }
+            else
+            {
+                <p class="dc-note">Logs stay in your archive for good. Each lab holds one; a new ocean every day means new labs to find.</p>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public EventCallback OnBack { get; set; }
+
+    private int _focus;
+    private readonly System.Collections.Generic.HashSet<int> _unread = new();
+
+    protected override void OnInitialized()
+    {
+        for (int i = 0; i < LabLore.Count; i++)
+            if (LabLore.Unread(GameState.Settings, i)) _unread.Add(i);
+        Focus(0);
+    }
+
+    private void Focus(int index)
+    {
+        _focus = index;
+        if (index < LabLore.Count && LabLore.Unread(GameState.Settings, index))
+        {
+            LabLore.MarkRead(GameState.Settings, index);
+            GameState.SaveSettings();
+        }
+    }
+
+    private void Click(int index)
+    {
+        if (index == LabLore.Count) OnBack.InvokeAsync();
+        else Focus(index);
+    }
+
+    /// <summary>Keyboard / controller navigation. Returns true to close the panel.</summary>
+    public bool Nav(NavKey key)
+    {
+        int n = LabLore.Count + 1;
+        switch (key)
+        {
+            case NavKey.Up: Focus((_focus + n - 1) % n); break;
+            case NavKey.Down: Focus((_focus + 1) % n); break;
+            case NavKey.Select: return _focus == n - 1;
+            case NavKey.Back: return true;
+        }
+        return false;
+    }
+}

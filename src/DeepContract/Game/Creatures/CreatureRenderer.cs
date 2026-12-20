@@ -31,9 +31,15 @@ namespace DeepContract.Game.Creatures
             _line = line;
         }
 
+        // The mutated strain of the creature being drawn: scaled about its position, tinted and glowing.
+        private float _strainScale = 1f;
+        private Vector3 _strainPivot, _strainGlow;
+
         public void Part(CreaturePart part, Matrix world, Vector3 emissive)
         {
-            _effect.SetEmissive(emissive);
+            if (_strainScale != 1f)
+                world = world * Matrix.CreateTranslation(-_strainPivot) * Matrix.CreateScale(_strainScale) * Matrix.CreateTranslation(_strainPivot);
+            _effect.SetEmissive(emissive + _strainGlow);
             _effect.World = world;
             _effect.Apply();
             _parts[(int)part].Draw(_device);
@@ -51,9 +57,17 @@ namespace DeepContract.Game.Creatures
                 Vector3 centre = c is Leviathan lv ? lv.Spine[Leviathan.Segments / 2] : c.Position;
                 if (Vector3.DistanceSquared(centre, env.CamPos) > (maxDist + radius) * (maxDist + radius)) continue;
                 if (!frustum.Intersects(new BoundingSphere(centre, radius))) continue;
+                StrainDef strain = Strains.Get(c.Strain);
+                _strainScale = strain.Scale;
+                _strainPivot = c.Position;
+                _strainGlow = strain.Glow * (0.85f + 0.15f * MathF.Sin(env.Time * 2.3f + i));
+                _effect.SetTint(strain.Tint, 0f);
                 c.Draw(this, env.Time);
                 drawn++;
             }
+            _strainScale = 1f;
+            _strainGlow = Vector3.Zero;
+            _effect.SetTint(Vector3.One, 0f);
             CreaturesDrawn = drawn;
 
             var d = director.Distractions;

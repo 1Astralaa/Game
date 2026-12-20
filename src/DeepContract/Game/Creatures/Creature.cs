@@ -55,6 +55,8 @@ namespace DeepContract.Game.Creatures
         public Vector3 Velocity;
         public Vector3 Forward = Vector3.UnitX;
         public Vector3 Home;
+        /// <summary>0 for the ordinary animal, else a mutated Nereid strain (see <see cref="Strains"/>).</summary>
+        public byte Strain;
         public CreatureState State { get; private set; } = CreatureState.Idle;
         public float StateTime { get; private set; }
         public float StunTime { get; private set; }

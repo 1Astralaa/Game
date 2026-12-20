@@ -18,13 +18,11 @@ namespace DeepContract.Game.Core
         Menu,
         /// <summary>Building a dive site.</summary>
         Loading,
-        /// <summary>A shift in progress (possibly paused or dead).</summary>
+        /// <summary>An expedition in progress (possibly paused or dead).</summary>
         Diving,
-        /// <summary>The end-of-day summary.</summary>
-        DayEnd,
-        /// <summary>The end-of-contract review: promoted to a harder contract, or let go.</summary>
-        Review,
-        /// <summary>Co-op: in a room, waiting for the host to start (or for the next shift).</summary>
+        /// <summary>The expedition report, after ending an expedition at the field station.</summary>
+        Report,
+        /// <summary>Co-op: in a room, waiting for the host to start (or for the next expedition).</summary>
         Lobby,
     }
 
@@ -49,9 +47,9 @@ namespace DeepContract.Game.Core
         /// <summary>The shift hasn't started yet (first pause of the day says "clock in").</summary>
         public bool ShiftNotStarted;
         /// <summary>
-        /// A request from the UI, carried out by the game on its next frame: "new-run",
-        /// "continue", "resume", "quit-to-menu", "day-continue", "review-continue", and for co-op
-        /// "coop-host", "coop-join:CODE", "coop-new", "coop-continue", "coop-leave".
+        /// A request from the UI, carried out by the game on its next frame: "play", "resume",
+        /// "quit-to-menu", "report-dive", "report-menu", "respawn", "reset-profile", and for co-op
+        /// "coop-host", "coop-join:CODE", "coop-start", "coop-leave".
         /// </summary>
         public string Command = "";
         public bool HasSave;
@@ -63,29 +61,37 @@ namespace DeepContract.Game.Core
         // ---- Menu navigation (keyboard / controller), counted by the game, consumed by the UI ----
         public int NavUp, NavDown, NavLeft, NavRight, NavSelect, NavBack;
 
-        // ---- The working day ----
-        public int Day = 1;
-        public int DaysTotal = 3;
-        public float Hour = 6f;
-        public float ShiftSecondsLeft;
+        // ---- Today's survey ----
+        public int SurveyNumber = 1;
+        public string SurveyDate = "";
+        public const int MaxOrders = 4;
+        public int OrderCount;
+        public readonly string[] OrderText = new string[MaxOrders];
+        public readonly int[] OrderGoal = new int[MaxOrders];
+        public readonly int[] OrderProgress = new int[MaxOrders];
+        public readonly int[] OrderReward = new int[MaxOrders];
+        /// <summary>Research waiting in the scanner (lost if you die before reaching the boat).</summary>
+        public int PendingResearch;
+        public int PendingCount;
+        public int ResearchToday;
 
-        // ---- End of day ----
+        // ---- Expedition report ----
         public string DayEndTitle = "";
         public string DayEndReason = "";
         public string DayEndMemo = "";
         public int EarnedToday;
-        public int DayEndDaysLeft;
 
-        // ---- Review ----
-        public bool ReviewPassed;
-        public bool ReviewDeceased;
-        public string ReviewRating = "";
-        public string ReviewMemo = "";
-        public int ReviewOvertime;
-        public int NextQuota;
-        public int NextContractNumber;
-        public string NextTargetName = "";
-        public int RunEarned, RunContracts, RunDays, RunDeaths, RunDeepest;
+        // ---- The bioscanner ----
+        public bool Scanning;
+        public float ScanProgress;
+        public string ScanLabel = "";
+        public string ScanSub = "";
+        public int ScanStrain;
+        public int ScanDist;
+        /// <summary>A lab terminal in reach ("" if none), and how far a log download has got.</summary>
+        public string LabPrompt = "";
+        public float DownloadProgress;
+        public int ArchiveChanged;
 
         // ---- Lifecycle ----
         /// <summary>True once the world is generated and frames are being drawn.</summary>
@@ -143,16 +149,16 @@ namespace DeepContract.Game.Core
         public float Battery = 1f;
         public bool BatteryLow;
 
-        // ---- Contract and money ----
+        // ---- Research ----
+        /// <summary>Research points (RP) to spend at the field station.</summary>
         public int Credits;
-        public int ContractNumber = 1;
-        public int Quota;
-        public int Deposited;
-        public int DaysLeft;
+        /// <summary>Today's recovery order item, and how many of them are catalogued / wanted.</summary>
         public string TargetName = "";
         public int TargetsDeposited;
         public int TargetsRequired;
-        public int TargetBonus;
+        /// <summary>Lifetime profile, for the title screen.</summary>
+        public int ProfileDays, ProfileExpeditions, ProfileDeaths, ProfileSpecies, ProfileStrains, ProfileLogs;
+        public float ProfileDeepest;
 
         // ---- Hands ----
         public const int SlotCount = Player.Inventory.SlotCount;
@@ -193,8 +199,6 @@ namespace DeepContract.Game.Core
         /// <summary>Per shop item: null if it can be bought now, else why not ("Owned", "Can't afford"...).</summary>
         public string[] ShopStatus = Array.Empty<string>();
         /// <summary>Tomorrow's dive sites, chosen at the helm (or the terminal), and which one is set.</summary>
-        public DeepContract.Game.Company.CourseOption[] Courses = Array.Empty<DeepContract.Game.Company.CourseOption>();
-        public int CourseChoice;
 
         // ---- Creatures ----
         /// <summary>Held by a Kelp Strangler.</summary>
@@ -224,6 +228,8 @@ namespace DeepContract.Game.Core
         // ---- Death ----
         /// <summary>Value of salvage dropped where you died.</summary>
         public int SalvageLost;
+        /// <summary>Scanner entries lost with the diver (not yet uploaded at the boat).</summary>
+        public int ResearchLost;
         public bool Dead;
         public DeathCause DeathCause;
         public string DeathMemo = "";

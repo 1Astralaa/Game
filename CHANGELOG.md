@@ -1,6 +1,20 @@
 # Changelog
 
-What changed in each update of DEEP CONTRACT, newest first. The same list is in the game: title screen → **What's new**. (It lives in `src/DeepContract/Game/Core/Changelog.cs`; keep the two in step.)
+What changed in each update of NEREID (formerly DEEP CONTRACT), newest first. The same list is in the game: title screen → **What's new**. (It lives in `src/DeepContract/Game/Core/Changelog.cs`; keep the two in step.)
+
+## v1.0: Nereid (2026-12-20)
+
+- The game is now NEREID: Deep Survey. You're a Recovery Division contract surveyor for Nereid Biogenics, a marine biotech company that abandoned its seafloor programme after the Thetis incident in 2011.
+- A new ocean every day: the sea is generated from today's date (UTC), so everyone playing on the same day dives the same ocean, and tomorrow there's a new one. No quota, no shift clock, no contracts: dive as long as you like.
+- The bioscanner: aim at a creature and hold SCAN (R or right mouse, LB, or the new SCAN touch button). New species and mutated strains earn research points (RP).
+- Mutated strains: some creatures are escaped Nereid experiments (Lumen, Gigas, Pallid and Chimera strains), with their own colours, glow and size, worth far more research.
+- Abandoned Nereid labs on the seafloor, marked by a red beacon: swim inside and download the research log from the terminal. 16 logs tell what happened; read them in the new Lab archive.
+- Nereid equipment scattered across the seabed: supply crates with the logo on, chemical drums, sensor tripods still blinking, mooring buoys and dead survey drones. Lab finds (specimen jars, data cores, mutagen vials) are catalogued for RP.
+- Upload or lose it: scans and logs stay in your scanner until you're back at the boat. Die first and they're gone; you wake up on the boat.
+- Daily survey orders (scan species, find a strain, reach a depth, recover an item, enter labs) pay bonus RP. Spend RP on gear at the field station, which is also where you end the expedition and file a report.
+- A new title screen: one big PLAY button, then Single player or Co-op, with today's survey and your profile beside it. The Bestiary is now the Field guide (with strains and Nereid's own files), and Best runs is now the Survey log.
+- Water and seabed look more realistic: smooth rolling seabed with sand ripples and silt, rounded rocks, wavelength absorption (reds fade first), better caustics, and a new sea surface with Fresnel reflections, sun glint, foam and Snell's window from below, under a sky with drifting clouds. Creatures keep their low-poly look.
+- Co-op: the crew shares the host's survey; everyone's scanner uploads to it. Old saves from DEEP CONTRACT are not carried over.
 
 ## v0.19: Company issue (2026-12-19)
 

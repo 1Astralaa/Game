@@ -332,15 +332,19 @@ namespace DeepContract.Game.World
                         Vector3 p00 = Corner(i, j), p10 = Corner(i + 1, j), p01 = Corner(i, j + 1), p11 = Corner(i + 1, j + 1);
                         _pendingMinY = MathF.Min(_pendingMinY, MathF.Min(MathF.Min(p00.Y, p10.Y), MathF.Min(p01.Y, p11.Y)));
                         _pendingMaxY = MathF.Max(_pendingMaxY, MathF.Max(MathF.Max(p00.Y, p10.Y), MathF.Max(p01.Y, p11.Y)));
+                        // Smooth shading: each corner gets the seabed's normal and colour there, so the
+                        // ground reads as rolling sand and weathered rock rather than facets.
+                        Vector3 n00 = GroundNormal(i, j), n10 = GroundNormal(i + 1, j), n01 = GroundNormal(i, j + 1), n11 = GroundNormal(i + 1, j + 1);
+                        Color c00 = GroundColor(p00, n00, i, j), c10 = GroundColor(p10, n10, i + 1, j), c01 = GroundColor(p01, n01, i, j + 1), c11 = GroundColor(p11, n11, i + 1, j + 1);
                         if (!Seabed.FlipDiagonal(i, j))
                         {
-                            AddGround(b, p00, p10, p11, i, j, 0);
-                            AddGround(b, p00, p11, p01, i, j, 1);
+                            b.AddSmoothTriangle(p00, p10, p11, n00, n10, n11, c00, c10, c11);
+                            b.AddSmoothTriangle(p00, p11, p01, n00, n11, n01, c00, c11, c01);
                         }
                         else
                         {
-                            AddGround(b, p00, p10, p01, i, j, 0);
-                            AddGround(b, p11, p01, p10, i, j, 1);
+                            b.AddSmoothTriangle(p00, p10, p01, n00, n10, n01, c00, c10, c01);
+                            b.AddSmoothTriangle(p11, p01, p10, n11, n01, n10, c11, c01, c10);
                         }
                     }
                 }
@@ -358,6 +362,7 @@ namespace DeepContract.Game.World
                 var rng = SeededRandom.For(Seed, cx, cz, 9);
                 Region region = RegionAt(WorldLayout.RegionOf(x0 + 1f), WorldLayout.RegionOf(z0 + 1f));
                 PlaceVents(b, region, ref rng, x0, z0, size);
+                PlaceEquipment(b, x0, z0, size);
                 // Props can stand tall (kelp nearly reaches the surface), so widen the bounds.
                 if (_pendingMaxY + 1f > chunk.Bounds.Max.Y)
                     chunk.SetBounds(new BoundingBox(chunk.Bounds.Min, new Vector3(chunk.Bounds.Max.X, _pendingMaxY + 1f, chunk.Bounds.Max.Z)));
@@ -383,17 +388,25 @@ namespace DeepContract.Game.World
 
         private Vector3 Corner(int i, int j) => new Vector3(i * WorldLayout.CellSize, Seabed.Corner(i, j), j * WorldLayout.CellSize);
 
-        private void AddGround(MeshBuilder b, Vector3 a, Vector3 c, Vector3 d, int i, int j, int tri)
+        /// <summary>The seabed's normal at a grid corner (central differences).</summary>
+        private Vector3 GroundNormal(int i, int j)
         {
-            Vector3 centre = (a + c + d) / 3f;
-            Vector3 n = Vector3.Normalize(Vector3.Cross(c - a, d - a));
-            float slope = MathF.Abs(n.Y);
+            float cs = WorldLayout.CellSize;
+            float dx = Seabed.Corner(i + 1, j) - Seabed.Corner(i - 1, j);
+            float dz = Seabed.Corner(i, j + 1) - Seabed.Corner(i, j - 1);
+            return Vector3.Normalize(new Vector3(-dx, 2f * cs, -dz));
+        }
+
+        /// <summary>Ground colour at a corner: sand on the flat, rock on the slopes, blended between.</summary>
+        private Color GroundColor(Vector3 p, Vector3 n, int i, int j)
+        {
             // Wobble the zone boundary so colour bands aren't ruler-straight.
-            float wobble = (Noise.Value(centre.X * 0.08f, centre.Z * 0.08f, Seed + 3) - 0.5f) * 24f;
-            Zone zone = WorldLayout.ZoneAt(centre.X + wobble, centre.Z);
-            Color baseColor = slope < 0.78f ? Palette.Rock(zone) : Palette.Ground(zone);
-            float jitter = 0.92f + Noise.Hash01(i * 2 + tri, j, Seed + 9) * 0.16f;
-            b.AddWorldTriangleUp(a, c, d, MeshBuilder.Shade(baseColor, jitter));
+            float wobble = (Noise.Value(p.X * 0.08f, p.Z * 0.08f, Seed + 3) - 0.5f) * 24f;
+            Zone zone = WorldLayout.ZoneAt(p.X + wobble, p.Z);
+            float rock = Math.Clamp((0.86f - n.Y) / 0.14f, 0f, 1f);
+            Color baseColor = Color.Lerp(Palette.Ground(zone), Palette.Rock(zone), rock);
+            float jitter = 0.94f + Noise.Hash01(i, j, Seed + 9) * 0.12f;
+            return MeshBuilder.Shade(baseColor, jitter);
         }
 
         /// <summary>One of the <see cref="PropBatches"/> batches of a chunk's props (every third rock, coral, kelp…).</summary>
@@ -470,6 +483,25 @@ namespace DeepContract.Game.World
         }
 
         /// <summary>Rocky chimneys for the air vents (and lures) that fall in this chunk.</summary>
+        /// <summary>Nereid Biogenics' abandoned kit: crates, drums, sensor tripods, buoys and dead drones.</summary>
+        private void PlaceEquipment(MeshBuilder b, float x0, float z0, float size)
+        {
+            var rng = SeededRandom.For(Seed, (int)MathF.Floor(x0 / size), (int)MathF.Floor(z0 / size), 23);
+            float cx = x0 + size * 0.5f, cz = z0 + size * 0.5f;
+            float fromBoat = MathF.Sqrt(cx * cx + cz * cz);
+            if (fromBoat < 25f) return;
+            // More of it further out, where the stations were.
+            float chance = Math.Clamp(0.22f + fromBoat / 900f, 0f, 0.6f);
+            int count = rng.Chance(chance) ? (rng.Chance(0.25f) ? 2 : 1) : 0;
+            for (int n = 0; n < count; n++)
+            {
+                float x = x0 + rng.Range(2f, size - 2f), z = z0 + rng.Range(2f, size - 2f);
+                var p = new Vector3(x, Seabed.HeightAt(x, z), z);
+                if (InWreck(p, 3f) || p.Y > -3f) continue;
+                Equipment.Place(b, Colliders, Seabed, ref rng, p, rng.Angle());
+            }
+        }
+
         private void PlaceVents(MeshBuilder b, Region region, ref SeededRandom rng, float x0, float z0, float size)
         {
             var vents = region.Vents;

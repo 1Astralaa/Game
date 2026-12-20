@@ -14,8 +14,8 @@ namespace DeepContract.Game.Core
     public sealed class LocalStore
     {
         public const string SettingsKey = "deepcontract.settings.v1";
-        public const string RunKey = "deepcontract.run.v1";
-        public const string BestRunsKey = "deepcontract.bestruns.v1";
+        public const string RunKey = "nereid.profile.v1";
+        public const string BestRunsKey = "nereid.surveys.v1";
 
         private readonly IJSInProcessRuntime _js;
 

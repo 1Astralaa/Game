@@ -43,7 +43,7 @@ namespace DeepContract.Game.Loot
 
         public InteractKind TargetKind { get; private set; }
         public WorldItem TargetItem { get; private set; }
-        /// <summary>Description of the current interaction (without the key), e.g. "Pick up Gold Bar · $312 · 12 kg".</summary>
+        /// <summary>Description of the current interaction (without the key), e.g. "Pick up Gold Bar · 312 RP · 12 kg".</summary>
         public string Prompt { get; private set; } = "";
         private long _promptKey = -1;
 
@@ -160,23 +160,23 @@ namespace DeepContract.Game.Loot
                 case InteractKind.PickUp:
                 {
                     WorldItem it = TargetItem;
-                    bool target = it.Def == Run.Contract.Target;
+                    bool target = it.Def == Run.Survey.Target;
                     string text = it.Def.IsSalvage
-                        ? $"Pick up {it.Def.Name} · ${it.Value} · {it.Def.WeightKg:0.#} kg{(target ? " · CONTRACT TARGET" : "")}"
+                        ? $"Pick up {it.Def.Name} · {it.Value} RP · {it.Def.WeightKg:0.#} kg{(target ? " · RECOVERY ORDER" : "")}"
                         : $"Pick up {it.Def.Name} · {it.Def.WeightKg:0.#} kg";
                     SetPrompt(1 + it.Id * 16L, text);
                     break;
                 }
-                case InteractKind.Terminal: SetPrompt(2, "Use the Company terminal"); break;
-                case InteractKind.Helm: SetPrompt(7, "Take the helm · set tomorrow's course"); break;
+                case InteractKind.Terminal: SetPrompt(2, "Use the Nereid field station"); break;
+                case InteractKind.Helm: SetPrompt(7, "Read today's survey orders"); break;
                 case InteractKind.Deposit:
                     SetPrompt(3 + (Inventory.SalvageValue + Inventory.SalvageCount * 1000000L) * 16L,
-                        $"Hand in salvage · {Inventory.SalvageCount} item{(Inventory.SalvageCount == 1 ? "" : "s")} · ${Inventory.SalvageValue}");
+                        $"Catalogue finds · {Inventory.SalvageCount} item{(Inventory.SalvageCount == 1 ? "" : "s")} · {Inventory.SalvageValue} RP");
                     break;
                 case InteractKind.BasketTake: SetPrompt(4, "Take the winch basket"); break;
                 case InteractKind.BasketLoad: SetPrompt(5 + Inventory.SalvageCount * 16L, $"Load {Inventory.SalvageCount} item{(Inventory.SalvageCount == 1 ? "" : "s")} into the basket"); break;
                 case InteractKind.BasketSend:
-                    SetPrompt(6 + Items.Basket.Contents.Count * 16L, $"Send the basket up · {Items.Basket.Contents.Count} item{(Items.Basket.Contents.Count == 1 ? "" : "s")} · ${Items.Basket.ContentsValue}");
+                    SetPrompt(6 + Items.Basket.Contents.Count * 16L, $"Send the basket up · {Items.Basket.Contents.Count} item{(Items.Basket.Contents.Count == 1 ? "" : "s")} · {Items.Basket.ContentsValue} RP");
                     break;
                 default: SetPrompt(0, null); break;
             }
@@ -212,7 +212,7 @@ namespace DeepContract.Game.Loot
                     }
                     Audio.Sfx.Play(Audio.SfxId.PickUp);
                     TargetItem.Holder = MySlot;
-                    if (TargetItem.Def == Run.Contract.Target && TargetItem.Def.IsSalvage)
+                    if (TargetItem.Def == Run.Survey.Target && TargetItem.Def.IsSalvage)
                         _state.ShowToast(Memos.TargetPickedUp);
                     _promptKey = -1;
                     break;
@@ -223,10 +223,10 @@ namespace DeepContract.Game.Loot
                     break;
 
                 case InteractKind.Helm:
-                    // The helm is the terminal's course page.
+                    // The orders are pinned up by the helm: the station opens on its survey page.
                     _state.TerminalOpen = true;
-                    _state.TerminalIndex = ShopCatalog.All.Length + Math.Clamp(Run.CourseChoice, 0, Course.Count - 1);
-                    _state.TerminalMessage = "At the helm. Pick where the boat sails tonight.";
+                    _state.TerminalIndex = ShopCatalog.All.Length;
+                    _state.TerminalMessage = "Today's survey orders are pinned up by the helm.";
                     break;
 
                 case InteractKind.Deposit:
@@ -293,8 +293,7 @@ namespace DeepContract.Game.Loot
                 return;
             }
             int count = 0, value = 0, bonus = 0;
-            bool wasMet = Run.Contract.QuotaMet;
-            var receipt = StartReceipt("SALVAGE RECEIPT · HATCH", "");
+                        var receipt = StartReceipt("CATALOGUED · STERN HATCH", "");
             for (int i = 0; i < Inventory.SlotCount; i++)
             {
                 WorldItem it = Inventory[i];
@@ -317,8 +316,7 @@ namespace DeepContract.Game.Loot
         {
             var contents = Items.Basket.Contents;
             int count = contents.Count, value = 0, bonus = 0;
-            bool wasMet = Run.Contract.QuotaMet;
-            var receipt = StartReceipt("SALVAGE RECEIPT · WINCH BASKET", "");
+                        var receipt = StartReceipt("CATALOGUED · WINCH BASKET", "");
             for (int i = 0; i < contents.Count; i++)
             {
                 contents[i].State = ItemState.Deposited;
@@ -331,7 +329,7 @@ namespace DeepContract.Game.Loot
             if (count > 0)
             {
                 FinishReceipt(receipt, bonus);
-                if (Net != null) { AnnounceDelivery(count, value, bonus, wasMet, Memos.BasketDelivered); Net.SendReceipt(receipt, -1); }
+                if (Net != null) { AnnounceDelivery(count, value, bonus, Memos.BasketDelivered); Net.SendReceipt(receipt, -1); }
                 else _state.ShowReceipt(receipt);
             }
             else if (Net != null) Net.Announce(Memos.BasketEmpty);
@@ -339,19 +337,18 @@ namespace DeepContract.Game.Loot
         }
 
         private Core.Receipt StartReceipt(string title, string by) =>
-            new Core.Receipt { Title = title, By = by, Before = Run.Contract.Deposited, Quota = Run.Contract.Quota };
+            new Core.Receipt { Title = title, By = by, Before = Run.Credits };
 
         private void FinishReceipt(Core.Receipt r, int bonus)
         {
             r.TargetBonus = bonus;
-            r.After = Run.Contract.Deposited;
+            r.After = Run.Credits;
         }
 
-        private void AnnounceDelivery(int count, int value, int bonus, bool wasMet, string prefix)
+        private void AnnounceDelivery(int count, int value, int bonus, string prefix)
         {
-            string text = $"{prefix} {count} item{(count == 1 ? "" : "s")}, ${value}.";
-            if (bonus > 0) text += $" Contract target delivered: +${bonus} bonus.";
-            if (!wasMet && Run.Contract.QuotaMet) text += " " + Memos.QuotaMet;
+            string text = $"{prefix} {count} item{(count == 1 ? "" : "s")}, +{value} RP.";
+            if (bonus > 0) text += $" Survey order complete: +{bonus} RP.";
             if (Net != null) Net.Announce(text);
             else _state.ShowToast(text);
         }
@@ -465,7 +462,7 @@ namespace DeepContract.Game.Loot
                     if (!input.UsePressed || Creatures == null) return;
                     if (it.Charge < 1f) { _state.ShowToast(Memos.SonarCharging); return; }
                     it.Charge = 0f;
-                    Creatures.Ping(diver.Position, _state.GameTime, Items, Run.Contract.Target);
+                    Creatures.Ping(diver.Position, _state.GameTime, Items, Run.Survey.Target);
                     if (Net != null && !Net.Authority) Net.Noise(diver.Position, 1.2f, 1.2f);
                     _state.ShowToast(Memos.SonarPing);
                     break;
@@ -605,7 +602,7 @@ namespace DeepContract.Game.Loot
             bool basketOwned = Items.Basket.Unlocked;
             Items.Basket.Lock();
 
-            Items.NewSite(seed, world, Run.Contract.Target, Run.Contract.TargetsRequired);
+            Items.NewSite(seed, world, Run.Survey.Target, Run.Survey.TargetsRequired);
             foreach (var it in carried)
             {
                 Items.Adopt(it);
@@ -664,7 +661,7 @@ namespace DeepContract.Game.Loot
                 DiveGear gear = Run.BuildGear();
                 _oxygen.SetGear(gear);
                 _torch.SetBatterySeconds(gear.TorchBatterySeconds);
-                return s.Name + " fitted. Cost deducted from your future.";
+                return s.Name + " fitted. Nereid thanks you for investing in Nereid.";
             }
 
             WorldItem tool = Items.CreateTool(ItemCatalog.Get(s.ItemId));
@@ -700,7 +697,7 @@ namespace DeepContract.Game.Loot
             it.State = ItemState.Carried;
             it.Holder = slot;
             ItemsDirty = true;
-            if (slot == MySlot && it.Def == Run.Contract.Target && it.Def.IsSalvage) _state.ShowToast(Memos.TargetPickedUp);
+            if (slot == MySlot && it.Def == Run.Survey.Target && it.Def.IsSalvage) _state.ShowToast(Memos.TargetPickedUp);
             return true;
         }
 
@@ -708,8 +705,7 @@ namespace DeepContract.Game.Loot
         public void HostDeposit(int slot, System.ReadOnlySpan<int> ids, string who)
         {
             int count = 0, value = 0, bonus = 0;
-            bool wasMet = Run.Contract.QuotaMet;
-            var receipt = StartReceipt("SALVAGE RECEIPT · HATCH", who.TrimEnd(' ', ':'));
+                        var receipt = StartReceipt("CATALOGUED · STERN HATCH", who.TrimEnd(' ', ':'));
             foreach (int id in ids)
             {
                 WorldItem it = Find(id);
@@ -724,7 +720,7 @@ namespace DeepContract.Game.Loot
             if (count == 0) return;
             ItemsDirty = true;
             FinishReceipt(receipt, bonus);
-            AnnounceDelivery(count, value, bonus, wasMet, who + Memos.HandedIn);
+            AnnounceDelivery(count, value, bonus, who + Memos.HandedIn);
             Net?.SendReceipt(receipt, slot);
         }
 
@@ -816,7 +812,7 @@ namespace DeepContract.Game.Loot
                     Net?.Drop(it, _handsAt, 0f);
                     continue;
                 }
-                if (it.Def == Run.Contract.Target && it.Def.IsSalvage) _state.ShowToast(Memos.TargetPickedUp);
+                if (it.Def == Run.Survey.Target && it.Def.IsSalvage) _state.ShowToast(Memos.TargetPickedUp);
             }
             Basket b = Items.Basket;
             if (b.Unlocked && b.Phase == BasketPhase.Carried && b.Holder == MySlot && !Holds(b.Item) && !recentlyReleased(b.Item.Id))

@@ -19,8 +19,6 @@ namespace DeepContract.Game.Core
         public float MouseSensitivity { get; set; } = 1f;
         public float GamepadSensitivity { get; set; } = 1f;
         public bool InvertY { get; set; }
-        /// <summary>Single player: dying ends the run (true) or only loses carried loot (false).</summary>
-        public bool DeathEndsRun { get; set; } = true;
         /// <summary>Vertical field of view in degrees.</summary>
         public float FieldOfView { get; set; } = 72f;
         /// <summary>Show fps / CPU time in the corner.</summary>
@@ -50,6 +48,12 @@ namespace DeepContract.Game.Core
         public string BestiaryFound { get; set; } = "";
         /// <summary>Bestiary: entries the player has opened since finding them (for the NEW badge).</summary>
         public string BestiaryRead { get; set; } = "";
+        /// <summary>Bestiary: mutated strains this player has scanned (comma list of kind*8+strain).</summary>
+        public string StrainsFound { get; set; } = "";
+        /// <summary>The Nereid archive: research logs this player has recovered (comma list of log numbers).</summary>
+        public string LogsFound { get; set; } = "";
+        /// <summary>Archive entries opened since recovering them.</summary>
+        public string LogsRead { get; set; } = "";
     }
 
     /// <summary>Numbers behind each quality level.</summary>

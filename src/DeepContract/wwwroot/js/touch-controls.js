@@ -6,7 +6,7 @@
     'use strict';
 
     // Bits in the held / pressed masks (keep in step with InputManager.cs).
-    const B = { up: 1, down: 2, use: 4, interact: 8, drop: 16, torch: 32, pause: 128, sprint: 256 };
+    const B = { up: 1, down: 2, use: 4, interact: 8, drop: 16, torch: 32, pause: 128, sprint: 256, scan: 512 };
 
     const st = {
         active: false,
@@ -31,6 +31,7 @@
             <div class="t-btn t-interact" data-b="interact">E</div>
             <div class="t-btn t-drop" data-b="drop">DROP</div>
             <div class="t-btn t-torch" data-b="torch">TORCH</div>
+            <div class="t-btn t-scan" data-b="scan">SCAN</div>
             <div class="t-btn t-pause" data-b="pause">❚❚</div>
             <div class="t-btn t-full" data-full="1">⛶</div>
             <div class="t-help">Left thumb: swim (push to the edge to sprint) · Right thumb: look</div>`;

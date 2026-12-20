@@ -4,35 +4,33 @@ using System.Text.Json.Serialization;
 namespace DeepContract.Game.Core
 {
     /// <summary>
-    /// A run in progress, saved at the start of each day so "Continue" can pick it up.
-    /// The dive site is rebuilt from its seed; salvage already handed in is listed by id.
+    /// The diver's profile, saved whenever something is banked: research points, gear and
+    /// tools, lifetime records, and progress on today's survey (so a reload on the same
+    /// day doesn't hand out the same discoveries twice). A new day starts a new survey.
     /// </summary>
     public sealed class RunSave
     {
-        /// <summary>2: endless sea, salvage ids per region (older saves keep their money but not their handed-in list).</summary>
-        public int Version { get; set; } = 4;
-        public int SiteSeed { get; set; }
-        public int ContractNumber { get; set; }
-        public int Quota { get; set; }
-        public int DaysTotal { get; set; }
-        public int DaysLeft { get; set; }
-        public int Deposited { get; set; }
-        public string TargetId { get; set; } = "";
-        public int TargetsRequired { get; set; }
-        public int TargetsDeposited { get; set; }
-        public int TargetBonus { get; set; }
-
+        public int Version { get; set; } = 5;
         public int Credits { get; set; }
         public int TotalEarned { get; set; }
         public List<string> Owned { get; set; } = new List<string>();
-        public List<int> CollectedItemIds { get; set; } = new List<int>();
         public List<SavedTool> Tools { get; set; } = new List<SavedTool>();
 
-        public int ContractsCompleted { get; set; }
         public int DaysDived { get; set; }
         public int Deaths { get; set; }
         public float Deepest { get; set; }
+        public int Expeditions { get; set; }
         public string StartedOn { get; set; } = "";
+
+        // ---- Today's survey ----
+        public string SurveyDate { get; set; } = "";
+        public List<int> Scanned { get; set; } = new List<int>();
+        public List<int> Logs { get; set; } = new List<int>();
+        public List<int> LabsEntered { get; set; } = new List<int>();
+        public float SurveyDeepest { get; set; }
+        public int ResearchToday { get; set; }
+        public int TargetsDeposited { get; set; }
+        public List<int> CollectedItemIds { get; set; } = new List<int>();
     }
 
     public sealed class SavedTool
@@ -41,15 +39,16 @@ namespace DeepContract.Game.Core
         public float Charge { get; set; }
     }
 
-    /// <summary>A finished run, for the best-runs table.</summary>
+    /// <summary>One day's survey, for the survey log on the title screen.</summary>
     public sealed class RunRecord
     {
         public string Date { get; set; } = "";
-        public int Earned { get; set; }
-        public int ContractsCompleted { get; set; }
-        public int DaysDived { get; set; }
+        public int Survey { get; set; }
+        public int Research { get; set; }
+        public int Orders { get; set; }
+        public int Species { get; set; }
         public int Deepest { get; set; }
-        public string Ending { get; set; } = "";
+        public string Note { get; set; } = "";
     }
 
     [JsonSourceGenerationOptions(UseStringEnumConverter = true)]

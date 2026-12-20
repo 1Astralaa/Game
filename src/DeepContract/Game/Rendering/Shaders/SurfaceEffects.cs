@@ -5,7 +5,8 @@ namespace DeepContract.Game.Rendering.Shaders
 {
     /// <summary>
     /// The ocean surface: a grid that follows the camera, displaced by waves in the
-    /// vertex shader and flat-shaded with screen-space derivatives. From below it shows
+    /// vertex shader; per-pixel normals from the swell plus fine ripples, Fresnel reflection,
+    /// sun glint, crest scattering and foam. From below it shows
     /// a bright "Snell's window" overhead; from above it reflects the sky.
     /// </summary>
     public sealed class SurfaceEffect : GeneratedEffect
@@ -20,7 +21,29 @@ vec3 vWorldPos;
         public const string WaveFunction = @"
 float waveHeight(vec2 p, float t, float amp)
 {
-    return amp * (sin(p.x * 0.35 + t * 1.1) * 0.5 + sin(p.y * 0.27 - t * 0.9) * 0.35 + sin((p.x + p.y) * 0.6 + t * 1.7) * 0.15);
+    return amp * (sin(p.x * 0.35 + t * 1.1) * 0.5 + sin(p.y * 0.27 - t * 0.9) * 0.35 + sin((p.x + p.y) * 0.6 + t * 1.7) * 0.15
+        + sin(p.x * 0.11 - p.y * 0.07 + t * 0.55) * 0.6 + sin(p.y * 0.13 + p.x * 0.05 + t * 0.7) * 0.3);
+}
+
+// Small ripples on top of the swell, as a normal perturbation only (no geometry).
+vec2 rippleSlope(vec2 p, float t)
+{
+    vec2 g = vec2(0.0);
+    g += vec2(0.8, 0.6) * cos(dot(p, vec2(0.8, 0.6)) * 1.9 + t * 2.3) * 0.09;
+    g += vec2(-0.5, 0.86) * cos(dot(p, vec2(-0.5, 0.86)) * 2.7 + t * 2.9) * 0.07;
+    g += vec2(0.97, -0.25) * cos(dot(p, vec2(0.97, -0.25)) * 4.1 + t * 3.6) * 0.05;
+    g += vec2(-0.2, -0.98) * cos(dot(p, vec2(-0.2, -0.98)) * 6.3 + t * 4.4) * 0.035;
+    g += vec2(0.6, -0.8) * cos(dot(p, vec2(0.6, -0.8)) * 9.7 + t * 5.3) * 0.022;
+    g += vec2(-0.9, -0.43) * cos(dot(p, vec2(-0.9, -0.43)) * 14.3 + t * 6.7) * 0.014;
+    return g;
+}
+
+float seaHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float seaNoise(vec2 p)
+{
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(seaHash(i), seaHash(i + vec2(1.0, 0.0)), f.x), mix(seaHash(i + vec2(0.0, 1.0)), seaHash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 ";
 
@@ -40,24 +63,50 @@ void main()
     // No sea inside the boat's crew room (it's below the wave tops).
     vec3 bl = (vec4(vWorldPos, 1.0) * uBoatInv).xyz;
     if (bl.x > uDry.x && bl.x < uDry.y && abs(bl.z) < uDry.z) discard;
-    vec3 n = normalize(cross(dFdx(vWorldPos), dFdy(vWorldPos)));
-    if (n.y < 0.0) n = -n;
     vec3 v = vWorldPos - uCamPos;
     float dist = length(v);
     vec3 vd = v / max(dist, 0.001);
+
+    // The swell's normal from the wave function's slope, plus ripples that fade with distance.
+    vec2 p = vWorldPos.xz;
+    float e = 0.15;
+    float h0 = waveHeight(p, uTime, uSurface.z);
+    float hx = waveHeight(p + vec2(e, 0.0), uTime, uSurface.z);
+    float hz = waveHeight(p + vec2(0.0, e), uTime, uSurface.z);
+    vec2 slope = vec2(hx - h0, hz - h0) / e;
+    float near = 1.0 - smoothstep(25.0, 140.0, dist);
+    slope += rippleSlope(p, uTime) * (0.35 + 0.65 * near);
+    vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
+    float crest = clamp(h0 / max(uSurface.z, 0.01) * 0.6 + 0.4, 0.0, 1.0);
+
     vec3 col;
     if (uSurface.w > 0.5)
     {
-        float up = clamp(vd.y, 0.0, 1.0) + n.x * 0.12 + n.z * 0.08;
-        float win = smoothstep(0.6, 0.8, up);
-        col = mix(uSurfUnder, uSurfWindow, win) * (0.85 + n.x * 0.5);
+        // Looking up from below: Snell's window overhead, total internal reflection outside it.
+        vec3 r = refract(vd, -n, 1.33);
+        float inWindow = dot(r, r) > 0.001 ? 1.0 : 0.0;
+        float edge = smoothstep(0.62, 0.74, clamp(vd.y + n.x * 0.1 + n.z * 0.07, 0.0, 1.0));
+        float w = max(inWindow * 0.75, edge);
+        vec3 sky = uSurfWindow * (0.85 + 0.3 * clamp(r.y, 0.0, 1.0));
+        float sun = inWindow * pow(max(dot(r, -uSunDir), 0.0), 40.0);
+        col = mix(uSurfUnder * (0.8 + 0.35 * n.x), sky, w) + vec3(1.0, 0.97, 0.85) * sun * 0.6;
+        col += uSurfWindow * pow(max(1.0 - abs(n.y), 0.0), 2.0) * 0.4 * near;
     }
     else
     {
-        float fres = pow(1.0 - max(dot(-vd, n), 0.0), 3.0);
-        col = mix(uSeaColor, uSkyColor, 0.15 + 0.65 * fres) * (0.9 + n.x * 0.3);
-        float spec = pow(max(dot(reflect(vd, n), -uSunDir), 0.0), 60.0);
-        col += vec3(1.0, 0.95, 0.8) * spec * 0.8;
+        // From above: Fresnel between deep sea colour and a reflected sky, a sharp sun glint,
+        // light scattering through the crests, and a little foam where the waves peak.
+        float cosi = max(dot(-vd, n), 0.0);
+        float fres = 0.02 + 0.98 * pow(1.0 - cosi, 5.0);
+        vec3 rd = reflect(vd, n);
+        vec3 skyRefl = mix(uSkyColor, uSkyColor * vec3(0.62, 0.78, 1.05), pow(clamp(rd.y, 0.0, 1.0), 0.5));
+        vec3 deep = uSeaColor * vec3(0.55, 0.8, 0.9);
+        vec3 scatter = vec3(0.05, 0.32, 0.34) * pow(crest, 2.0) * (0.4 + 0.6 * max(dot(vd, -uSunDir) * -1.0 + 0.5, 0.0));
+        col = mix(deep + scatter, skyRefl, clamp(fres * 1.15, 0.0, 1.0));
+        float spec = pow(max(dot(rd, -uSunDir), 0.0), 380.0) * 6.0 + pow(max(dot(rd, -uSunDir), 0.0), 30.0) * 0.18;
+        col += vec3(1.0, 0.95, 0.82) * spec;
+        float foam = smoothstep(0.78, 1.0, crest) * smoothstep(0.45, 0.8, seaNoise(p * 1.6 + vec2(uTime * 0.3, -uTime * 0.2)));
+        col = mix(col, vec3(0.86, 0.92, 0.94), foam * 0.45 * near);
     }
     col = applyFog(col, vWorldPos) + torchScatter(vd, dist);
     fragColor = vec4(col, 1.0);
@@ -138,7 +187,15 @@ void main()
     {
         col = mix(uSkyHorizon, uSkyZenith, pow(dir.y, 0.6));
         float sun = max(dot(dir, -uSunDir), 0.0);
-        col += vec3(1.0, 0.92, 0.75) * (pow(sun, 400.0) * 2.0 + pow(sun, 12.0) * 0.25);
+        // Soft drifting clouds, flattened towards the horizon.
+        vec2 cp = dir.xz / (dir.y + 0.12) * 2.2 + vec2(uTime * 0.012, uTime * 0.004);
+        float c = seaNoise(cp) * 0.55 + seaNoise(cp * 2.1 + 3.7) * 0.3 + seaNoise(cp * 4.3 + 7.1) * 0.15;
+        float cloud = smoothstep(0.5, 0.78, c) * smoothstep(0.0, 0.18, dir.y);
+        vec3 cloudCol = mix(vec3(0.95, 0.96, 0.98), uSkyHorizon * 1.05, 0.25) * (0.85 + 0.25 * pow(sun, 4.0));
+        col = mix(col, cloudCol, cloud * 0.85);
+        col += vec3(1.0, 0.92, 0.75) * (pow(sun, 400.0) * 2.0 * (1.0 - cloud) + pow(sun, 12.0) * 0.25);
+        // A pale haze band at the horizon.
+        col = mix(col, uSkyHorizon * 1.08, (1.0 - smoothstep(0.0, 0.08, dir.y)) * 0.5);
     }
     else
     {
@@ -156,7 +213,7 @@ void main()
                     new UniformDecl("uSkyHorizon", UniformKind.Vec3),
                     new UniformDecl("uSeaColor", UniformKind.Vec3)),
                 new[] { new AttributeDecl("a_pos", "vec4", VertexElementUsage.Position) },
-                Varyings, ShaderCommon.Functions, Vertex, Pixel))
+                Varyings, ShaderCommon.Functions + SurfaceEffect.WaveFunction, Vertex, Pixel))
         {
             _sky = P("uSky");
             _zenith = P("uSkyZenith");

@@ -3,8 +3,8 @@ using System.Collections.Generic;
 namespace DeepContract.Game.Core
 {
     /// <summary>
-    /// What the Company paid for one delivery (at the hatch, or by the winch basket):
-    /// shown on the HUD as an itemised receipt with the quota before and after.
+    /// What Nereid's archive logged for one delivery of finds (at the stern hatch, or by the
+    /// winch basket): shown on the HUD as an itemised slip with research before and after.
     /// </summary>
     public sealed class Receipt
     {
@@ -12,9 +12,10 @@ namespace DeepContract.Game.Core
         /// <summary>Who handed it in (co-op), or empty.</summary>
         public string By = "";
         public readonly List<(string Name, int Value)> Lines = new List<(string, int)>();
-        /// <summary>The contract target's bonus, if this delivery completed it.</summary>
+        /// <summary>Survey-order rewards this delivery completed.</summary>
         public int TargetBonus;
-        public int Before, After, Quota;
+        /// <summary>Research points before and after.</summary>
+        public int Before, After;
 
         public int Total
         {
@@ -25,7 +26,5 @@ namespace DeepContract.Game.Core
                 return t;
             }
         }
-
-        public bool MetNow => Before < Quota && After >= Quota;
     }
 }

@@ -9,10 +9,10 @@ using DeepContract.Game.World;
 namespace DeepContract.Game
 {
     /// <summary>
-    /// Survey fees: the Company pays (a little) for information. The first diver into each
-    /// wreck at a site earns the crew a fee that grows with its distance from the boat, and
-    /// the first to reach each deeper zone each day earns a bonus. Host / single player only;
-    /// the credits reach the crew in the next snapshot.
+    /// Survey fees: Nereid pays (a little) for charting. The first diver into each wreck
+    /// earns the crew research that grows with its distance from the boat, and the first to
+    /// reach each deeper zone each expedition earns a bonus. Host / single player only; the
+    /// research reaches the crew in the next snapshot. (Labs count separately, see Research.)
     /// </summary>
     public sealed partial class DeepContractGame
     {
@@ -65,7 +65,7 @@ namespace DeepContract.Game
                     if (fee > 0)
                     {
                         Pay(fee);
-                        Announce($"{by}first to reach the {WorldLayout.ZoneName((Zone)zone)} today. Survey fee +${fee}.");
+                        Announce($"{by}first to chart the {WorldLayout.ZoneName((Zone)zone)} this expedition. +{fee} RP.");
                     }
                 }
             }
@@ -74,20 +74,16 @@ namespace DeepContract.Game
             for (int i = 0; i < wrecks.Count; i++)
             {
                 Wreck w = wrecks[i];
-                if (_surveyed.Contains(w) || !w.Contains(at, 1.5f)) continue;
+                if (w.IsLab || _surveyed.Contains(w) || !w.Contains(at, 1.5f)) continue;
                 _surveyed.Add(w);
                 float dist = MathF.Sqrt(w.Position.X * w.Position.X + w.Position.Z * w.Position.Z);
                 float fee = (20f + dist * 0.18f) * (w.IsSmall ? 0.5f : 1f) * WorldLayout.Richness;
                 int paid = Math.Max(5, (int)MathF.Round(fee / 5f) * 5);
                 Pay(paid);
-                Announce($"{by}surveyed the wreck of {w.Name}. Survey fee +${paid}.");
+                Announce($"{by}charted the wreck of the {w.Name}. +{paid} RP.");
             }
 
-            void Pay(int amount)
-            {
-                run.Credits += amount;
-                run.TotalEarned += amount;
-            }
+            void Pay(int amount) => run.Earn(amount);
         }
     }
 }

@@ -5,7 +5,6 @@ using DeepContract.Game.Company;
 using DeepContract.Game.Core;
 using DeepContract.Game.Input;
 using DeepContract.Game.Loot;
-using DeepContract.Game.Net;
 using DeepContract.Game.Oxygen;
 using DeepContract.Game.Player;
 using DeepContract.Game.Rendering;
@@ -14,9 +13,10 @@ using DeepContract.Game.World;
 namespace DeepContract.Game
 {
     /// <summary>
-    /// The run loop: title screen → day 1..3 of a contract → end-of-day summaries →
-    /// the contract review → a harder contract at a new site, or being let go.
-    /// Also pausing, saving at the start of each day, and the best-runs table.
+    /// The expedition loop: title screen → Play (solo or co-op) → dive in today's ocean for
+    /// as long as you like → end the expedition at the field station for a report → dive
+    /// again or go back to the title. The ocean is generated from the date, so it's new
+    /// every day. Also pausing, and saving the diver's profile.
     /// </summary>
     public sealed partial class DeepContractGame
     {
@@ -34,25 +34,34 @@ namespace DeepContract.Game
 
         // ---------- Start-up ----------
 
-        /// <summary>Builds the site shown behind the title screen: the saved run's site if there is one.</summary>
+        /// <summary>Loads the profile and builds today's ocean behind the title screen.</summary>
         private void BootWorld()
         {
-            _save = _state.Store?.LoadRun();
             _state.BestRuns = _state.Store?.LoadBestRuns() ?? new List<RunRecord>();
-            int seed = _save?.SiteSeed ?? NewSeed();
-            _salvage.Run.Reset(seed);
-            if (_save != null) ApplySaveToRun(_save);
-            BuildSite(seed, first: true);
+            LoadProfile();
+            BuildSite(_salvage.Run.Survey.Seed, first: true);
+            ApplyCollected();
             _state.Phase = GamePhase.Menu;
-            RefreshSaveSummary();
+            PublishProfile();
         }
 
-        private static int NewSeed() => (int)(Environment.TickCount64 & 0x7fffffff) ^ 0x2A1B3C;
+        /// <summary>Reads the saved profile into the run (or starts a new diver), and rolls the survey over to today.</summary>
+        private void LoadProfile()
+        {
+            _save = _state.Store?.LoadRun();
+            var run = _salvage.Run;
+            run.Reset(0);
+            run.Survey = DailySurvey.For(DailySurvey.TodayKey());
+            if (_save != null) ApplySaveToRun(_save);
+            run.SiteSeed = run.Survey.Seed;
+        }
 
-        /// <summary>Builds (or rebuilds) the world, salvage and creatures for a dive site.</summary>
+        /// <summary>A new UTC day has started since the ocean was built: tomorrow is today.</summary>
+        private bool OceanIsStale => _salvage.Run.Survey.Date != DailySurvey.TodayKey();
+
+        /// <summary>Builds (or rebuilds) the world, finds and creatures for a dive site.</summary>
         private void BuildSite(int seed, bool first = false)
         {
-            // The same site (e.g. Continue from the title screen) doesn't need rebuilding.
             if (first || seed != _state.WorldSeed)
             {
                 _world?.Dispose();
@@ -67,11 +76,20 @@ namespace DeepContract.Game
 
             _salvage.NewSite(seed, _world);
             ResetSurvey();
+            _labsVisited.Clear();
+            _sentDepth = 0f;
             _renderer.SetItems(_salvage.Items);
             _creatureSeed = seed;
-            _creatures.Reset(seed, _world, _allPrey, _salvage.Run.Contract.Number);
+            _creatures.Reset(seed, _world, _allPrey, _salvage.Run.Danger);
             _renderer.SetCreatures(_creatures);
-            Console.WriteLine($"Dive site {seed}: {_world.Chunks.Count} chunks built around the boat, {_world.Vents.Vents.Count} air vents and {_world.Wrecks.Count} wrecks so far. The rest appears as divers explore.");
+            Console.WriteLine($"Ocean {seed} (survey #{_salvage.Run.Survey.Number}, {_salvage.Run.Survey.Date}): {_world.Chunks.Count} chunks built around the boat, {_world.Vents.Vents.Count} air vents and {_world.Wrecks.Count} wrecks and labs so far.");
+        }
+
+        /// <summary>Finds already catalogued today stay catalogued after a reload.</summary>
+        private void ApplyCollected()
+        {
+            if (_save != null && _save.SurveyDate == _salvage.Run.Survey.Date)
+                _salvage.MarkCollected(_save.CollectedItemIds);
         }
 
         /// <summary>Shows "loading" for a moment (so the UI can paint it), then runs the slow work.</summary>
@@ -92,16 +110,14 @@ namespace DeepContract.Game
             if (cmd.Length == 0) return;
             _state.Command = "";
             if (cmd.StartsWith("coop-join:")) { JoinSession(cmd.Substring(10)); return; }
-            // Crew members follow the host: the run's decisions aren't theirs to make.
-            if (IsClient && cmd is "new-run" or "continue" or "day-continue" or "review-continue" or "coop-new" or "coop-continue") return;
+            // Crew members follow the host: the expedition's decisions aren't theirs to make.
+            if (IsClient && cmd is "play" or "coop-start" or "report-dive") return;
             switch (cmd)
             {
                 case "coop-host": HostSession(); break;
-                case "coop-new": StartNewRun(); break;
-                case "coop-continue": ContinueRun(); break;
+                case "coop-start": StartExpedition(); break;
                 case "coop-leave": LeaveSession(null); break;
-                case "new-run": StartNewRun(); break;
-                case "continue": ContinueRun(); break;
+                case "play": StartExpedition(); break;
                 case "resume":
                     _padPaused = false;
                     BrowserInput.RequestLock();
@@ -110,173 +126,163 @@ namespace DeepContract.Game
                     if (Coop) LeaveSession(null);
                     else QuitToMenu();
                     break;
-                case "day-continue": AfterDayEnd(); break;
-                case "review-continue": AfterReview(); break;
+                case "report-dive": StartDive(); break;
+                case "report-menu":
+                    if (Coop) LeaveSession(null);
+                    else QuitToMenu();
+                    break;
                 case "respawn": _state.RespawnRequested = true; break;
+                case "end-expedition":
+                    if (_state.Phase == GamePhase.Diving && !IsClient) EndExpedition(Coop ? _players[_mySlot].Name : null);
+                    break;
+                case "reset-profile": ResetProfile(); break;
             }
         }
 
-        private void StartNewRun()
+        /// <summary>Play: today's ocean (charted afresh if the date has changed), then into the water.</summary>
+        private void StartExpedition()
         {
-            _state.Store?.DeleteRun();
-            _save = null;
-            int seed = NewSeed();
-            _salvage.Run.Reset(seed);
-            _salvage.ResetRun();
-            _state.NewRecordIndex = -1;
-            Load("Charting a new dive site…", () =>
+            if (OceanIsStale || _salvage.Run.Survey.Seed != _state.WorldSeed)
             {
-                BuildSite(seed);
-                StartDay();
+                LoadProfile();
+                Load($"Charting today's ocean · survey #{_salvage.Run.Survey.Number}…", () =>
+                {
+                    BuildSite(_salvage.Run.Survey.Seed);
+                    ApplyCollected();
+                    RestoreTools();
+                    StartDive();
+                });
+                return;
+            }
+            Load("Kitting up…", () =>
+            {
+                RestoreTools();
+                StartDive();
             });
         }
 
-        private void ContinueRun()
+        /// <summary>Puts the tools saved with the profile back into the diver's hands (if they're empty-handed).</summary>
+        private void RestoreTools()
         {
-            RunSave save = _save ?? _state.Store?.LoadRun();
-            if (save == null) { StartNewRun(); return; }
-            _state.NewRecordIndex = -1;
-            Load("Returning to the dive site…", () =>
+            if (_save == null || IsClient) return;
+            for (int i = 0; i < Inventory.SlotCount; i++) if (_salvage.Inventory[i] != null) return;
+            _salvage.RefreshBelt();
+            foreach (var t in _save.Tools)
             {
-                _salvage.Run.Reset(save.SiteSeed);
-                _salvage.ResetRun();
-                ApplySaveToRun(save);
-                BuildSite(save.SiteSeed);
-                // Item ids changed in version 3 (more salvage per region), so older lists no longer match.
-                if (save.Version >= 4) _salvage.MarkCollected(save.CollectedItemIds);
-                _salvage.RefreshBelt();
-                foreach (var t in save.Tools)
+                try
                 {
-                    try
-                    {
-                        WorldItem tool = _salvage.Items.CreateTool(ItemCatalog.Get(t.Id));
-                        tool.Charge = t.Charge;
-                        tool.Holder = _mySlot;
-                        if (!_salvage.Inventory.TryAdd(tool)) { tool.State = ItemState.Deposited; tool.Holder = -1; }
-                    }
-                    catch (ArgumentException) { }
+                    WorldItem tool = _salvage.Items.CreateTool(ItemCatalog.Get(t.Id));
+                    tool.Charge = t.Charge;
+                    tool.Holder = _mySlot;
+                    if (!_salvage.Inventory.TryAdd(tool)) { tool.State = ItemState.Deposited; tool.Holder = -1; }
                 }
-                StartDay(save: false);
-            });
+                catch (ArgumentException) { }
+            }
+            _salvage.ItemsDirty = true;
         }
 
         private void QuitToMenu()
         {
+            if (!IsClient && _state.Phase == GamePhase.Diving) SaveProfile();
             _padPaused = false;
             _state.TerminalOpen = false;
             _state.Phase = GamePhase.Menu;
             _state.Paused = false;
-            _save = _state.Store?.LoadRun();
-            RefreshSaveSummary();
+            ClearPendingResearch();
+            PublishProfile();
         }
 
-        // ---------- Days ----------
+        /// <summary>Wipes the profile: a brand-new diver (settings and the bestiary stay).</summary>
+        private void ResetProfile()
+        {
+            if (Coop) return;
+            _state.Store?.DeleteRun();
+            _save = null;
+            _salvage.ResetRun();
+            LoadProfile();
+            _salvage.NewSite(_salvage.Run.Survey.Seed, _world);
+            _renderer.SetItems(_salvage.Items);
+            PublishProfile();
+            _state.MenuNotice = "Profile reset. Welcome to Nereid Recovery Division, new hire.";
+        }
 
-        /// <summary>Morning: diver at the boat with a full tank, vents full, creatures reset, clock at 06:00.</summary>
-        private void StartDay(bool save = true)
+        // ---------- Dives ----------
+
+        /// <summary>Into the water: diver on deck with a full tank, vents full, creatures placed afresh.</summary>
+        private void StartDive()
         {
             var run = _salvage.Run;
             _world.Vents.RefillAll();
-            _creatureSeed = run.SiteSeed + run.Contract.Day * 101;
+            run.Expeditions++;
+            _creatureSeed = run.Survey.Seed + run.Expeditions * 101;
             ResetZonesReached();
-            run.CourseChoice = Course.DefaultChoice(run.SiteSeed);
-            _creatures.Reset(_creatureSeed, _world, _allPrey, run.Contract.Number);
+            _creatures.Reset(_creatureSeed, _world, _allPrey, run.Danger);
             Respawn();
-            // Everyone's back from the dead for the new day.
             for (int i = 0; i < _players.Length; i++) { _players[i].HasState = false; _players[i].DeadFor = 0f; }
-            _allDeadFor = 0f;
             _shift.Reset();
             _padPaused = false;
-            run.EarnedAtDayStart = run.TotalEarned;
+            _diveResearchStart = run.TotalEarned;
+            _diveDeathsStart = run.Deaths;
+            _diveDeepest = 0f;
             _state.Phase = GamePhase.Diving;
             _state.ShiftNotStarted = true;
             _state.MapOpen = false;
             _state.TerminalOpen = false;
-            _state.ShowToast($"Day {run.Contract.Day} of {run.Contract.DaysTotal}. {Memos.Pick(Memos.DayStart, _memoCounter++)} The boat leaves at 18:00.");
-            if (save) SaveRun();
+            _state.ShowToast($"Survey #{run.Survey.Number}. {Memos.Pick(Memos.DayStart, _memoCounter++)}");
+            SaveProfile();
             BroadcastSite();
         }
+
+        private int _diveResearchStart, _diveDeathsStart;
+        private float _diveDeepest;
 
         /// <summary>The diver is at the boat (surfaced, close by).</summary>
         private bool AtBoat => _diver.Surfaced && _world.Boat.DistanceTo(_diver.Position) < 8f;
 
         private void UpdateShift(float dt)
         {
-            if (_oxygen.Dead && !Coop) return;
+            if (_oxygen.Dead) return;
             _shift.Update(dt);
-            string warning = _shift.TakeWarning();
-            if (warning != null && !_oxygen.Dead) _state.ShowToast(warning, urgent: _shift.Hour >= 17.5f);
-            if (!_shift.Over) return;
-            if (IsClient) return; // the host ends the day for everyone
-            if (IsHost) { EndCoopShift(); return; }
-            if (AtBoat) EndDay("Shift over", "You made the boat. The Company acknowledges your punctuality.");
-            else _oxygen.Kill(DeathCause.LeftBehind);
+            _diveDeepest = MathF.Max(_diveDeepest, _diver.Depth);
         }
 
-        /// <summary>Clocked out, shift over, or (in respawn mode) left behind: tally the day.</summary>
-        private void EndDay(string title, string reason)
+        /// <summary>
+        /// Ends the expedition (from the field station): finds in the hands of divers at the
+        /// boat are catalogued, scanner memory is uploaded, and everyone gets the report.
+        /// </summary>
+        private void EndExpedition(string by)
         {
             var run = _salvage.Run;
             string extra = "";
             if (Coop)
             {
                 int handed = CollectCrewHands();
-                if (handed > 0) extra += $" {Memos.AutoHandedIn} (${handed})";
+                if (handed > 0) extra += $" Finds in hand catalogued: +{handed} RP.";
             }
             else if (!_oxygen.Dead && AtBoat)
             {
                 int handed = _salvage.CollectHands();
-                if (handed > 0) extra += $" {Memos.AutoHandedIn} (${handed})";
+                if (handed > 0) extra += $" Finds in hand catalogued: +{handed} RP.";
             }
+            UploadResearch();
             int basket = _salvage.RecoverBasket();
-            if (basket > 0) extra += $" {Memos.BasketRecovered} (${basket})";
+            if (basket > 0) extra += $" The winch hauled the basket in: +{basket} RP.";
 
-            run.Contract.DaysLeft--;
-            run.DaysDived++;
-            if (run.Contract.QuotaMet && run.Contract.DaysLeft > 0) extra += $" {Memos.ClosedEarly(run.Contract.DaysLeft, run.Contract.EarlyBonus)}";
             _state.TerminalOpen = false;
-            _state.DayEndTitle = title;
-            _state.DayEndReason = reason + extra;
-            _state.DayEndMemo = Memos.Pick(Memos.DayEnd, _memoCounter++);
-            _state.EarnedToday = run.TotalEarned - run.EarnedAtDayStart;
-            _state.DayEndDaysLeft = run.Contract.DaysLeft;
-            _state.Phase = GamePhase.DayEnd;
+            _state.DayEndTitle = by == null ? "Expedition complete" : $"{by} ended the expedition";
+            int deaths = run.Deaths - _diveDeathsStart;
+            int minutes = Math.Max(1, (int)MathF.Round(_shift.Elapsed / 60f));
+            _state.DayEndReason = FormattableString.Invariant($"{minutes} minute{(minutes == 1 ? "" : "s")} out · deepest {_diveDeepest:0} m · {(deaths == 0 ? "no incidents" : deaths == 1 ? "1 incident" : deaths + " incidents")}.{extra}");
+            _state.EarnedToday = run.TotalEarned - _diveResearchStart;
+            _state.DayEndMemo = Memos.Pick(Memos.ExpeditionEnd, _memoCounter++);
+            _state.Phase = GamePhase.Report;
             _spectating = false;
             _state.Spectating = false;
+            SaveProfile();
             BroadcastDayEnd();
         }
 
-        /// <summary>Co-op, 18:00: the boat leaves with whoever is aboard.</summary>
-        private void EndCoopShift()
-        {
-            var missing = new List<string>();
-            var lost = new List<string>();
-            for (int i = 0; i < _players.Length; i++)
-            {
-                CoopPlayer p = _players[i];
-                if (!p.Active) continue;
-                bool me = i == _mySlot;
-                bool alive = me ? !_oxygen.Dead : p.HasState && p.Alive;
-                bool aboard = me ? AtBoat : p.AtBoat;
-                if (!alive) { lost.Add(p.Name); continue; }
-                if (aboard) continue;
-                missing.Add(p.Name);
-                _salvage.Run.Deaths++;
-            }
-            string reason;
-            if (missing.Count == 0 && lost.Count == 0)
-                reason = "Everyone made the boat. The Company acknowledges your punctuality.";
-            else
-            {
-                reason = "";
-                if (lost.Count > 0) reason = $"Lost at sea: {string.Join(" and ", lost)}. Replacement divers have been issued at your expense. ";
-                if (missing.Count > 0) reason += $"The boat left at 18:00 without {string.Join(" and ", missing)}. Collected the next morning. Invoice to follow.";
-                reason = reason.TrimEnd();
-            }
-            EndDay("Shift over", reason);
-        }
-
-        /// <summary>Co-op end of day: salvage in the hands of divers at the boat is paid for; the rest sinks.</summary>
+        /// <summary>Co-op end of expedition: finds in the hands of divers at the boat are catalogued; the rest sink.</summary>
         private int CollectCrewHands()
         {
             int value = 0;
@@ -285,7 +291,7 @@ namespace DeepContract.Game
                 if (it.State != ItemState.Carried || it.Holder < 0 || !it.Def.IsSalvage) continue;
                 int h = it.Holder;
                 bool me = h == _mySlot;
-                CoopPlayer p = _players[h];
+                Net.CoopPlayer p = _players[h];
                 bool aboard = me ? !_oxygen.Dead && AtBoat : p.Active && p.HasState && p.Alive && p.AtBoat;
                 if (aboard)
                 {
@@ -304,171 +310,30 @@ namespace DeepContract.Game
             return value;
         }
 
-        private void AfterDayEnd()
-        {
-            // Like a quota deadline: meet it and the contract closes that evening.
-            if (_salvage.Run.Contract.ClosesTonight) BeginReview();
-            else SailOn(null);
-        }
+        // ---------- The profile ----------
 
-        /// <summary>
-        /// Overnight the boat sails to the course set at the helm: a new dive site for the
-        /// next shift (new seabed, wrecks, salvage and creatures). The contract carries on.
-        /// </summary>
-        private void SailOn(string loading)
+        private void SaveProfile()
         {
+            if (IsClient) return; // in co-op the crew dives on the host's profile
             var run = _salvage.Run;
-            CourseOption[] options = Course.Options(run.SiteSeed);
-            CourseOption to = options[Math.Clamp(run.CourseChoice, 0, Course.Count - 1)];
-            int seed = to.Site.Seed;
-            run.SiteSeed = seed;
-            Load(loading ?? $"Sailing {to.Heading} overnight to {to.Name}…", () =>
-            {
-                BuildSite(seed);
-                StartDay();
-            });
-        }
-
-        // ---------- Reviews ----------
-
-        private void BeginReview()
-        {
-            var run = _salvage.Run;
-            var c = run.Contract;
-            string ending = null;
-            _state.ReviewDeceased = false;
-            if (c.QuotaMet)
-            {
-                float ratio = c.Quota > 0 ? c.Deposited / (float)c.Quota : 1f;
-                int overtime = c.Overtime + c.EarlyBonus;
-                run.Credits += overtime;
-                run.TotalEarned += overtime;
-                run.ContractsCompleted++;
-                Contract next = Contract.For(c.Number + 1);
-                _state.ReviewPassed = true;
-                _state.ReviewRating = Memos.ReviewRating(ratio);
-                _state.ReviewMemo = Memos.ReviewComment(ratio);
-                _state.ReviewOvertime = overtime;
-                _state.NextContractNumber = next.Number;
-                _state.NextQuota = next.Quota;
-                _state.NextTargetName = next.Target.Name + (next.TargetsRequired > 1 ? $" ×{next.TargetsRequired}" : "");
-            }
-            else
-            {
-                _state.ReviewPassed = false;
-                _state.ReviewRating = "LET GO";
-                _state.ReviewMemo = Memos.Pick(Memos.LetGoQuota, _memoCounter++);
-                _state.ReviewOvertime = 0;
-                ending = $"Let go: quota missed (${c.Deposited} of ${c.Quota})";
-                EndRun(ending);
-            }
-            PublishRunStats();
-            _state.Phase = GamePhase.Review;
-            BroadcastReview(ending);
-        }
-
-        /// <summary>Single player, "death ends the run": straight to the termination letter.</summary>
-        private void EndRunDeceased()
-        {
-            string how = _oxygen.Death switch
-            {
-                DeathCause.Crushed => "crushed",
-                DeathCause.Eaten => "eaten",
-                DeathCause.LeftBehind => "left behind",
-                _ => "drowned",
-            };
-            _salvage.Run.DaysDived++; // the fatal day counts
-            _state.ReviewPassed = false;
-            _state.ReviewDeceased = true;
-            _state.ReviewRating = "DECEASED";
-            _state.ReviewMemo = Memos.Pick(Memos.LetGoDeceased, _memoCounter++);
-            _state.ReviewOvertime = 0;
-            EndRun($"Deceased: {how} on contract #{_salvage.Run.Contract.Number}, day {_salvage.Run.Contract.Day}");
-            PublishRunStats();
-            _state.Phase = GamePhase.Review;
-        }
-
-        private void AfterReview()
-        {
-            if (!_state.ReviewPassed)
-            {
-                if (Coop) LeaveSession(null);
-                else QuitToMenu();
-                return;
-            }
-            var run = _salvage.Run;
-            run.Contract = Contract.For(run.Contract.Number + 1);
-            SailOn(null);
-        }
-
-        /// <summary>The run is over: record it among the best runs and delete the save.</summary>
-        private void EndRun(string ending)
-        {
-            var run = _salvage.Run;
-            RecordRun(new RunRecord
-            {
-                Date = run.StartedOn,
-                Earned = run.TotalEarned,
-                ContractsCompleted = run.ContractsCompleted,
-                DaysDived = run.DaysDived,
-                Deepest = (int)MathF.Round(run.Deepest),
-                Ending = Coop ? ending + " (co-op)" : ending,
-            });
-            // A crewmate's own solo save has nothing to do with the host's run.
-            if (IsClient) return;
-            _state.Store?.DeleteRun();
-            _save = null;
-            RefreshSaveSummary();
-        }
-
-        /// <summary>Adds a finished run to the best-runs table (top 10 by money earned).</summary>
-        private void RecordRun(RunRecord record)
-        {
-            var list = _state.BestRuns;
-            list.Add(record);
-            list.Sort((a, b) => b.Earned != a.Earned ? b.Earned.CompareTo(a.Earned) : b.DaysDived.CompareTo(a.DaysDived));
-            if (list.Count > 10) list.RemoveRange(10, list.Count - 10);
-            _state.NewRecordIndex = list.IndexOf(record);
-            _state.Store?.SaveBestRuns(list);
-        }
-
-        private void PublishRunStats()
-        {
-            var run = _salvage.Run;
-            _state.RunEarned = run.TotalEarned;
-            _state.RunContracts = run.ContractsCompleted;
-            _state.RunDays = run.DaysDived;
-            _state.RunDeaths = run.Deaths;
-            _state.RunDeepest = (int)MathF.Round(run.Deepest);
-        }
-
-        // ---------- Saving ----------
-
-        private void SaveRun()
-        {
-            if (IsClient) return; // the run is saved on the host's browser
-            var run = _salvage.Run;
-            var c = run.Contract;
+            var s = run.Survey;
             var save = new RunSave
             {
-                SiteSeed = run.SiteSeed,
-                ContractNumber = c.Number,
-                Quota = c.Quota,
-                DaysTotal = c.DaysTotal,
-                DaysLeft = c.DaysLeft,
-                Deposited = c.Deposited,
-                TargetId = c.Target?.Id ?? "",
-                TargetsRequired = c.TargetsRequired,
-                TargetsDeposited = c.TargetsDeposited,
-                TargetBonus = c.TargetBonus,
                 Credits = run.Credits,
                 TotalEarned = run.TotalEarned,
-                CollectedItemIds = _salvage.CollectedIds(),
-                ContractsCompleted = run.ContractsCompleted,
                 DaysDived = run.DaysDived,
                 Deaths = run.Deaths,
                 Deepest = run.Deepest,
+                Expeditions = run.Expeditions,
                 StartedOn = run.StartedOn,
+                SurveyDate = s.Date,
+                Scanned = new List<int>(s.Scanned),
+                Logs = new List<int>(s.Logs),
+                LabsEntered = new List<int>(s.LabsEntered),
+                SurveyDeepest = s.Deepest,
+                ResearchToday = s.ResearchToday,
+                TargetsDeposited = s.TargetsDeposited,
+                CollectedItemIds = _salvage.CollectedIds(),
             };
             for (int i = 0; i < ShopCatalog.All.Length; i++)
                 if (run.Owned[i]) save.Owned.Add(ShopCatalog.All[i].Id);
@@ -480,29 +345,19 @@ namespace DeepContract.Game
             }
             _state.Store?.SaveRun(save);
             _save = save;
-            RefreshSaveSummary();
+            RecordDay();
+            PublishProfile();
         }
 
         private void ApplySaveToRun(RunSave s)
         {
             var run = _salvage.Run;
-            var c = Contract.For(s.ContractNumber);
-            c.Quota = s.Quota;
-            c.DaysTotal = s.DaysTotal;
-            c.DaysLeft = s.DaysLeft;
-            c.Deposited = s.Deposited;
-            try { c.Target = ItemCatalog.Get(s.TargetId); } catch (ArgumentException) { }
-            c.TargetsRequired = s.TargetsRequired;
-            c.TargetsDeposited = s.TargetsDeposited;
-            c.TargetBonus = s.TargetBonus;
-            run.Contract = c;
             run.Credits = s.Credits;
             run.TotalEarned = s.TotalEarned;
-            run.SiteSeed = s.SiteSeed;
-            run.ContractsCompleted = s.ContractsCompleted;
             run.DaysDived = s.DaysDived;
             run.Deaths = s.Deaths;
             run.Deepest = s.Deepest;
+            run.Expeditions = s.Expeditions;
             run.StartedOn = s.StartedOn;
             Array.Clear(run.Owned);
             foreach (string id in s.Owned)
@@ -510,15 +365,65 @@ namespace DeepContract.Game
                 int i = ShopCatalog.IndexOf(id);
                 if (i >= 0) run.Owned[i] = true;
             }
-            // Saves from before the torch was sold: anyone with the battery upgrade keeps a torch.
-            if (run.Owns("battery")) run.Owned[ShopCatalog.IndexOf("torch")] = true;
+            var survey = run.Survey;
+            if (s.SurveyDate == survey.Date)
+            {
+                foreach (int k in s.Scanned) survey.Scanned.Add(k);
+                foreach (int k in s.Logs) survey.Logs.Add(k);
+                foreach (int k in s.LabsEntered) survey.LabsEntered.Add(k);
+                survey.Deepest = s.SurveyDeepest;
+                survey.ResearchToday = s.ResearchToday;
+                survey.TargetsDeposited = s.TargetsDeposited;
+                survey.Refresh(null); // orders already paid for stay done
+            }
+            else run.DaysDived++; // a new day of diving
         }
 
-        private void RefreshSaveSummary()
+        /// <summary>Adds (or updates) today's line in the survey log.</summary>
+        private void RecordDay()
         {
+            var s = _salvage.Run.Survey;
+            if (s.ResearchToday <= 0 && s.Scanned.Count == 0) return;
+            var list = _state.BestRuns;
+            RunRecord rec = list.Find(r => r.Date == s.Date);
+            if (rec == null)
+            {
+                rec = new RunRecord { Date = s.Date };
+                list.Add(rec);
+            }
+            int orders = 0;
+            foreach (var o in s.Orders) if (o.Done) orders++;
+            var species = new HashSet<int>();
+            foreach (int k in s.Scanned) species.Add(k / 8);
+            rec.Survey = s.Number;
+            rec.Research = s.ResearchToday;
+            rec.Orders = orders;
+            rec.Species = species.Count;
+            rec.Deepest = (int)MathF.Round(s.Deepest);
+            rec.Note = Coop ? "co-op" : "";
+            list.Sort((a, b) => string.CompareOrdinal(b.Date, a.Date));
+            if (list.Count > 30) list.RemoveRange(30, list.Count - 30);
+            _state.Store?.SaveBestRuns(list);
+        }
+
+        /// <summary>Profile figures the title screen shows.</summary>
+        private void PublishProfile()
+        {
+            var run = _salvage.Run;
             _state.HasSave = _save != null;
-            _state.SaveSummary = _save == null ? ""
-                : $"Contract #{_save.ContractNumber} · day {_save.DaysTotal - _save.DaysLeft + 1} of {_save.DaysTotal} · ${_save.Deposited} / ${_save.Quota} · ${_save.Credits} credits";
+            _state.Credits = run.Credits;
+            _state.SurveyNumber = run.Survey.Number;
+            _state.SurveyDate = run.Survey.Date;
+            _state.SaveSummary = _save == null ? "New diver · 150 RP to start"
+                : $"{run.Credits} RP · {run.DaysDived} day{(run.DaysDived == 1 ? "" : "s")} surveyed · deepest {run.Deepest:0} m";
+            _state.ProfileDays = run.DaysDived;
+            _state.ProfileExpeditions = run.Expeditions;
+            _state.ProfileDeaths = run.Deaths;
+            _state.ProfileDeepest = run.Deepest;
+            _state.ProfileSpecies = Bestiary.FoundCount(_state.Settings);
+            _state.ProfileStrains = Bestiary.StrainCount(_state.Settings);
+            _state.ProfileLogs = LabLore.FoundCount(_state.Settings);
+            PublishOrders();
         }
 
         // ---------- Menus ----------
@@ -527,9 +432,9 @@ namespace DeepContract.Game
         private void UpdateMenuCamera()
         {
             // Reduced motion: a still shot from the same spot.
-            float a = (_state.Settings.ReduceMotion ? 0f : _time * 0.06f) + 2.2f;
-            Vector3 target = _world.Boat.Position + new Vector3(-4f, 3.2f, 0f);
-            Vector3 pos = _world.Boat.Position + new Vector3(MathF.Cos(a) * 40f - 4f, 8f, MathF.Sin(a) * 40f);
+            float a = (_state.Settings.ReduceMotion ? 0f : _time * 0.05f) + 2.2f;
+            Vector3 target = _world.Boat.Position + new Vector3(-4f, 2.2f, 0f);
+            Vector3 pos = _world.Boat.Position + new Vector3(MathF.Cos(a) * 36f - 4f, 5.5f, MathF.Sin(a) * 36f);
             Vector3 d = Vector3.Normalize(target - pos);
             _camera.Position = pos;
             _camera.Yaw = MathF.Atan2(d.X, -d.Z);

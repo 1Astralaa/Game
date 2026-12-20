@@ -31,7 +31,7 @@ namespace DeepContract.Game.Audio
 
         // Last frame's state, to spot changes.
         private int _toastId, _credits, _contract, _activeSlot, _terminalIndex, _spectate;
-        private float _hurtAt, _hour, _pingTime, _shotTime;
+        private float _hurtAt, _pingTime, _shotTime;
         private bool _dead, _grabbed, _torch, _surfaced, _terminal, _outOfAir;
         private GamePhase _phase;
         private string _basket = "";
@@ -102,7 +102,7 @@ namespace DeepContract.Game.Audio
 
             if (!samePhase)
             {
-                if (s.Phase == GamePhase.DayEnd) Sfx.Play(SfxId.Horn);
+                if (s.Phase == GamePhase.Report) Sfx.Play(SfxId.Horn);
                 else if (s.Phase == GamePhase.Diving) Sfx.Play(SfxId.Bell, 0.8f);
             }
 
@@ -116,7 +116,7 @@ namespace DeepContract.Game.Audio
                 if (s.Surfaced != _surfaced && !s.Dead && !s.Spectating) Sfx.Play(SfxId.Splash, s.Surfaced ? 0.7f : 1f);
                 if (s.OutOfAir && !_outOfAir) Sfx.Play(SfxId.Bubbles);
                 if (!s.OutOfAir && _outOfAir && !s.Dead) Sfx.Play(SfxId.Gasp);
-                if (s.ContractNumber == _contract)
+                if (s.SurveyNumber == _contract)
                 {
                     if (s.Credits > _credits) Sfx.Play(SfxId.Deposit);
                     else if (s.Credits < _credits) Sfx.Play(SfxId.Buy);
@@ -130,8 +130,6 @@ namespace DeepContract.Game.Audio
                     if (s.BasketStatus == "sinking" || s.BasketStatus == "rising") Sfx.Play(SfxId.Winch, 0.8f);
                     else if (s.BasketStatus == "on the seabed") Sfx.Play(SfxId.Bubbles, 0.6f);
                 }
-                // The boat's horn: an hour's warning, then it leaves.
-                if (_hour < 17f && s.Hour >= 17f) Sfx.Play(SfxId.Horn, 0.8f);
             }
 
             if (creatures != null && diving)
@@ -148,9 +146,9 @@ namespace DeepContract.Game.Audio
         private void Remember(CreatureDirector creatures)
         {
             var s = _state;
-            _toastId = s.ToastId; _credits = s.Credits; _contract = s.ContractNumber; _activeSlot = s.ActiveSlot;
+            _toastId = s.ToastId; _credits = s.Credits; _contract = s.SurveyNumber; _activeSlot = s.ActiveSlot;
             _terminalIndex = s.TerminalIndex; _spectate = s.SpectateSlot;
-            _hurtAt = s.HurtAt; _hour = s.Hour;
+            _hurtAt = s.HurtAt;
             _dead = s.Dead; _grabbed = s.Grabbed; _torch = s.TorchOn; _surfaced = s.Surfaced; _terminal = s.TerminalOpen;
             _outOfAir = s.OutOfAir; _phase = s.Phase; _basket = s.BasketStatus ?? "";
             _navUp = s.NavUp; _navDown = s.NavDown; _navLeft = s.NavLeft; _navRight = s.NavRight;

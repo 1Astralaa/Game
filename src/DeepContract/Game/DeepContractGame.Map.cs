@@ -74,7 +74,7 @@ namespace DeepContract.Game
                 if (_chartedCargo.Contains(it.Id) || Flat(it.Position - p) > ChartCargoRange) continue;
                 _chartedCargo.Add(it.Id);
                 int d = (int)Flat(it.Position - _diver.Position);
-                _state.ShowToast($"Cargo beacon picked up: a lost Company pod about {d} m away, worth a lot. It's on your map (M).");
+                _state.ShowToast($"Cargo beacon picked up: a lost Nereid sample pod about {d} m away, worth a lot. It's on your map (M).");
             }
         }
 

@@ -2,7 +2,7 @@
 @using DeepContract.Game.Input
 @using DeepContract.Game.Company
 
-@* Paused (Esc frees the mouse; Start on a controller). Also the "clock in" screen at the start of each day for mouse players, whose first click locks the pointer. *@
+@* Paused (Esc frees the mouse; Start on a controller). Also the "start diving" screen at the start of each expedition for mouse players, whose first click locks the pointer. *@
 
 @if (Visible)
 {
@@ -11,10 +11,10 @@
         {
             case Screen.Main:
                 <div class="dc-panel">
-                    <div class="dc-head">@(GameState.ShiftNotStarted ? $"DAY {GameState.Day} OF {GameState.DaysTotal} · 06:00" : GameState.Coop ? "MENU · the ocean doesn't pause in co-op" : "PAUSED")</div>
+                    <div class="dc-head">@(GameState.ShiftNotStarted ? $"SURVEY #{GameState.SurveyNumber} · {GameState.SurveyDate}" : GameState.Coop ? "MENU · the ocean doesn't pause in co-op" : "PAUSED")</div>
                     @if (GameState.ShiftNotStarted)
                     {
-                        <p class="dc-note">Quota $@GameState.Deposited / $@GameState.Quota · target: @GameState.TargetName · the boat leaves at 18:00.</p>
+                        <SurveyCard ShowProfile="false" />
                     }
                     @for (int i = 0; i < Rows.Length; i++)
                     {
@@ -22,7 +22,7 @@
                         <div class="dc-row big @(row == _focus ? "sel" : "")" @onmouseover="() => _focus = row" @onclick="() => Activate(row)">
                             <span class="cursor">@(row == _focus ? ">" : "")</span>
                             <span class="label">@Label(row)</span>
-                            @if (row == 3 && Bestiary.AnyUnread(GameState.Settings))
+                            @if ((row == 3 && Bestiary.AnyUnread(GameState.Settings)) || (row == 4 && LabLore.AnyUnread(GameState.Settings)))
                             {
                                 <span class="dc-badge">NEW</span>
                             }
@@ -58,6 +58,10 @@
                 <BestiaryPanel @ref="_bestiary" OnBack="ToMain" />
                 break;
 
+            case Screen.Archive:
+                <ArchivePanel @ref="_archive" OnBack="ToMain" />
+                break;
+
             case Screen.Feedback:
                 <FeedbackPanel @ref="_feedback" OnBack="ToMain" />
                 break;
@@ -67,10 +71,11 @@
 }
 
 @code {
-    private enum Screen { Main, ConfirmQuit, Settings, Help, Bestiary, Feedback }
-    private static readonly string[] Rows = { "Resume", "Settings", "How to play", "Bestiary", "Feedback", "Quit to title screen" };
-    private const int QuitRow = 5;
+    private enum Screen { Main, ConfirmQuit, Settings, Help, Bestiary, Archive, Feedback }
+    private static readonly string[] Rows = { "Resume", "Settings", "How to play", "Field guide", "Lab archive", "Feedback", "Quit to title screen" };
+    private const int QuitRow = 6;
     private BestiaryPanel _bestiary;
+    private ArchivePanel _archive;
     private FeedbackPanel _feedback;
     private Screen _screen;
     private int _focus;
@@ -80,15 +85,15 @@
 
     private string Label(int row)
     {
-        if (row == 0 && GameState.ShiftNotStarted) return "Clock in and dive";
+        if (row == 0 && GameState.ShiftNotStarted) return "Start diving";
         if (row == QuitRow && GameState.Coop) return GameState.CoopHost ? "End the session" : "Leave the crew";
         return Rows[row];
     }
 
     private string QuitNote => !GameState.Coop
-        ? "Your run is saved at the start of each day. Anything since this morning is lost."
+        ? "Uploaded research is already saved. Anything still in your scanner (not yet uploaded at the boat) is lost."
         : GameState.CoopHost
-            ? "The dive runs on your machine, so everyone goes back to the title screen. The run is saved at the start of each day."
+            ? "The dive runs on your machine, so everyone goes back to the title screen. Uploaded research is already saved."
             : "Anything in your hands drops where you are. The crew carries on without you.";
 
     private string Keys => GameState.ActiveDevice switch
@@ -118,6 +123,9 @@
             case Screen.Bestiary:
                 if (_bestiary != null && _bestiary.Nav(key)) ToMain();
                 break;
+            case Screen.Archive:
+                if (_archive != null && _archive.Nav(key)) ToMain();
+                break;
             case Screen.Feedback:
                 if (_feedback != null && _feedback.Nav(key)) ToMain();
                 break;
@@ -140,7 +148,8 @@
             case 1: _screen = Screen.Settings; break;
             case 2: _screen = Screen.Help; break;
             case 3: _screen = Screen.Bestiary; break;
-            case 4: _screen = Screen.Feedback; break;
+            case 4: _screen = Screen.Archive; break;
+            case 5: _screen = Screen.Feedback; break;
             case QuitRow: _screen = Screen.ConfirmQuit; _focus = 1; break;
         }
     }

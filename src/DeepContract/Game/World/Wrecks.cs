@@ -21,6 +21,13 @@ namespace DeepContract.Game.World
         public float Height;
         /// <summary>The little fishing boat in the kelp (no Hull Crawler, less salvage).</summary>
         public bool IsSmall;
+        /// <summary>An abandoned Nereid Biogenics lab module rather than a ship.</summary>
+        public bool IsLab;
+        /// <summary>A lab's id (stable for the site) and which research log its terminal holds.</summary>
+        public int LabId;
+        public int LogIndex;
+        /// <summary>A lab's data terminal screen, in local space.</summary>
+        public Vector3 TerminalLocal;
         /// <summary>Seed for its plates, holes and loot spots.</summary>
         public int BuildSeed;
         public Matrix World;
@@ -52,8 +59,8 @@ namespace DeepContract.Game.World
     {
         private static readonly string[] Names =
         {
-            "MV Quarterly Target", "SS Synergy", "Esprit de Corps", "The Stakeholder", "MV Rightsized", "Pivot II",
-            "MV Headcount", "SS Deliverable", "Low-Hanging Fruit", "MV Circle Back", "Blue Sky Thinking", "SS Bandwidth",
+            "RV Nereid Explorer", "MV Thetis Tender", "RV Galatea", "MV Doris Supply", "SS Meridian", "Kymo Runner",
+            "MV Amphitrite", "RV Speio", "Sea Harvest II", "MV Glauke Star", "Low Tide", "Northern Promise",
         };
 
         /// <summary>
@@ -97,6 +104,42 @@ namespace DeepContract.Game.World
                     Position = new Vector3(x, 0f, z),
                     BuildSeed = Noise.HashInt(rx, rz, 0x77 + list.Count * 131, seed),
                 });
+            }
+
+            // Now and then, one of Nereid's abandoned seafloor labs (its own random stream, so
+            // the ships above stay where they were).
+            var lrng = SeededRandom.For(seed ^ 0x1AB5, rx, rz, 7);
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                float x = x0 + lrng.Range(22f, WorldLayout.RegionSize - 22f);
+                float z = z0 + lrng.Range(22f, WorldLayout.RegionSize - 22f);
+                float roll = lrng.NextFloat();
+                Zone zone = WorldLayout.ZoneAt(x, z);
+                float chance = zone switch { Zone.Reef => 0.2f, Zone.Kelp => 0.28f, Zone.Wreck => 0.32f, Zone.Cliff => 0.2f, _ => 0.36f };
+                if (roll > chance) continue;
+                if (x * x + z * z < 55f * 55f) continue;
+                if (WorldLayout.TrenchDistance(x, z, seed) < 22f) continue;
+                bool clash = false;
+                foreach (var o in list)
+                    if (Vector2.Distance(new Vector2(o.Position.X, o.Position.Z), new Vector2(x, z)) < 42f) clash = true;
+                if (clash) continue;
+                int id = Noise.HashInt(rx, rz, 0x1AB, seed) & 0x7fffffff;
+                int log = (int)((uint)Noise.HashInt(rx, rz, 0x106, seed) % (uint)Company.LabLore.Count);
+                list.Add(new Wreck
+                {
+                    Name = "Nereid " + Company.LabLore.Get(log).Station,
+                    IsLab = true,
+                    LabId = id,
+                    LogIndex = log,
+                    Length = lrng.Range(13f, 17f),
+                    Beam = lrng.Range(7f, 8.2f),
+                    Height = 3.5f,
+                    Yaw = lrng.Angle(),
+                    Roll = lrng.Range(-0.03f, 0.03f),
+                    Position = new Vector3(x, 0f, z),
+                    BuildSeed = Noise.HashInt(rx, rz, 0x1AB7, seed),
+                });
+                break;
             }
             return list;
         }
@@ -159,6 +202,7 @@ namespace DeepContract.Game.World
         /// <summary>Writes the wreck's mesh into the builder and its walls into the collider grid.</summary>
         public static void Build(MeshBuilder b, ColliderGrid colliders, Wreck w, ref SeededRandom rng)
         {
+            if (w.IsLab) { BuildLab(b, colliders, w, ref rng); return; }
             float hl = w.Length * 0.5f, hb = w.Beam * 0.5f, h = w.Height;
             const float t = 0.25f; // plate thickness
             var ctx = new Ctx(b, colliders, w.World);
@@ -239,6 +283,154 @@ namespace DeepContract.Game.World
             }
         }
 
+        /// <summary>
+        /// An abandoned Nereid Biogenics lab module: a long, low habitat on a concrete pad,
+        /// white with a teal band, the company mark by the hatch. Inside: specimen tanks (some
+        /// still glowing, some smashed), benches, lockers and the data terminal that holds the
+        /// station's research log. One end of the roof has fallen in.
+        /// </summary>
+        private static void BuildLab(MeshBuilder b, ColliderGrid colliders, Wreck w, ref SeededRandom rng)
+        {
+            float hl = w.Length * 0.5f, hb = w.Beam * 0.5f, h = w.Height;
+            const float t = 0.22f;
+            var ctx = new Ctx(b, colliders, w.World);
+            Color wall = Palette.NereidWhite, band = Palette.NereidTeal, navy = Palette.NereidNavy;
+
+            // Pad and floor.
+            ctx.Box(new Vector3(-hl - 1.2f, -0.6f, -hb - 1.2f), new Vector3(hl + 1.2f, 0f, hb + 1.2f), Palette.Concrete);
+            ctx.Box(new Vector3(-hl, 0f, -hb), new Vector3(hl, Wreck.FloorTop, hb), MeshBuilder.Shade(navy, 1.4f));
+
+            // Back wall (+Z): three windows between a low sill and a lintel.
+            float sill = 1.1f, lintel = 2.3f;
+            ctx.Box(new Vector3(-hl, 0f, hb - t), new Vector3(hl, sill, hb), wall);
+            ctx.Box(new Vector3(-hl, lintel, hb - t), new Vector3(hl, h, hb), wall);
+            int panes = 3;
+            float span = w.Length / panes;
+            for (int i = 0; i <= panes; i++)
+            {
+                float x = -hl + i * span;
+                ctx.Box(new Vector3(MathF.Max(-hl, x - 0.4f), sill, hb - t), new Vector3(MathF.Min(hl, x + 0.4f), lintel, hb), wall);
+                if (i < panes)
+                    ctx.Box(new Vector3(x + 0.4f, sill, hb - t * 0.6f), new Vector3(x + span - 0.4f, lintel, hb - t * 0.4f), Palette.LabGlass);
+            }
+
+            // Front wall (-Z): the hatch you swim in through, and one window.
+            float doorX = rng.Range(-hl * 0.3f, hl * 0.3f);
+            const float doorHalf = 1f, doorTop = 2.4f;
+            ctx.Box(new Vector3(-hl, 0f, -hb), new Vector3(doorX - doorHalf, h, -hb + t), wall);
+            ctx.Box(new Vector3(doorX + doorHalf, 0f, -hb), new Vector3(hl, h, -hb + t), wall);
+            ctx.Box(new Vector3(doorX - doorHalf, doorTop, -hb), new Vector3(doorX + doorHalf, h, -hb + t), wall);
+            // A hatch door hanging open off its hinge.
+            ctx.Rotated(new Vector3(doorX - doorHalf - 0.55f, 1.2f, -hb - 0.5f), new Vector3(0.06f, 1.15f, 0.55f), 0.35f, MeshBuilder.Shade(wall, 0.85f));
+
+            // End walls.
+            ctx.Box(new Vector3(-hl, 0f, -hb), new Vector3(-hl + t, h, hb), wall);
+            ctx.Box(new Vector3(hl - t, 0f, -hb), new Vector3(hl, h, hb), wall);
+
+            // Teal band and navy skirting all the way round (trim, on the outside).
+            ctx.Trim(new Vector3(-hl - 0.02f, h - 0.7f, -hb - 0.03f), new Vector3(hl + 0.02f, h - 0.35f, -hb + 0.01f), band);
+            ctx.Trim(new Vector3(-hl - 0.02f, h - 0.7f, hb - 0.01f), new Vector3(hl + 0.02f, h - 0.35f, hb + 0.03f), band);
+            ctx.Trim(new Vector3(-hl - 0.03f, h - 0.7f, -hb), new Vector3(-hl + 0.01f, h - 0.35f, hb), band);
+            ctx.Trim(new Vector3(hl - 0.01f, h - 0.7f, -hb), new Vector3(hl + 0.03f, h - 0.35f, hb), band);
+            ctx.Trim(new Vector3(-hl - 0.02f, 0f, -hb - 0.03f), new Vector3(hl + 0.02f, 0.35f, -hb + 0.01f), navy);
+            ctx.Trim(new Vector3(-hl - 0.02f, 0f, hb - 0.01f), new Vector3(hl + 0.02f, 0.35f, hb + 0.03f), navy);
+
+            // Roof, with one end fallen in.
+            bool caveEnd = rng.Chance(0.5f);
+            float gapFrom = caveEnd ? hl - rng.Range(2.5f, 4f) : -hl, gapTo = caveEnd ? hl : -hl + rng.Range(2.5f, 4f);
+            for (float x = -hl; x < hl - 0.01f; x += 2f)
+            {
+                float x1 = MathF.Min(x + 2f, hl);
+                if (x1 > gapFrom + 0.3f && x < gapTo - 0.3f) continue;
+                ctx.Box(new Vector3(x, h - t, -hb - 0.15f), new Vector3(x1, h, hb + 0.15f), MeshBuilder.Shade(wall, rng.Range(0.78f, 0.9f)));
+            }
+            // The fallen roof panel, propped against the inside.
+            float fx = caveEnd ? hl - 2f : -hl + 2f;
+            ctx.Rotated(new Vector3(fx, 1.2f, 0f), new Vector3(1.1f, 0.1f, hb * 0.8f), caveEnd ? 0.5f : -0.5f, MeshBuilder.Shade(wall, 0.7f));
+
+            // Inside: the terminal desk at the far corner, facing the room.
+            float tx = caveEnd ? -hl + 1.4f : hl - 1.4f;
+            ctx.Box(new Vector3(tx - 0.8f, Wreck.FloorTop, hb - 1.3f), new Vector3(tx + 0.8f, 1.0f, hb - t), MeshBuilder.Shade(navy, 1.6f));
+            ctx.Trim(new Vector3(tx - 0.5f, 1.0f, hb - 0.62f), new Vector3(tx + 0.5f, 1.65f, hb - 0.52f), MeshBuilder.Shade(navy, 0.8f));
+            ctx.Trim(new Vector3(tx - 0.44f, 1.05f, hb - 0.64f), new Vector3(tx + 0.44f, 1.6f, hb - 0.6f), MeshBuilder.Glowing(Palette.ScreenGlow));
+            w.TerminalLocal = new Vector3(tx, 1.3f, hb - 0.7f);
+
+            // Specimen tanks along the back wall: some lit and murky, some smashed.
+            float tankFrom = caveEnd ? -hl + 3.2f : -hl + 1.2f, tankTo = caveEnd ? hl - 1.2f : hl - 3.2f;
+            for (float x = tankFrom; x <= tankTo; x += 2.1f)
+            {
+                Vector3 baseP = new Vector3(x, Wreck.FloorTop, hb - 1f);
+                ctx.Box(baseP + new Vector3(-0.55f, 0f, -0.55f), baseP + new Vector3(0.55f, 0.3f, 0.55f), MeshBuilder.Shade(navy, 1.3f));
+                float roll = rng.NextFloat();
+                if (roll < 0.55f)
+                {
+                    ctx.Tank(baseP + new Vector3(0f, 0.3f, 0f), 1.7f, 0.45f, roll < 0.3f ? MeshBuilder.Glowing(Palette.TankGlow) : Palette.TankMurk);
+                    ctx.Trim(baseP + new Vector3(-0.5f, 2.0f, -0.5f), baseP + new Vector3(0.5f, 2.15f, 0.5f), MeshBuilder.Shade(navy, 1.3f));
+                }
+                else
+                {
+                    // Broken: a ring of jagged glass round the base.
+                    if (b != null)
+                    {
+                        b.Transform = w.World;
+                        for (int k = 0; k < 6; k++)
+                        {
+                            float a = k * MathF.Tau / 6f + rng.Range(-0.2f, 0.2f);
+                            Vector3 c = baseP + new Vector3(MathF.Cos(a) * 0.42f, 0.3f, MathF.Sin(a) * 0.42f);
+                            float tall = rng.Range(0.15f, 0.7f);
+                            Vector3 tang = new Vector3(-MathF.Sin(a), 0f, MathF.Cos(a)) * 0.2f;
+                            b.AddDoubleQuad(c - tang, c + tang, c + tang * 0.2f + new Vector3(0f, tall, 0f), c - tang * 0.6f + new Vector3(0f, tall * 0.8f, 0f), new Color(90, 140, 140));
+                        }
+                        b.Transform = Matrix.Identity;
+                    }
+                }
+            }
+
+            // A bench down the middle, lockers at one end.
+            ctx.Box(new Vector3(-hl * 0.45f, Wreck.FloorTop, -0.35f), new Vector3(hl * 0.35f, 0.95f, 0.35f), MeshBuilder.Shade(wall, 0.75f));
+            float lx = caveEnd ? hl - 0.6f : -hl + 0.6f;
+            if (!caveEnd)
+                ctx.Box(new Vector3(lx - 0.35f, Wreck.FloorTop, -hb + 1.6f), new Vector3(lx + 0.35f, 2.1f, -hb + 3.6f), MeshBuilder.Shade(band, 0.7f));
+
+            // Ceiling lamps, most dead, one still burning.
+            for (int i = 0; i < 3; i++)
+            {
+                float x = -hl + (i + 0.5f) * (w.Length / 3f);
+                if (x > gapFrom && x < gapTo) continue;
+                bool lit = i == 1 || rng.Chance(0.25f);
+                ctx.Trim(new Vector3(x - 0.5f, h - t - 0.1f, -0.15f), new Vector3(x + 0.5f, h - t, 0.15f), lit ? MeshBuilder.Glowing(Palette.LampGlow) : new Color(70, 70, 66));
+            }
+
+            // Outside: the company mark by the hatch, and on the back wall.
+            if (b != null)
+            {
+                NereidLogo.Build(b, Matrix.CreateScale(1.3f) * Matrix.CreateRotationY(MathF.PI) * Matrix.CreateTranslation(doorX + doorHalf + 1.1f, 1.7f, -hb - 0.03f) * w.World);
+                NereidLogo.Build(b, Matrix.CreateScale(2.0f) * Matrix.CreateTranslation(0f, 1.65f, hb + 0.03f) * w.World, glow: false);
+                // Gas bottles at one end, a mast with a red beacon on the roof.
+                b.Transform = w.World;
+                for (int i = 0; i < 3; i++)
+                    Shapes.Prism(b, new Vector3(-hl - 0.6f, 0f, -1f + i * 0.7f), new Vector3(-hl - 0.6f, 1.4f, -1f + i * 0.7f), 0.25f, 0.25f, 8, i == 1 ? Palette.Biohazard : MeshBuilder.Shade(band, 0.9f), capTop: true);
+                float mx = caveEnd ? -hl + 1.5f : hl - 1.5f;
+                Shapes.Prism(b, new Vector3(mx, h, hb - 0.8f), new Vector3(mx, h + 3.2f, hb - 0.8f), 0.07f, 0.05f, 5, new Color(150, 150, 146));
+                b.AddBox(new Vector3(mx, h + 3.3f, hb - 0.8f), new Vector3(0.2f, 0.2f, 0.2f), MeshBuilder.Glowing(Palette.BeaconRed));
+                // A power cable trailing off over the seabed.
+                Shapes.Prism(b, new Vector3(-hl, 0.2f, hb - 0.5f), new Vector3(-hl - 0.95f, -0.1f, hb + 0.9f), 0.08f, 0.08f, 5, new Color(30, 30, 30));
+                b.Transform = Matrix.Identity;
+            }
+
+            // Somewhere for finds to lie: the floor, the bench top and the desk.
+            w.LootSpots.Clear();
+            for (int i = 0; i < 10; i++)
+            {
+                float x = rng.Range(-hl + 1f, hl - 1f);
+                float z = rng.Range(-hb + 0.8f, hb - 1.8f);
+                if (MathF.Abs(z) < 0.6f && x > -hl * 0.45f - 0.3f && x < hl * 0.35f + 0.3f)
+                    w.LootSpots.Add(new Vector3(x, 0.95f, rng.Range(-0.2f, 0.2f)));
+                else
+                    w.LootSpots.Add(new Vector3(x, Wreck.FloorTop, z));
+            }
+        }
+
         private static Color HullColor(ref SeededRandom rng) =>
             MeshBuilder.Shade(rng.Chance(0.6f) ? Palette.Rust : Palette.RustDark, rng.Range(0.85f, 1.1f));
 
@@ -265,6 +457,29 @@ namespace DeepContract.Game.World
                 _b.Transform = Matrix.Identity;
                 _colliders.Add(new BoxCollider(Matrix.CreateTranslation(c) * _world, half));
             }
+
+            /// <summary>Decoration with no collider (screens, lamps, stripes, the logo).</summary>
+            public void Trim(Vector3 min, Vector3 max, Color color)
+            {
+                if (_b == null) return;
+                _b.Transform = _world;
+                _b.AddBox((min + max) * 0.5f, max - min, color);
+                _b.Transform = Matrix.Identity;
+            }
+
+            /// <summary>An upright cylinder (specimen tank, gas bottle) with a box collider round it.</summary>
+            public void Tank(Vector3 baseLocal, float height, float radius, Color color, bool cap = true)
+            {
+                if (_b == null) return;
+                _b.Transform = _world;
+                Shapes.Prism(_b, baseLocal, baseLocal + new Vector3(0f, height, 0f), radius, radius, 10, color, capTop: cap);
+                _b.Transform = Matrix.Identity;
+                Vector3 half = new Vector3(radius, height * 0.5f, radius);
+                _colliders.Add(new BoxCollider(Matrix.CreateTranslation(baseLocal + new Vector3(0f, height * 0.5f, 0f)) * _world, half));
+            }
+
+            public MeshBuilder Builder => _b;
+            public Matrix WorldMatrix => _world;
 
             /// <summary>Plate turned about the vertical axis (bow plates).</summary>
             public void Rotated(Vector3 centre, Vector3 half, float yaw, Color color)

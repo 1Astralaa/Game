@@ -1,7 +1,7 @@
 @implements IDisposable
 @inject GameStateService GameState
 
-@* The diving HUD: compass, air, depth, torch battery and Company memos. Polls the shared game state. *@
+@* The diving HUD: today's survey, the bioscanner, compass, air, depth, torch battery and Nereid memos. Polls the shared game state. *@
 
 @if (!GameState.IsRunning || GameState.Phase == GamePhase.Loading)
 {
@@ -25,28 +25,24 @@ else if (GameState.InShift)
     <div class="left-col">
         @if (!GameState.Dead)
         {
-            bool met = GameState.Deposited >= GameState.Quota;
-            <div class="contract hud-panel">
-                <div class="ph"><span>CONTRACT #@GameState.ContractNumber</span><span class="dim">DAY @GameState.Day / @GameState.DaysTotal</span></div>
-                <div class="clock @(GameState.Hour >= 17f ? "late" : GameState.Hour >= 16f ? "soon" : "")">
-                    <span class="time">@Clock</span>
-                    <span class="leaves">BOAT LEAVES<b>18:00</b></span>
+            <div class="contract hud-panel survey">
+                <div class="ph"><NereidMark Class="hud" /><span>SURVEY #@GameState.SurveyNumber</span><span class="dim">@GameState.SurveyDate</span></div>
+                <div class="orders">
+                    @for (int o = 0; o < GameState.OrderCount; o++)
+                    {
+                        bool done = GameState.OrderProgress[o] >= GameState.OrderGoal[o];
+                        <div class="order @(done ? "met" : "")"><span class="tick">@(done ? "✓" : "○")</span><span class="txt">@GameState.OrderText[o]</span><span class="n">@Math.Min(GameState.OrderProgress[o], GameState.OrderGoal[o])/@GameState.OrderGoal[o]</span></div>
+                    }
                 </div>
-                <div class="quota">
-                    <span class="k">QUOTA</span>
-                    <span class="v @(met ? "met" : "")">$@GameState.Deposited<i> / $@GameState.Quota</i></span>
+                <div class="scanmem @(GameState.PendingCount > 0 ? "on" : "")" title="Discoveries in your scanner. They upload when you're back at the boat; die first and they're lost.">
+                    <span class="k">SCANNER</span>
+                    <span class="v">@(GameState.PendingCount > 0 ? $"{GameState.PendingCount} unuploaded · {GameState.PendingResearch} RP" : "memory clear")</span>
                 </div>
-                <div class="bar"><div class="fill @(met ? "met" : "")" style="width:@Pct(Math.Min(100f, GameState.Quota > 0 ? GameState.Deposited * 100f / GameState.Quota : 0f))"></div></div>
-                @if (met)
-                {
-                    <div class="closes">QUOTA MET · CONTRACT CLOSES TONIGHT</div>
-                }
-                <div class="kv"><span>Target</span><span class="@(GameState.TargetsDeposited >= GameState.TargetsRequired ? "met" : "")">@GameState.TargetName @GameState.TargetsDeposited/@GameState.TargetsRequired</span></div>
-                <div class="kv"><span>Credits</span><span class="credits">$@GameState.Credits</span></div>
-                <div class="kv" title="Salvage is worth more the further from the boat you find it"><span>Value here</span><span class="bonus @(ValueBonus >= 1.5f ? "high" : ValueBonus > 1.05f ? "up" : "")">×@ValueBonus.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)</span></div>
+                <div class="kv"><span>Research</span><span class="credits">@GameState.Credits RP</span></div>
+                <div class="kv" title="Finds are worth more the further from the boat you recover them"><span>Find value</span><span class="bonus @(ValueBonus >= 1.5f ? "high" : ValueBonus > 1.05f ? "up" : "")">×@ValueBonus.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)</span></div>
                 @if (GameState.BasketOwned)
                 {
-                    <div class="kv"><span>Basket</span><span>@GameState.BasketStatus@(GameState.BasketItems > 0 ? $" · {GameState.BasketItems} · ${GameState.BasketValue}" : "")</span></div>
+                    <div class="kv"><span>Basket</span><span>@GameState.BasketStatus@(GameState.BasketItems > 0 ? $" · {GameState.BasketItems} · {GameState.BasketValue} RP" : "")</span></div>
                 }
             </div>
         }
@@ -193,7 +189,7 @@ else if (GameState.InShift)
                         @if (GameState.SlotName[i] != null)
                         {
                             <span class="name">@GameState.SlotName[i]</span>
-                            <span class="meta">@(GameState.SlotIsTool[i] ? "tool" : "$" + GameState.SlotValue[i]) · @GameState.SlotKg[i].ToString("0.#") kg</span>
+                            <span class="meta">@(GameState.SlotIsTool[i] ? "tool" : GameState.SlotValue[i] + " RP") · @GameState.SlotKg[i].ToString("0.#") kg</span>
                             @if (GameState.SlotCharge[i] >= 0f)
                             {
                                 <div class="charge"><div class="fill" style="width:@Pct(GameState.SlotCharge[i] * 100f)"></div></div>
@@ -215,7 +211,7 @@ else if (GameState.InShift)
                             @if (GameState.SlotName[i] != null)
                             {
                                 <span class="name">@GameState.SlotName[i]</span>
-                                <span class="meta">@(GameState.SlotIsTool[i] ? "tool" : "$" + GameState.SlotValue[i]) · @GameState.SlotKg[i].ToString("0.#") kg</span>
+                                <span class="meta">@(GameState.SlotIsTool[i] ? "tool" : GameState.SlotValue[i] + " RP") · @GameState.SlotKg[i].ToString("0.#") kg</span>
                                 @if (GameState.SlotCharge[i] >= 0f)
                                 {
                                     <div class="charge"><div class="fill" style="width:@Pct(GameState.SlotCharge[i] * 100f)"></div></div>
@@ -273,9 +269,25 @@ else if (GameState.InShift)
             <div class="prompt use"><span class="key">@UseKey</span>@GameState.UseHint</div>
         }
 
-        @if (GameState.Hour >= 17f && !GameState.Dead)
+        @if (GameState.ScanLabel.Length > 0 && !GameState.Dead)
         {
-            <div class="leaving">BOAT LEAVES IN @FormatSeconds(GameState.ShiftSecondsLeft)</div>
+            <div class="scanner @(GameState.Scanning ? "on" : "") @(GameState.ScanStrain != 0 ? "mutant" : "")">
+                <div class="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" class="bg" /><circle cx="50" cy="50" r="44" class="fg" style="stroke-dashoffset:@((276.5f * (1f - GameState.ScanProgress)).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))" /></svg></div>
+                <div class="scan-text">
+                    <div class="scan-label">@GameState.ScanLabel</div>
+                    <div class="scan-sub">@GameState.ScanSub@(GameState.ScanLabel != "NO TARGET" ? $" · {GameState.ScanDist} m" : "")</div>
+                </div>
+            </div>
+        }
+        @if (GameState.LabPrompt.Length > 0 && !GameState.Dead)
+        {
+            <div class="lab-prompt">
+                <div><span class="key">@InteractKey</span>@GameState.LabPrompt</div>
+                @if (GameState.DownloadProgress > 0f)
+                {
+                    <div class="dl"><div class="fill" style="width:@Pct(GameState.DownloadProgress * 100f)"></div></div>
+                }
+            </div>
         }
 
         @if (GameState.OutOfAir)
@@ -290,7 +302,7 @@ else if (GameState.InShift)
         @if (ToastVisible)
         {
             <div class="toast @(GameState.ToastUrgent ? "urgent" : "")" @key="GameState.ToastId">
-                <span class="tag">COMPANY</span>@GameState.Toast
+                <span class="tag">NEREID</span>@GameState.Toast
             </div>
         }
 
@@ -298,9 +310,7 @@ else if (GameState.InShift)
         {
             var rc = GameState.Receipt;
             var inv = System.Globalization.CultureInfo.InvariantCulture;
-            float before = rc.Quota > 0 ? Math.Min(1f, rc.Before / (float)rc.Quota) : 1f;
-            float after = rc.Quota > 0 ? Math.Min(1f, rc.After / (float)rc.Quota) : 1f;
-            <div class="receipt @(rc.MetNow ? "met" : "")" @key="('r' + GameState.ReceiptId.ToString())">
+            <div class="receipt" @key="('r' + GameState.ReceiptId.ToString())">
                 <div class="rc-head">
                     <span class="rc-title">@rc.Title</span>
                     @if (rc.By.Length > 0) { <span class="rc-by">@rc.By</span> }
@@ -310,28 +320,18 @@ else if (GameState.InShift)
                     {
                         var line = rc.Lines[i];
                         <div class="rc-line" style="animation-delay:@((0.08f * i).ToString("0.00", inv))s">
-                            <span class="rc-name">@line.Name</span><span class="rc-dots"></span><span class="rc-val">$@line.Value</span>
+                            <span class="rc-name">@line.Name</span><span class="rc-dots"></span><span class="rc-val">@line.Value RP</span>
                         </div>
                     }
                     @if (rc.TargetBonus > 0)
                     {
                         <div class="rc-line bonus" style="animation-delay:@((0.08f * rc.Lines.Count).ToString("0.00", inv))s">
-                            <span class="rc-name">Contract target bonus</span><span class="rc-dots"></span><span class="rc-val">+$@rc.TargetBonus</span>
+                            <span class="rc-name">Order bonus</span><span class="rc-dots"></span><span class="rc-val">+@rc.TargetBonus RP</span>
                         </div>
                     }
                 </div>
-                <div class="rc-total"><span>TOTAL PAID</span><span>$@rc.Total</span></div>
-                <div class="rc-quota">
-                    <div class="rc-bar">
-                        <div class="rc-fill old" style="width:@((before * 100f).ToString("0.0", inv))%"></div>
-                        <div class="rc-fill new" style="left:@((before * 100f).ToString("0.0", inv))%; width:@(((after - before) * 100f).ToString("0.0", inv))%"></div>
-                    </div>
-                    <div class="rc-quota-text">
-                        <span>Quota $@rc.Before → <b>$@rc.After</b> / $@rc.Quota</span>
-                        @if (rc.MetNow) { <span class="rc-stamp">QUOTA MET</span> }
-                        else if (rc.After < rc.Quota) { <span class="rc-left">$@(rc.Quota - rc.After) to go</span> }
-                    </div>
-                </div>
+                <div class="rc-total"><span>RESEARCH FILED</span><span>@rc.Total RP</span></div>
+                <div class="rc-quota"><div class="rc-quota-text"><span>Balance @rc.Before → <b>@rc.After RP</b></span></div></div>
             </div>
         }
 
@@ -359,15 +359,6 @@ else if (GameState.InShift)
     private const int O2Segments = 24;
     private const float ToastSeconds = 4.5f;
     private System.Threading.Timer _timer;
-
-    private string Clock
-    {
-        get
-        {
-            int minutes = (int)(GameState.Hour * 60f);
-            return $"{minutes / 60:00}:{minutes % 60:00}";
-        }
-    }
 
     private static string FormatSeconds(float s) => $"{(int)s / 60}:{(int)s % 60:00}";
 
@@ -424,22 +415,22 @@ else if (GameState.InShift)
         _ => "WASD walk · Mouse look · Space jump · Shift run · E interact · Q drop · Click use · 1–4 slots (5–6 belt) · M map · Esc pause · step off the platform or through a rail gate to dive",
     } : d switch
     {
-        InputDevice.Gamepad => "L-stick swim · R-stick look · A up · B down · LT sprint · Y torch · X interact · RB drop · RT use · D-pad ←/→ slots · D-pad ↑ map · Start pause",
-        InputDevice.Touch => "Tap a slot to hold it · MAP for the map · ❚❚ pause · ⛶ full screen",
-        _ => "WASD swim · Mouse look · Space up · C down · Shift sprint · F torch · E interact · Q drop · Click use · 1–4 slots (5–6 belt) · M map · F2 quality · Esc pause",
+        InputDevice.Gamepad => "L-stick swim · R-stick look · A up · B down · LT sprint · Y torch · X interact · RB drop · RT use · LB scan · D-pad ←/→ slots · D-pad ↑ map · Start pause",
+        InputDevice.Touch => "Hold SCAN on a creature · tap a slot to hold it · MAP for the map · ❚❚ pause",
+        _ => "WASD swim · Mouse look · Space up · C down · Shift sprint · F torch · E interact · R / right-click scan · Q drop · Click use · 1–4 slots (5–6 belt) · M map · Esc pause",
     };
 
     /// <summary>No torch bought yet: leave its key out of the hints.</summary>
     private string NoTorch(string hints) => GameState.HasTorch ? hints : hints.Replace(" · F torch", "").Replace(" · Y torch", "");
 
-    /// <summary>The full controls line shows on the boat and for the first minute of a shift; after that, just the essentials.</summary>
+    /// <summary>The full controls line shows on the boat and for the first minute of an expedition; after that, just the essentials.</summary>
     private const float HintSeconds = 60f;
 
     private static string ShortHints(InputDevice d) => d switch
     {
-        InputDevice.Gamepad => "D-pad ↑ map · Y torch · Start pause & controls",
-        InputDevice.Touch => "MAP for the map · ❚❚ pause",
-        _ => "M map · F torch · Esc pause & controls",
+        InputDevice.Gamepad => "LB scan · D-pad ↑ map · Y torch · Start pause & controls",
+        InputDevice.Touch => "SCAN creatures · MAP · ❚❚ pause",
+        _ => "R / right-click scan · M map · F torch · Esc pause & controls",
     };
 
     private static string SonarClass(int kind) => kind switch
@@ -449,7 +440,7 @@ else if (GameState.InShift)
 
     private static string SonarLabel(int kind) => kind switch
     {
-        0 => "$", 1 => "TARGET", 2 => "AIR?", 3 => "!", _ => "!!!",
+        0 => "FIND", 1 => "ORDER", 2 => "AIR?", 3 => "!", _ => "!!!",
     };
 
     private string InteractKey => GameState.ActiveDevice == InputDevice.Gamepad ? "X" : "E";

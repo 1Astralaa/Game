@@ -80,14 +80,15 @@ namespace DeepContract.Game.Loot
 
             var rng = new SeededRandom(seed ^ 0x1007);
             int left = targetCount;
-            if ((contractTarget.Zones & ZoneMask.InWrecks) != 0)
+            bool labTarget = (contractTarget.Zones & ZoneMask.InLabs) != 0;
+            if (labTarget || (contractTarget.Zones & ZoneMask.InWrecks) != 0)
             {
-                // The nearest big wrecks to the boat.
+                // The nearest labs (or big wrecks) to the boat, skipping the very nearest so it takes a dive.
                 var found = new List<Wreck>();
                 for (int rz = -3; rz <= 3; rz++)
                     for (int rx = -3; rx <= 3; rx++)
                         foreach (var w in world.LayoutWrecks(rx, rz))
-                            if (!w.IsSmall) found.Add(w);
+                            if (labTarget ? w.IsLab : !w.IsSmall && !w.IsLab) found.Add(w);
                 found.Sort((a, b) => (a.Position.X * a.Position.X + a.Position.Z * a.Position.Z)
                     .CompareTo(b.Position.X * b.Position.X + b.Position.Z * b.Position.Z));
                 for (int i = 0; i < found.Count && left > 0; i++, left--) _targetWrecks.Add(found[i]);
@@ -150,16 +151,17 @@ namespace DeepContract.Game.Loot
             {
                 var spots = wreck.LootSpots;
                 if (spots.Count == 0) continue;
+                bool lab = wreck.IsLab;
                 // Wrecks further out haven't been picked over: more in them.
                 float wreckDist = MathF.Sqrt(wreck.Position.X * wreck.Position.X + wreck.Position.Z * wreck.Position.Z);
                 int further = Math.Min(5, (int)(wreckDist / 120f));
-                int count = Math.Min((wreck.IsSmall ? PerSmallWreck : PerWreck) + further, spots.Count);
+                int count = Math.Min((wreck.IsSmall || lab ? PerSmallWreck : PerWreck) + further, spots.Count);
                 int start = rng.RangeInt(0, spots.Count);
                 bool target = _targetWrecks.Contains(wreck);
                 for (int i = 0; i < count && n < TargetIdOffset; i++)
                 {
                     Vector3 local = spots[(start + i * 3) % spots.Count];
-                    ItemDef def = target && i == 0 ? _target : PickDef(ref rng, WorldLayout.ZoneAt(wreck.Position.X, wreck.Position.Z), inWreck: true, wreckDist);
+                    ItemDef def = target && i == 0 ? _target : PickDef(ref rng, WorldLayout.ZoneAt(wreck.Position.X, wreck.Position.Z), inWreck: true, wreckDist, lab);
                     if (def != null) Spawn(baseId + n++, def, ref rng, wreck.ToWorld(local));
                 }
             }
@@ -219,27 +221,30 @@ namespace DeepContract.Game.Loot
             Items.Add(tool);
         }
 
-        private static ItemDef PickDef(ref SeededRandom rng, Zone zone, bool inWreck, float fromBoat)
+        private static ItemDef PickDef(ref SeededRandom rng, Zone zone, bool inWreck, float fromBoat, bool inLab = false)
         {
             ZoneMask want = (ZoneMask)(1 << (int)zone);
             float total = 0f;
             var all = ItemCatalog.All;
             for (int i = 0; i < all.Length; i++)
-                if (Fits(all[i], want, inWreck, fromBoat)) total += all[i].Rarity;
+                if (Fits(all[i], want, inWreck, fromBoat, inLab)) total += all[i].Rarity;
             if (total <= 0f) return null;
             float r = rng.Range(0f, total);
             for (int i = 0; i < all.Length; i++)
             {
-                if (!Fits(all[i], want, inWreck, fromBoat)) continue;
+                if (!Fits(all[i], want, inWreck, fromBoat, inLab)) continue;
                 r -= all[i].Rarity;
                 if (r <= 0f) return all[i];
             }
             return null;
         }
 
-        private static bool Fits(ItemDef d, ZoneMask zone, bool inWreck, float fromBoat)
+        private static bool Fits(ItemDef d, ZoneMask zone, bool inWreck, float fromBoat, bool inLab)
         {
             if (!d.IsSalvage || fromBoat < d.MinDistance) return false;
+            // Labs hold Nereid's own equipment and samples, and nothing else.
+            if (inLab) return (d.Zones & ZoneMask.InLabs) != 0;
+            if (d.Zones == ZoneMask.InLabs) return false;
             if (inWreck) return (d.Zones & ZoneMask.InWrecks) != 0 || (d.Zones & zone) != 0;
             return (d.Zones & zone) != 0;
         }

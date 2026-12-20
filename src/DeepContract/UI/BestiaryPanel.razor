@@ -5,7 +5,7 @@
 @* The bestiary: a page for every creature you've met, "???" for the ones still out there. *@
 
 <div class="dc-panel bestiary">
-    <div class="dc-head">BESTIARY · @Bestiary.FoundCount(GameState.Settings) / @Bestiary.Total FOUND</div>
+    <div class="dc-head">FIELD GUIDE · @Bestiary.FoundCount(GameState.Settings) / @Bestiary.Total SPECIES · @Bestiary.StrainCount(GameState.Settings) STRAINS</div>
     <div class="cols">
         <div class="list">
             @for (int i = 0; i <= Bestiary.Entries.Length; i++)
@@ -43,7 +43,21 @@
                         <span>@e.Habitat</span>
                     </div>
                     <p>@e.Notes</p>
-                    <div class="sub">COMPANY ADVICE</div>
+                    <div class="sub">KNOWN STRAINS</div>
+                    <div class="strains">
+                        @for (int st = 1; st < DeepContract.Game.Creatures.Strains.All.Length; st++)
+                        {
+                            var sd = DeepContract.Game.Creatures.Strains.All[st];
+                            bool sf = Bestiary.StrainFound(GameState.Settings, e.Kind, st);
+                            <span class="strain @(sf ? "on" : "")" title="@(sf ? sd.Note : "Not yet scanned")">@(sf ? $"{sd.Name} · {sd.Code}" : "???")</span>
+                        }
+                    </div>
+                    @if (!string.IsNullOrEmpty(e.Origin))
+                    {
+                        <div class="sub">NEREID FILE</div>
+                        <p class="origin">@e.Origin</p>
+                    }
+                    <div class="sub">FIELD ADVICE</div>
                     <ul>
                         @foreach (var a in e.Advice)
                         {
@@ -55,13 +69,13 @@
                 else
                 {
                     <div class="name unknown">???</div>
-                    <p class="dc-note">Not yet encountered. Entries fill in when you get a good look at something, or when it gets a good look at you.</p>
+                    <p class="dc-note">Not yet scanned. Hold SCAN (R, right mouse, LB) on a creature to file it here.</p>
                     <div class="redacted"><span></span><span></span><span></span><span></span></div>
                 }
             }
             else
             {
-                <p class="dc-note">Creatures you've met stay in the bestiary between runs.</p>
+                <p class="dc-note">Scanned species and strains stay in your field guide for good.</p>
             }
         </div>
     </div>

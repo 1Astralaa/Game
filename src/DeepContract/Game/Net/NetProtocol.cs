@@ -25,15 +25,15 @@ namespace DeepContract.Game.Net
         ReqNoise,           // position, loudness, range
         ReqStruggle,
         ReqDied,            // cause
-        ReqClockOut,        // end the shift for the crew (from the terminal)
-        ReqCourse,          // course index: where the boat sails tonight
+        ReqClockOut,        // end the expedition for the crew (from the field station)
+        ReqResearch,        // type, key, value: an uploaded discovery, a lab visit or a depth record
 
         // ---- Host → crew ----
         Welcome = 64,       // your slot
         Reject,             // reason
         Roster,             // 4 × (active, name)
-        Snapshot,           // clock, run, divers, creatures (10 times a second)
-        Site,               // dive site seed, creature seed, contract number, phase
+        Snapshot,           // research, survey progress, divers, creatures (10 times a second)
+        Site,               // ocean seed, creature seed, survey date, days dived, phase
         Items,              // every item + the basket
         Toast,              // text, urgent
         TerminalReply,      // text
@@ -46,8 +46,8 @@ namespace DeepContract.Game.Net
         FlareThrown,        // from slot, position, velocity
         NoiseMakerDropped,  // from slot, position
         Shot,               // from slot, from, to, result (0 miss, 1 stunned, 2 shrugged off)
-        DayEnd,             // the shift report
-        Review,             // the contract review
+        DayEnd,             // the expedition report
+        Review,             // (unused: kept so later message numbers don't move)
         SessionEnd,         // reason
         Receipt,            // an itemised delivery receipt
     }
@@ -71,7 +71,7 @@ namespace DeepContract.Game.Net
     public static class NetConst
     {
         /// <summary>Bump when messages change, so mismatched builds refuse each other politely.</summary>
-        public const int Protocol = 7;
+        public const int Protocol = 8;
         public const int MaxPlayers = 4;
         public const float StateRate = 1f / 15f;
         public const float SnapshotRate = 1f / 10f;

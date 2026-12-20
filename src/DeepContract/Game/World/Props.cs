@@ -16,8 +16,11 @@ namespace DeepContract.Game.World
             b.Transform = Matrix.CreateScale(size * rng.Range(0.8f, 1.2f), size * squash, size)
                         * Matrix.CreateRotationY(rng.Angle())
                         * Matrix.CreateTranslation(pos + new Vector3(0f, size * squash * 0.3f, 0f));
+            int first = b.VertexCount;
             Shapes.Blob(b, ref rng, color, 0.28f);
             b.Transform = Matrix.Identity;
+            // Weathered stone, not cut gems: bend the facet normals outwards.
+            b.RoundNormals(first, pos + new Vector3(0f, size * squash * 0.3f, 0f), 0.7f, squash);
             if (size > 0.5f)
                 colliders.Add(new SphereCollider(pos + new Vector3(0f, size * squash * 0.3f, 0f), size * MathF.Max(squash, 0.75f) * 0.85f));
         }

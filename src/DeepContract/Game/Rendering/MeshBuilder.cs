@@ -65,6 +65,52 @@ namespace DeepContract.Game.Rendering
             _indices.Add((ushort)(start + 1));
         }
 
+        /// <summary>
+        /// Adds a smooth-shaded triangle with its own normal and colour at each corner
+        /// (terrain): counter-clockwise from above.
+        /// </summary>
+        public void AddSmoothTriangle(Vector3 a, Vector3 b, Vector3 c, Vector3 na, Vector3 nb, Vector3 nc, Color ca, Color cb, Color cc)
+        {
+            int start = _vertices.Count;
+            if (start + 3 > MaxVertices)
+                throw new InvalidOperationException("Mesh too large for 16-bit indices; split it.");
+            _vertices.Add(new VertexPositionNormalColor(a, na, ca));
+            _vertices.Add(new VertexPositionNormalColor(b, nb, cb));
+            _vertices.Add(new VertexPositionNormalColor(c, nc, cc));
+            if (Vector3.Cross(b - a, c - a).Y >= 0f)
+            {
+                _indices.Add((ushort)start);
+                _indices.Add((ushort)(start + 2));
+                _indices.Add((ushort)(start + 1));
+            }
+            else
+            {
+                _indices.Add((ushort)start);
+                _indices.Add((ushort)(start + 1));
+                _indices.Add((ushort)(start + 2));
+            }
+        }
+
+        /// <summary>
+        /// Rounds off everything added since <paramref name="start"/>: bends each vertex's
+        /// normal towards the direction out from <paramref name="centre"/> (in world space), so
+        /// rocks and boulders shade like weathered stone rather than cut gems.
+        /// <paramref name="squash"/> flattens the bend vertically for wide, low shapes.
+        /// </summary>
+        public void RoundNormals(int start, Vector3 centre, float amount, float squash = 1f)
+        {
+            for (int i = start; i < _vertices.Count; i++)
+            {
+                var v = _vertices[i];
+                Vector3 r = v.Position - centre;
+                r.Y *= squash;
+                float len = r.Length();
+                if (len < 1e-4f) continue;
+                Vector3 n = Vector3.Normalize(Vector3.Lerp(v.Normal, r / len, amount));
+                _vertices[i] = new VertexPositionNormalColor(v.Position, n, v.Color);
+            }
+        }
+
         /// <summary>Adds a triangle whose normal is forced to point upward (terrain).</summary>
         public void AddWorldTriangleUp(Vector3 a, Vector3 b, Vector3 c, Color color)
         {
@@ -144,8 +190,15 @@ namespace DeepContract.Game.Rendering
         public static Color Shade(Color c, float k) =>
             new Color((int)Math.Clamp(c.R * k, 0, 255), (int)Math.Clamp(c.G * k, 0, 255), (int)Math.Clamp(c.B * k, 0, 255), c.A);
 
+        /// <summary>Vertex alpha that marks a glowing surface (screens, specimen tanks, warning lamps).</summary>
+        public const byte GlowAlpha = 250;
+
+        /// <summary>A colour that glows by itself in the dark (rigid; it can't also sway).</summary>
+        public static Color Glowing(Color c) { c.A = GlowAlpha; return c; }
+
         private static Color WithSway(Color c, float sway)
         {
+            if (sway <= 0f && c.A == GlowAlpha) return c;
             c.A = (byte)(255 - (int)(Math.Clamp(sway, 0f, 1f) * 255f));
             return c;
         }

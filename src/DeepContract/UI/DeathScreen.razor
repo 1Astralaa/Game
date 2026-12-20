@@ -1,27 +1,24 @@
 @implements IDisposable
 @inject GameStateService GameState
 
-@* Shown when the diver dies. Then either the run ends (the default for single player) or you respawn at the boat, depending on the setting. *@
+@* Shown when the diver dies. You wake on the boat; whatever the scanner hadn't uploaded is gone. *@
 
 @if (GameState.InShift && GameState.Dead && !GameState.Spectating)
 {
     <div class="death">
         <div class="card">
-            <div class="kicker">INCIDENT REPORT</div>
+            <div class="kicker">NEREID BIOGENICS · INCIDENT REPORT</div>
             <h1>@Title</h1>
             <p class="memo">“@GameState.DeathMemo”</p>
             <dl>
                 <dt>Time underwater</dt><dd>@FormatTime(GameState.DiveSeconds)</dd>
                 <dt>Deepest point</dt><dd>@GameState.MaxDepth.ToString("0") m</dd>
-                @if (GameState.Coop)
-                {
-                    <dt>Status</dt><dd>Your crew can still finish the shift. You can't.</dd>
-                }
-                <dt>Salvage dropped</dt><dd>@(GameState.SalvageLost > 0 ? "$" + GameState.SalvageLost + " (it is where you left it)" : "None")</dd>
+                <dt>Scanner memory</dt><dd>@(GameState.ResearchLost > 0 ? $"{GameState.ResearchLost} unuploaded discover{(GameState.ResearchLost == 1 ? "y" : "ies")} lost" : "Nothing lost")</dd>
+                <dt>Finds dropped</dt><dd>@(GameState.SalvageLost > 0 ? GameState.SalvageLost + " RP worth (it is where you left it)" : "None")</dd>
             </dl>
             @if (GameState.CanRespawn)
             {
-                <button @onclick="Respawn">@(GameState.Coop ? "Watch your crew" : GameState.Settings.DeathEndsRun ? "Read your termination letter" : "Report back to the boat")</button>
+                <button @onclick="Respawn">Wake up on the boat</button>
                 <div class="hint">@(GameState.ActiveDevice == InputDevice.Gamepad ? "or press A" : "or press E / Enter")</div>
             }
             else

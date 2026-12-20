@@ -93,6 +93,7 @@ namespace DeepContract.Game.Creatures
             Regions.Add(key);
             GameWorld world = W.World;
             Region region = world.RegionAt(rx, rz);
+            int firstNew = All.Count;
             var rng = SeededRandom.For(_seed ^ 0x7E57, rx, rz, 11);
             int n = Noise_Seed(rx, rz);
             int extra = Math.Min(_contract - 1, 3);
@@ -150,6 +151,19 @@ namespace DeepContract.Game.Creatures
                     All.Add(levi);
                     Leviathan ??= levi;
                 }
+            }
+
+            // Nereid's experiments got loose: now and then one is a mutated strain. Decided from
+            // the seed, so every diver in a crew sees the same ones.
+            for (int i = firstNew; i < All.Count; i++)
+            {
+                Creature c = All[i];
+                if (c is Leviathan) continue;
+                uint h = (uint)DeepContract.Game.World.Noise.HashInt(rx * 31 + i, rz, 0x57A1, _seed);
+                float roll = (h & 0xFFFF) / 65536f;
+                // Deeper water was where the labs worked hardest.
+                float chance = 0.10f + 0.10f * WorldLayout.SmoothStep(WorldLayout.WreckStartX, WorldLayout.AbyssStartX, WorldLayout.ProfileX(c.Position.X, c.Position.Z));
+                if (roll < chance) c.Strain = (byte)(1 + (h >> 16) % Strains.Count);
             }
         }
 

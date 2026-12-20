@@ -2,44 +2,46 @@ using DeepContract.Game.Oxygen;
 
 namespace DeepContract.Game.Company
 {
-    /// <summary>Everything about the current run that outlives a single dive: money, upgrades, the contract.</summary>
+    /// <summary>
+    /// The diver's standing with Nereid Biogenics: research points to spend at the boat's
+    /// field station, the gear bought with them (kept from day to day), lifetime records,
+    /// and today's survey. Saved in the browser as the diver's profile.
+    /// </summary>
     public sealed class RunState
     {
-        public const int StartingCredits = 150;
+        public const int StartingResearch = 150;
 
-        public int Credits = StartingCredits;
-        public Contract Contract = Contract.First();
+        /// <summary>Research points (RP): earned by uploading scans and logs and cataloguing finds; spent on gear.</summary>
+        public int Credits = StartingResearch;
+        /// <summary>Today's ocean and its orders.</summary>
+        public DailySurvey Survey = DailySurvey.For(DailySurvey.TodayKey());
         /// <summary>Upgrades owned, indexed like <see cref="ShopCatalog.All"/>.</summary>
         public readonly bool[] Owned = new bool[ShopCatalog.All.Length];
-        /// <summary>Lifetime earnings this run (for the review later).</summary>
+        /// <summary>Lifetime research earned.</summary>
         public int TotalEarned;
 
-        // ---- Run statistics (shown on reviews and saved with best runs) ----
-        /// <summary>Seed of the current contract's dive site.</summary>
+        // ---- Lifetime records ----
         public int SiteSeed;
-        public int ContractsCompleted;
         public int DaysDived;
         public int Deaths;
         public float Deepest;
-        /// <summary><see cref="TotalEarned"/> when today's shift started.</summary>
-        public int EarnedAtDayStart;
+        public int Expeditions;
         public string StartedOn = "";
-        /// <summary>Which of tomorrow's <see cref="Course"/> options the boat will sail to.</summary>
-        public int CourseChoice;
 
-        /// <summary>A fresh run: contract #1, starting money, no upgrades.</summary>
+        /// <summary>A brand-new diver.</summary>
         public void Reset(int siteSeed)
         {
-            Credits = StartingCredits;
-            Contract = Contract.For(1);
+            Credits = StartingResearch;
             System.Array.Clear(Owned);
             TotalEarned = 0;
             SiteSeed = siteSeed;
-            ContractsCompleted = DaysDived = Deaths = 0;
+            DaysDived = Deaths = Expeditions = 0;
             Deepest = 0f;
-            EarnedAtDayStart = 0;
-            StartedOn = System.DateTime.Now.ToString("yyyy-MM-dd");
+            StartedOn = DailySurvey.TodayKey();
         }
+
+        /// <summary>How restless the wildlife is: busier the longer you've been diving (1–4).</summary>
+        public int Danger => 1 + System.Math.Min(3, DaysDived / 3);
 
         public bool Owns(string id)
         {
@@ -62,30 +64,33 @@ namespace DeepContract.Game.Company
             ShopItem s = ShopCatalog.All[index];
             if (s.Kind == ShopKind.Upgrade && Owned[index]) return "Owned";
             if (s.Requires != null && !Owns(s.Requires)) return s.NeedsText;
-            if (Credits < s.Price) return "Can't afford";
+            if (Credits < s.Price) return "Not enough RP";
             if (s.Kind == ShopKind.Item && !handsFree) return "Hands full";
             return null;
         }
 
-        /// <summary>Pays for salvage handed in. Returns the bonus paid, if this completed the target.</summary>
+        /// <summary>Adds research to the profile (and today's tally).</summary>
+        public void Earn(int amount)
+        {
+            Credits += amount;
+            TotalEarned += amount;
+            Survey.ResearchToday += amount;
+        }
+
+        /// <summary>Catalogues a find handed in at the boat. Returns any order bonus it completed.</summary>
         public int Deposit(Loot.WorldItem item)
         {
-            int bonus = 0;
-            Credits += item.Value;
-            TotalEarned += item.Value;
-            Contract.Deposited += item.Value;
-            if (item.Def == Contract.Target && !Contract.TargetsDone)
-            {
-                Contract.TargetsDeposited++;
-                if (Contract.TargetsDone)
-                {
-                    bonus = Contract.TargetBonus;
-                    Credits += bonus;
-                    TotalEarned += bonus;
-                    Contract.Deposited += bonus;
-                }
-            }
-            return bonus;
+            Earn(item.Value);
+            if (item.Def == Survey.Target && !Survey.TargetsDone) Survey.TargetsDeposited++;
+            return CompleteOrders(null);
+        }
+
+        /// <summary>Pays for any survey orders just completed. Returns the total paid.</summary>
+        public int CompleteOrders(System.Collections.Generic.List<string> completed)
+        {
+            int reward = Survey.Refresh(completed);
+            if (reward > 0) Earn(reward);
+            return reward;
         }
     }
 }

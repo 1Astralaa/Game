@@ -1,19 +1,19 @@
 @inject GameStateService GameState
 
-@* How to play: the job, the rules and the controls. *@
+@* How to play: the survey, the rules and the controls. *@
 
 <div class="dc-panel help">
-    <div class="dc-head">@(FirstRun ? "BEFORE YOUR FIRST SHIFT" : "HOW TO PLAY")</div>
+    <div class="dc-head">@(FirstRun ? "BEFORE YOUR FIRST DIVE" : "HOW TO PLAY")</div>
     <div class="help-cols">
         <div>
-            <p><b>The boat.</b> Each shift starts on the work deck. Walk down the steps at the back to the dive platform and step off its edge to dive. To get back aboard, swim into the back of the platform, or into one of the four yellow ladders on the sides, and you'll climb out. You can also jump in through the gates in the side rails. Far away? Follow the yellow <b>BOAT</b> marker, or open the <b>map</b>.</p>
-            <p><b>The job.</b> Find salvage (look for the blinking yellow tags) and hand it in at the hatch on the dive platform, or send it up in the winch basket. Meet the <b>quota</b> before the contract's 3 days run out. The contract closes the evening you meet it: anything more handed in that day pays a third again as <b>overtime</b>, and every day to spare pays an <b>early-finish bonus</b>. Bring the <b>target item</b> for a bonus.</p>
-            <p><b>The day.</b> Each shift runs 06:00 to 18:00 (about 10 minutes). The boat leaves at 18:00: be aboard, or floating right next to it. You can clock out early at the terminal.</p>
-            <p><b>Air.</b> Your tank drains faster when you sprint, go deep, carry weight or panic. Surface or hover in an air vent's bubbles to refill. Bubbles that glow in the dark are not air.</p>
-            <p><b>The sea.</b> It has no edge. Your air does. Near the boat it's been picked over; salvage is worth more the further out you find it (up to 5 times), and wrecks and new zones earn survey fees, but the trip back is longer. Every day is a new site: take the helm in the cabin to choose where the boat sails overnight.</p>
-            <p><b>Creatures.</b> A torch (bought at the terminal) makes you visible; noise makes you audible. Flares scare most things, the harpoon stuns, and the thing in the abyss only listens.</p>
-            <p><b>Co-op.</b> Up to 4 divers share one quota and one wallet. The host runs the dive; if you die, you watch your crew until morning.</p>
-            <p><b>The review.</b> Meet the quota and you get the next contract at a new site: handed in starts again from $0, and the quota goes up a bit. Miss it and you're let go. Die, and that's usually the end of the run too.</p>
+            <p><b>Who you work for.</b> <b>Nereid Biogenics</b> engineered living things on the seafloor until the Thetis incident closed the programme in 2011. Its labs were abandoned, its equipment left where it fell, and some of its experiments got out. You're a Recovery Division contract surveyor, sent to find out what's living down there now.</p>
+            <p><b>A new ocean every day.</b> The sea is generated from today's date (UTC): new seabed, new wrecks, new labs, new creatures. Everyone playing today dives the same ocean. It has no edge, but your air does.</p>
+            <p><b>Scan creatures.</b> Aim at an animal and hold <b>SCAN</b> (R or right mouse, LB, or the SCAN button) until the ring fills. New species and <b>mutated strains</b> (glowing, giant, pale or chimeric escapees from Nereid's labs) are worth far more research points (RP).</p>
+            <p><b>Abandoned labs.</b> Look for the red beacon on a mast. Swim inside, find the terminal and hold interact to download its research log. Logs pay RP and tell you what happened; read them in the Lab archive.</p>
+            <p><b>Upload or lose it.</b> Scans and logs sit in your scanner's memory until you're back at the boat, where they upload by themselves. Die first and they're gone. Finds you carry (sample jars, data cores, old Nereid kit) are catalogued at the hatch on the dive platform, or sent up in the winch basket.</p>
+            <p><b>Survey orders.</b> Each day Recovery Division posts a few orders (scan so many species, recover an item, reach a depth, enter a lab). Fill them for bonus RP. Spend RP on gear at the <b>field station</b> in the cabin; that's also where you end the expedition and file your report.</p>
+            <p><b>Air and danger.</b> Your tank drains faster when you sprint, go deep, carry weight or panic. Surface or hover in an air vent's bubbles to refill (bubbles that glow in the dark are not air). A torch makes you visible, noise makes you audible. Flares scare most things, the harpoon stuns, and the thing in the abyss only listens.</p>
+            <p><b>Co-op.</b> Up to 4 divers survey the same ocean. Everyone's scanner uploads to the host's survey and the crew shares its research.</p>
         </div>
         <table>
             <tr><th></th><th>Keyboard &amp; mouse</th><th>Controller</th><th>Touch</th></tr>
@@ -22,7 +22,8 @@
             <tr><td>Up / down (jump on deck)</td><td>Space / C</td><td>A / B</td><td>▲ / ▼</td></tr>
             <tr><td>Sprint</td><td>Shift</td><td>LT</td><td>Stick to the edge</td></tr>
             <tr><td>Torch</td><td>F</td><td>Y</td><td>TORCH</td></tr>
-            <tr><td>Interact</td><td>E</td><td>X</td><td>E</td></tr>
+            <tr><td>Scan creature (hold)</td><td>R / right mouse</td><td>LB</td><td>SCAN</td></tr>
+            <tr><td>Interact / download log</td><td>E</td><td>X</td><td>E</td></tr>
             <tr><td>Use item</td><td>Left click</td><td>RT</td><td>USE</td></tr>
             <tr><td>Drop item</td><td>Q</td><td>RB</td><td>DROP</td></tr>
             <tr><td>Slots (5–6: tool belt)</td><td>1–6, wheel</td><td>D-pad ← / →</td><td>Tap a slot</td></tr>

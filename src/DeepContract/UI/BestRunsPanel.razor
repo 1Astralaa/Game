@@ -1,25 +1,25 @@
 @inject GameStateService GameState
 
-@* The best runs on this browser, by money earned. *@
+@* The survey log: one line per day surveyed on this browser. *@
 
 <div class="dc-panel runs">
     @if (ShowHeader)
     {
-        <div class="dc-head">BEST RUNS</div>
+        <div class="dc-head">SURVEY LOG</div>
     }
     @if (GameState.BestRuns.Count == 0)
     {
-        <p class="dc-note">No finished runs yet. The Company looks forward to your first.</p>
+        <p class="dc-note">No surveys filed yet. Recovery Division looks forward to your first.</p>
     }
     else
     {
         <table>
-            <tr><th>#</th><th>Earned</th><th>Contracts</th><th>Days</th><th>Deepest</th><th>Ending</th></tr>
+            <tr><th>Date</th><th>Survey</th><th>Research</th><th>Orders</th><th>Species</th><th>Deepest</th></tr>
             @for (int i = 0; i < GameState.BestRuns.Count; i++)
             {
                 var r = GameState.BestRuns[i];
                 <tr class="@(i == GameState.NewRecordIndex ? "new" : "")">
-                    <td>@(i + 1)</td><td>$@r.Earned</td><td>@r.ContractsCompleted</td><td>@r.DaysDived</td><td>@(r.Deepest) m</td><td class="ending">@r.Ending</td>
+                    <td>@r.Date</td><td>#@r.Survey</td><td>@r.Research RP</td><td>@r.Orders</td><td>@r.Species</td><td>@(r.Deepest) m@(string.IsNullOrEmpty(r.Note) ? "" : $" · {r.Note}")</td>
                 </tr>
             }
         </table>

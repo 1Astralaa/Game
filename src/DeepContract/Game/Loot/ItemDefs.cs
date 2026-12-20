@@ -23,6 +23,8 @@ namespace DeepContract.Game.Loot
         Abyss = 1 << Zone.Abyss,
         /// <summary>Only found inside wrecks.</summary>
         InWrecks = 1 << 8,
+        /// <summary>Nereid equipment: found inside the abandoned labs.</summary>
+        InLabs = 1 << 9,
     }
 
     /// <summary>
@@ -101,8 +103,8 @@ namespace DeepContract.Game.Loot
             S("idol", "Ancient Idol", ItemShape.Idol, 200, 480, 7f, new Vector3(0.25f, 0.55f, 0.25f), new Color(70, 110, 90), new Color(200, 60, 60), ZoneMask.Abyss, 0.7f),
             S("sealed_case", "Pressure-Sealed Case", ItemShape.Box, 200, 320, 8f, new Vector3(0.55f, 0.22f, 0.38f), new Color(150, 156, 164), new Color(244, 196, 48), ZoneMask.Cliff | ZoneMask.Abyss, 1f),
             S("pearl", "Abyssal Pearl", ItemShape.Blob, 350, 600, 2f, new Vector3(0.2f, 0.2f, 0.2f), new Color(220, 226, 236), new Color(180, 200, 240), ZoneMask.Abyss, 0.4f),
-            // ---- Only far from the boat: a lost Company cargo pod whose beacon still pings ----
-            S("cargo_pod", "Lost Cargo Pod", ItemShape.Box, 320, 520, 16f, new Vector3(0.75f, 0.45f, 0.5f), new Color(244, 196, 48), new Color(40, 42, 48), ZoneMask.None, 0f),
+            // ---- Only far from the boat: a Nereid sample pod jettisoned in the evacuation, its beacon still pinging ----
+            S("cargo_pod", "Nereid Sample Pod", ItemShape.Box, 320, 520, 16f, new Vector3(0.75f, 0.45f, 0.5f), new Color(244, 196, 48), new Color(40, 42, 48), ZoneMask.None, 0f),
             S("old_barrel", "Barrel of Something", ItemShape.Barrel, 70, 160, 22f, new Vector3(0.55f, 0.8f, 0.55f), new Color(90, 96, 60), new Color(200, 180, 40), ZoneMask.Wreck | ZoneMask.Cliff, 0.6f),
 
             // ---- More of everything (v0.18) ----
@@ -118,7 +120,17 @@ namespace DeepContract.Game.Loot
             S("meteorite", "Meteorite", ItemShape.Blob, 400, 720, 20f, new Vector3(0.4f, 0.32f, 0.36f), new Color(56, 50, 48), new Color(160, 220, 255), ZoneMask.Reef | ZoneMask.Kelp | ZoneMask.Wreck | ZoneMask.Cliff | ZoneMask.Abyss, 0.35f, 300f),
             S("crown", "Drowned Crown", ItemShape.Cage, 600, 950, 4f, new Vector3(0.26f, 0.18f, 0.26f), new Color(236, 196, 70), new Color(200, 30, 60), ZoneMask.InWrecks | ZoneMask.Abyss, 0.3f, 380f),
 
-            // ---- Tools (bought at the terminal) ----
+            // ---- Nereid Biogenics: left behind in the labs when the programme was abandoned ----
+            S("specimen_jar", "Nereid Specimen Jar", ItemShape.Bottle, 90, 170, 2.5f, new Vector3(0.18f, 0.38f, 0.18f), new Color(120, 200, 180), new Color(230, 236, 240), ZoneMask.InLabs, 1.2f),
+            S("data_core", "Nereid Data Core", ItemShape.Recorder, 150, 260, 3f, new Vector3(0.32f, 0.16f, 0.22f), new Color(40, 46, 58), new Color(70, 220, 210), ZoneMask.InLabs, 1f),
+            S("sample_case", "Sealed Sample Case", ItemShape.Box, 140, 240, 7f, new Vector3(0.55f, 0.24f, 0.36f), new Color(214, 220, 226), new Color(40, 170, 170), ZoneMask.InLabs, 0.9f),
+            S("prototype_regulator", "Prototype Regulator", ItemShape.Sonar, 120, 220, 3.5f, new Vector3(0.26f, 0.2f, 0.2f), new Color(200, 204, 210), new Color(30, 140, 160), ZoneMask.InLabs, 0.8f),
+            S("mutagen_vial", "Mutagen Vial Rack", ItemShape.Canister, 200, 340, 1.5f, new Vector3(0.14f, 0.32f, 0.14f), new Color(160, 60, 200), new Color(220, 230, 236), ZoneMask.InLabs, 0.6f),
+            S("nereid_badge", "Staff ID Badge", ItemShape.Flat, 40, 90, 0.2f, new Vector3(0.09f, 0.02f, 0.13f), new Color(236, 240, 244), new Color(30, 150, 160), ZoneMask.InLabs, 1.1f),
+            S("lab_notebook", "Waterlogged Lab Notebook", ItemShape.Flat, 60, 120, 0.8f, new Vector3(0.2f, 0.04f, 0.26f), new Color(40, 90, 100), new Color(220, 214, 196), ZoneMask.InLabs, 1f),
+            S("lantern_core", "LANTERN Photophore Core", ItemShape.Blob, 260, 420, 4f, new Vector3(0.26f, 0.26f, 0.26f), new Color(90, 240, 230), new Color(30, 60, 70), ZoneMask.InLabs, 0.45f, 160f),
+
+            // ---- Tools (built at the field station) ----
             T("canister", "Spare O2 Canister", ToolKind.Canister, ItemShape.Canister, 2f, new Vector3(0.14f, 0.45f, 0.14f), new Color(244, 196, 48), new Color(40, 40, 40)),
             T("scooter", "DPV Scooter", ToolKind.Scooter, ItemShape.Scooter, 9f, new Vector3(0.9f, 0.3f, 0.3f), new Color(244, 196, 48), new Color(40, 40, 44)),
             T("basket", "Winch Basket", ToolKind.Basket, ItemShape.Cage, 4f, new Vector3(1.1f, 0.7f, 0.8f), new Color(244, 196, 48), new Color(60, 60, 60)),

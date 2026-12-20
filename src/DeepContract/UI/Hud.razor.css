@@ -1,7 +1,7 @@
 /* =====================================================================
-   The diving HUD: a Company-issued dive computer.
+   The diving HUD: a Nereid-issued dive computer.
    One panel style throughout: dark smoked glass, a hairline edge, clipped
-   corners and a yellow Company tick. Labels in Barlow Condensed, numbers
+   corners and a teal Nereid tick. Labels in Barlow Condensed, numbers
    in IBM Plex Mono (both bundled; see app.css). Warnings get hazard tape.
    ===================================================================== */
 
@@ -21,7 +21,7 @@
     clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
 }
 
-/* The Company tick in the top-left corner of every panel. */
+/* The Nereid tick in the top-left corner of every panel. */
 .hud-panel::before {
     content: "";
     position: absolute;
@@ -141,8 +141,8 @@
     letter-spacing: 0;
 }
 
-.contract .clock.soon .time { color: #ffd96a; }
-.contract .clock.soon .leaves { color: #ffd96a; opacity: 0.9; }
+.contract .clock.soon .time { color: #9ff0e6; }
+.contract .clock.soon .leaves { color: #9ff0e6; opacity: 0.9; }
 .contract .clock.late .time { color: #ff8a7e; animation: pulse 1.2s ease-in-out infinite; }
 .contract .clock.late .leaves { color: #ff8a7e; opacity: 1; }
 
@@ -194,8 +194,8 @@
 
 .contract .bar .fill {
     height: 100%;
-    background: linear-gradient(90deg, #d9a91f, var(--dc-yellow));
-    box-shadow: 0 0 8px rgba(244, 196, 48, 0.45);
+    background: linear-gradient(90deg, #2a9d97, var(--dc-yellow));
+    box-shadow: 0 0 8px rgba(92, 225, 212, 0.45);
     transition: width 0.4s ease-out;
 }
 
@@ -231,7 +231,7 @@
 .contract .quota .v.met { color: var(--dc-green); }
 .contract .credits { color: var(--dc-yellow); }
 .contract .bonus { color: #cfe3e8; }
-.contract .bonus.up { color: #ffd96a; }
+.contract .bonus.up { color: #9ff0e6; }
 .contract .bonus.high { color: #ffb347; font-weight: 600; }
 
 /* Co-op crew list */
@@ -307,7 +307,7 @@
     font-weight: 500;
     color: #fff;
     background: rgba(4, 16, 24, 0.7);
-    border: 1px solid rgba(244, 196, 48, 0.45);
+    border: 1px solid rgba(92, 225, 212, 0.45);
 }
 
 .heading:empty { display: none; }
@@ -527,7 +527,7 @@
 .o2-panel.refilling .rate { color: var(--dc-green); opacity: 1; font-weight: 600; }
 
 .o2-panel.low::before { background: var(--dc-yellow); }
-.o2-panel.low .seg.lit { background: var(--dc-yellow); box-shadow: 0 0 6px rgba(244, 196, 48, 0.5); }
+.o2-panel.low .seg.lit { background: var(--dc-yellow); box-shadow: 0 0 6px rgba(92, 225, 212, 0.5); }
 .o2-panel.low .label { color: var(--dc-yellow); }
 
 /* Nearly out: hazard tape across the top, the whole panel pulsing red. */
@@ -713,7 +713,7 @@
     flex-direction: column-reverse;
     margin-left: 12px;
     padding-left: 10px;
-    border-left: 1px dashed rgba(244, 196, 48, 0.45);
+    border-left: 1px dashed rgba(92, 225, 212, 0.45);
 }
 
 .slots.belt .slot { width: 110px; }
@@ -787,7 +787,7 @@
     align-items: center;
     padding: 5px 12px 5px 6px;
     background: rgba(3, 12, 18, 0.82);
-    border: 1px solid rgba(244, 196, 48, 0.45);
+    border: 1px solid rgba(92, 225, 212, 0.45);
     font-size: 0.82rem;
     white-space: nowrap;
     -webkit-backdrop-filter: blur(3px);
@@ -840,7 +840,7 @@
 .click-prompt {
     padding: 14px 22px;
     background: rgba(4, 16, 24, 0.6);
-    border: 1px solid rgba(244, 196, 48, 0.5);
+    border: 1px solid rgba(92, 225, 212, 0.5);
     font-size: 0.85rem;
 }
 
@@ -860,7 +860,7 @@
     transform: translateX(-50%);
     padding: 12px 18px;
     background: rgba(4, 16, 24, 0.8);
-    border: 1px solid rgba(244, 196, 48, 0.5);
+    border: 1px solid rgba(92, 225, 212, 0.5);
     text-align: center;
     font-size: 0.9rem;
 }
@@ -879,7 +879,7 @@
     font-size: 0.84rem;
     line-height: 1.45;
     background: linear-gradient(180deg, rgba(10, 30, 40, 0.92), rgba(4, 14, 20, 0.9));
-    border: 1px solid rgba(244, 196, 48, 0.35);
+    border: 1px solid rgba(92, 225, 212, 0.35);
     border-left: 3px solid var(--dc-yellow);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
     animation: toast-in 0.25s ease-out, toast-out 0.6s ease-in 3.9s forwards;
@@ -1146,3 +1146,59 @@
     .depth-gauge, .depth-panel dl.small { display: none; }
     .depth-panel { grid-template-columns: 1fr; width: 150px; }
 }
+
+/* ---- Today's survey (top left) ---- */
+.contract.survey { width: 290px; }
+.contract.survey .orders { margin: 2px 0 6px; }
+.contract.survey .order { display: grid; grid-template-columns: 1.2em 1fr auto; gap: 6px; font-size: 0.72rem; line-height: 1.35; padding: 2px 0; }
+.contract.survey .order .tick { color: var(--dc-yellow); }
+.contract.survey .order .n { opacity: 0.6; }
+.contract.survey .order.met .txt { text-decoration: line-through; opacity: 0.5; }
+.contract.survey .scanmem { display: flex; justify-content: space-between; gap: 8px; font-size: 0.72rem; padding: 4px 6px; margin: 2px 0 4px; background: rgba(150, 215, 230, 0.06); }
+.contract.survey .scanmem .k { font-family: var(--dc-cond); letter-spacing: 0.14em; opacity: 0.7; }
+.contract.survey .scanmem.on { background: rgba(255, 170, 60, 0.14); color: #ffd7a0; animation: scanmem-pulse 2.4s ease-in-out infinite; }
+@keyframes scanmem-pulse { 0%, 100% { box-shadow: inset 0 0 0 1px rgba(255, 170, 60, 0.15); } 50% { box-shadow: inset 0 0 0 1px rgba(255, 170, 60, 0.5); } }
+
+/* ---- The bioscanner reticle (centre) ---- */
+.scanner {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-48px, -50%);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    pointer-events: none;
+    font-family: var(--dc-mono);
+}
+.scanner .ring { width: 96px; height: 96px; opacity: 0.55; flex: none; }
+.scanner.on .ring { opacity: 1; }
+.scanner .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.scanner .ring circle { fill: none; stroke-width: 3; }
+.scanner .ring .bg { stroke: rgba(150, 230, 225, 0.22); stroke-dasharray: 4 6; }
+.scanner .ring .fg { stroke: var(--dc-yellow); stroke-dasharray: 276.5; transition: stroke-dashoffset 0.1s linear; filter: drop-shadow(0 0 4px rgba(92, 225, 212, 0.8)); }
+.scanner.mutant .ring .fg { stroke: #d48cff; filter: drop-shadow(0 0 5px rgba(212, 140, 255, 0.9)); }
+.scanner .scan-text { min-width: 180px; text-shadow: 0 1px 3px #000; }
+.scanner .scan-label { font-family: var(--dc-cond); font-weight: 700; font-size: 1.05rem; letter-spacing: 0.14em; color: var(--dc-yellow); }
+.scanner.mutant .scan-label { color: #e2b4ff; }
+.scanner .scan-sub { font-size: 0.7rem; opacity: 0.8; }
+
+/* ---- Lab terminal prompt ---- */
+.lab-prompt {
+    position: absolute;
+    left: 50%;
+    top: 62%;
+    transform: translateX(-50%);
+    padding: 8px 14px;
+    font-family: var(--dc-mono);
+    font-size: 0.85rem;
+    background: rgba(3, 14, 22, 0.82);
+    border: 1px solid rgba(63, 201, 192, 0.5);
+    text-align: center;
+}
+.lab-prompt .key { display: inline-block; min-width: 1.4em; margin-right: 8px; padding: 0 5px; background: var(--dc-yellow); color: #04121a; font-weight: 700; }
+.lab-prompt .dl { margin-top: 6px; height: 5px; background: rgba(150, 215, 230, 0.15); }
+.lab-prompt .dl .fill { height: 100%; background: var(--dc-yellow); box-shadow: 0 0 8px rgba(92, 225, 212, 0.8); }
+
+/* Gentle wet-lens edge on the whole view. */
+.vignette { box-shadow: inset 0 0 160px rgba(0, 10, 20, 0.45); }

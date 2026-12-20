@@ -1,0 +1,53 @@
+@inject GameStateService GameState
+
+@* Today's survey: number, date, the orders and when the ocean changes. *@
+
+<div class="survey-card">
+    <div class="sc-head">
+        <span class="sc-kicker">TODAY'S SURVEY</span>
+        <span class="sc-num">#@GameState.SurveyNumber</span>
+    </div>
+    <div class="sc-date">@GameState.SurveyDate · new ocean in @Countdown</div>
+    <ul class="sc-orders">
+        @for (int i = 0; i < GameState.OrderCount; i++)
+        {
+            bool done = GameState.OrderProgress[i] >= GameState.OrderGoal[i];
+            <li class="@(done ? "done" : "")">
+                <span class="tick">@(done ? "✓" : "○")</span>
+                <span class="text">@GameState.OrderText[i]</span>
+                <span class="prog">@Progress(i)</span>
+                <span class="rp">+@GameState.OrderReward[i]</span>
+            </li>
+        }
+    </ul>
+    @if (ShowProfile)
+    {
+        <div class="sc-profile">
+            <div><b>@GameState.Credits</b><span>RP</span></div>
+            <div><b>@GameState.ProfileSpecies/@DeepContract.Game.Company.Bestiary.Total</b><span>species</span></div>
+            <div><b>@GameState.ProfileStrains</b><span>strains</span></div>
+            <div><b>@GameState.ProfileLogs/@DeepContract.Game.Company.LabLore.Count</b><span>lab logs</span></div>
+            <div><b>@GameState.ProfileDeepest.ToString("0") m</b><span>deepest</span></div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public bool ShowProfile { get; set; } = true;
+
+    private string Progress(int i)
+    {
+        int goal = GameState.OrderGoal[i], p = Math.Min(GameState.OrderProgress[i], goal);
+        if (GameState.OrderText[i]?.StartsWith("Reach") == true) return $"{p}/{goal} m";
+        return $"{p}/{goal}";
+    }
+
+    private static string Countdown
+    {
+        get
+        {
+            var t = DeepContract.Game.Company.DailySurvey.UntilTomorrow();
+            return $"{(int)t.TotalHours:0}h {t.Minutes:00}m";
+        }
+    }
+}

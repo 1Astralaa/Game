@@ -1,6 +1,6 @@
 @inject GameStateService GameState
 
-@* Settings, shared by the title screen and the pause menu: a list of sections (Graphics, Sound, Controls, Gameplay), each with its own rows. Left/right (or the ◀ ▶ arrows) change a value; everything is saved straight away. *@
+@* Settings, shared by the title screen and the pause menu: a list of sections (Graphics, Sound, Controls), each with its own rows. Left/right (or the ◀ ▶ arrows) change a value; everything is saved straight away. *@
 
 <div class="dc-panel settings">
     <div class="dc-head">SETTINGS@(_section >= 0 ? " · " + Sections[_section].Name.ToUpperInvariant() : "")</div>
@@ -36,7 +36,7 @@
     {
         "Graphics quality", "Master volume", "Effects volume", "Ambience volume", "Music volume",
         "Mouse sensitivity", "Controller sensitivity", "Invert look up/down",
-        "Field of view", "Single-player death", "Keep frame rate smooth", "Show performance stats", "Control device", "Camera motion", "Back",
+        "Field of view", "(unused)", "Keep frame rate smooth", "Show performance stats", "Control device", "Camera motion", "Back",
     };
     private const int BackRow = 14;
     private const int MotionRow = 13;
@@ -51,10 +51,9 @@
         new("Graphics", "quality, view, motion", "How the game looks, how much the camera moves, and how hard it works your machine.", new[] { 0, 8, 13, 10, 11 }),
         new("Sound", "volumes", "Every sound is made live by your browser: there are no audio files.", new[] { 1, 2, 3, 4 }),
         new("Controls", "device, look", "Mouse, controller and touch.", new[] { 12, 5, 6, 7 }),
-        new("Gameplay", "death", "How the run treats you.", new[] { 9 }),
     };
 
-    private static readonly int[] SectionList = { SectionRow, SectionRow + 1, SectionRow + 2, SectionRow + 3, BackRow };
+    private static readonly int[] SectionList = { SectionRow, SectionRow + 1, SectionRow + 2, BackRow };
     private static readonly int[][] SectionRows = System.Array.ConvertAll(Sections, x => System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Append(x.Rows, BackRow)));
 
     /// <summary>-1 on the list of sections, otherwise the open section.</summary>
@@ -80,7 +79,6 @@
         6 => S.GamepadSensitivity.ToString("0.0") + "×",
         7 => S.InvertY ? "On" : "Off",
         8 => S.FieldOfView.ToString("0") + "°",
-        9 => S.DeathEndsRun ? "Ends the run" : "Respawn, lose loot",
         10 => S.AutoResolution ? "On" : "Off",
         11 => S.ShowPerformance ? "On" : "Off",
         MotionRow => S.ReduceMotion ? "Reduced" : "Full",
@@ -92,13 +90,12 @@
     {
         BackRow => _section < 0 ? "Saved automatically in this browser." : "Back to the list of settings.",
         >= SectionRow and var r => Sections[r - SectionRow].Note,
-        4 => "The music on the title screen and between shifts. Out on the water there's only the sea.",
+        4 => "The music on the title screen and between expeditions. Out on the water there's only the sea.",
         8 => "How wide you see. Wider shows more of the dark around you.",
         MotionRow => "Reduced keeps the camera steady: no sway, bobbing, rolling or shaking, a still boat and a still title screen.",
         11 => "Frame rate, CPU time and render resolution in the corner of the screen.",
         5 or 6 or 7 => "How fast the camera turns, and which way is up.",
         1 or 2 or 3 => "Every sound is made live by your browser: there are no audio files. Ambience is the sea, the hum of the deep and anything large nearby.",
-        9 => "What happens when you die playing alone. \"Ends the run\" is the intended way to play: one life per run.",
         10 => "Lowers the render resolution a little when the frame rate drops below 60, and raises it again when there's headroom.",
         12 => "The game switches automatically to whatever you use. Press select to be asked again.",
         0 => "Low is easiest on older machines and phones. F2 / Back also cycles this in game.",
@@ -180,7 +177,6 @@
             case 6: S.GamepadSensitivity = Step(S.GamepadSensitivity, dir * 0.1f, 0.2f, 3f); break;
             case 7: S.InvertY = !S.InvertY; break;
             case 8: S.FieldOfView = Step(S.FieldOfView, dir * 5f, 55f, 100f); break;
-            case 9: S.DeathEndsRun = !S.DeathEndsRun; break;
             case 10: S.AutoResolution = !S.AutoResolution; break;
             case 11: S.ShowPerformance = !S.ShowPerformance; break;
             case MotionRow: S.ReduceMotion = !S.ReduceMotion; S.MotionChosen = true; break;
