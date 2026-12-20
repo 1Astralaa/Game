@@ -5,10 +5,6 @@
    and the wrecks and air vents found so far. M / D-pad up toggles it, Z / D-pad down zooms.
    The world doesn't stop while it's open. *@
 
-@if (GameState.InShift && GameState.ShowMapButton)
-{
-    <button class="map-btn" @onclick="Toggle">MAP</button>
-}
 @if (GameState.InShift && GameState.MapOpen && GameState.MapImage.Length > 0)
 {
     <div class="map-wrap">
@@ -102,7 +98,6 @@
         _ => "Z zoom · M close",
     };
 
-    private void Toggle() => GameState.MapOpen = !GameState.MapOpen;
 
     private void Zoom() => GameState.MapZoom = (GameState.MapZoom + 1) % GameStateService.MapSpans.Length;
 

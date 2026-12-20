@@ -97,17 +97,22 @@ On first launch the game asks which device you're playing on, then how much the 
 | Action | Touch |
 |---|---|
 | Swim | Put your left thumb down anywhere on the left side and drag (a stick appears where you touch) |
-| Sprint | Push the stick past its edge (the ring turns yellow) |
+| Sprint | Push the stick past the dashed ring |
 | Look | Drag with your right thumb anywhere on the right side |
 | Ascend / descend | ▲ / ▼ (hold) |
 | Use the item in your hand | USE (hold for the scooter) |
-| Interact / drop / torch | E / DROP / TORCH |
+| Interact | The green button, labelled with what it will do (TAKE, OPEN, READ, GET LOG, HAND IN...) |
+| Scan / drop / torch | SCAN (hold) / DROP / TORCH (once you own one) |
+| Map | MAP (top right) |
 | Inventory slots | Tap a slot at the bottom of the screen |
 | Pause | ❚❚ |
-| Menus, terminal, death screen | Tap |
+| Menus, death screen | Tap |
+| Field station | Tap an item to see it, tap again or BUY to buy |
 | Co-op, after dying: switch who you watch | Tap the "watching" banner |
 
-Look speed follows **Settings → Controls → Mouse sensitivity**.
+Look speed follows **Settings → Controls → Touch sensitivity**. You can add the game to your home screen (Share → Add to Home Screen on an iPhone) to play it full screen.
+
+**Controller feel.** The sticks have one round dead zone, so small movements register. Turning speeds up smoothly with tilt, and holding the right stick at full tilt speeds it up further for quick about-turns. Controllers rumble when you're hurt, grabbed or holding your breath; turn it off in **Settings → Controls → Vibration**.
 
 **Testing tips** (paste these into the browser's developer console, F12):
 

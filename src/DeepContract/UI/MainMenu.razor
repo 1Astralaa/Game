@@ -139,7 +139,12 @@
         _ => false,
     };
 
-    private string Keys => GameState.ActiveDevice == InputDevice.Gamepad ? "D-pad / stick select · A choose · B back" : "Arrows select · Enter choose · Esc back · or use the mouse";
+    private string Keys => GameState.ActiveDevice switch
+    {
+        InputDevice.Gamepad => "D-pad / stick select · A choose · B back",
+        InputDevice.Touch => "Tap to choose",
+        _ => "Arrows select · Enter choose · Esc back · or use the mouse",
+    };
 
     protected override void OnNav(NavKey key)
     {

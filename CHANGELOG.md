@@ -10,6 +10,11 @@ What changed in each update of NEREID (formerly DEEP CONTRACT), newest first. Th
 - The compass's BOAT marker has its own row under the N/E/S/W letters, so the two no longer overlap.
 - Finds are catalogued on the boat: they're filed the moment you climb aboard, or press E anywhere on deck. No more hunting for the stern hatch.
 - A clear Back button on every menu screen: a big arrow in the top-left corner that says where it goes (to the title screen, the pause menu, the dive) and which key does the same (Esc, or B on a controller). The old Back rows now have an arrow too.
+- Controller camera fixed (from the unreleased v0.20 work): the right stick did nothing until it was pushed 40% of the way, then turned slowly, then suddenly fast. Now small movements register, half tilt turns at a useful speed, and holding full tilt speeds up for quick about-turns.
+- Controller rumble (and a buzz on Android phones) when you're hurt, grabbed or holding your breath. Settings → Controls → Vibration.
+- Touch: the green action button says what it will do (TAKE, OPEN, READ, GET LOG, HAND IN...), dims when there's nothing to do, and pulses when there is. A MAP button joins pause and full screen, TORCH only shows once you own one, and there's a separate Touch sensitivity setting.
+- Phones: in the field station, tap an item to see it and tap again (or BUY) to buy. Before, every tap bought straight away.
+- Add the game to your home screen to play it full screen, like an app.
 
 ## v1.0: Nereid (2026-12-20)
 

@@ -36,9 +36,10 @@
     {
         "Graphics quality", "Master volume", "Effects volume", "Ambience volume", "Music volume",
         "Mouse sensitivity", "Controller sensitivity", "Invert look up/down",
-        "Field of view", "(unused)", "Keep frame rate smooth", "Show performance stats", "Control device", "Camera motion", "← Back",
+        "Field of view", "(unused)", "Keep frame rate smooth", "Show performance stats", "Control device", "Camera motion",
+        "Touch sensitivity", "Vibration", "← Back",
     };
-    private const int BackRow = 14;
+    private const int BackRow = 16;
     private const int MotionRow = 13;
     private const int DeviceRow = 12;
     /// <summary>Row ids from here up open a section (SectionRow + section index).</summary>
@@ -50,7 +51,7 @@
     {
         new("Graphics", "quality, view, motion", "How the game looks, how much the camera moves, and how hard it works your machine.", new[] { 0, 8, 13, 10, 11 }),
         new("Sound", "volumes", "Every sound is made live by your browser: there are no audio files.", new[] { 1, 2, 3, 4 }),
-        new("Controls", "device, look", "Mouse, controller and touch.", new[] { 12, 5, 6, 7 }),
+        new("Controls", "device, look, vibration", "Mouse, controller and touch.", new[] { 12, 5, 6, 14, 7, 15 }),
     };
 
     private static readonly int[] SectionList = { SectionRow, SectionRow + 1, SectionRow + 2, BackRow };
@@ -78,6 +79,8 @@
         5 => S.MouseSensitivity.ToString("0.0") + "×",
         6 => S.GamepadSensitivity.ToString("0.0") + "×",
         7 => S.InvertY ? "On" : "Off",
+        14 => S.TouchSensitivity.ToString("0.0") + "×",
+        15 => S.Vibration ? "On" : "Off",
         8 => S.FieldOfView.ToString("0") + "°",
         10 => S.AutoResolution ? "On" : "Off",
         11 => S.ShowPerformance ? "On" : "Off",
@@ -94,7 +97,8 @@
         8 => "How wide you see. Wider shows more of the dark around you.",
         MotionRow => "Reduced keeps the camera steady: no sway, bobbing, rolling or shaking, a still boat and a still title screen.",
         11 => "Frame rate, CPU time and render resolution in the corner of the screen.",
-        5 or 6 or 7 => "How fast the camera turns, and which way is up.",
+        5 or 6 or 7 or 14 => "How fast the camera turns, and which way is up.",
+        15 => "A controller rumbles, and a phone buzzes (Android), when you're hurt or grabbed.",
         1 or 2 or 3 => "Every sound is made live by your browser: there are no audio files. Ambience is the sea, the hum of the deep and anything large nearby.",
         10 => "Lowers the render resolution a little when the frame rate drops below 60, and raises it again when there's headroom.",
         12 => "The game switches automatically to whatever you use. Press select to be asked again.",
@@ -176,6 +180,8 @@
             case 5: S.MouseSensitivity = Step(S.MouseSensitivity, dir * 0.1f, 0.2f, 3f); break;
             case 6: S.GamepadSensitivity = Step(S.GamepadSensitivity, dir * 0.1f, 0.2f, 3f); break;
             case 7: S.InvertY = !S.InvertY; break;
+            case 14: S.TouchSensitivity = Step(S.TouchSensitivity, dir * 0.1f, 0.2f, 3f); break;
+            case 15: S.Vibration = !S.Vibration; if (S.Vibration) Game.Input.Haptics.Rumble(0.6f, 0.3f, 180); break;
             case 8: S.FieldOfView = Step(S.FieldOfView, dir * 5f, 55f, 100f); break;
             case 10: S.AutoResolution = !S.AutoResolution; break;
             case 11: S.ShowPerformance = !S.ShowPerformance; break;

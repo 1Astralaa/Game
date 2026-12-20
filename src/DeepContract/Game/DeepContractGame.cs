@@ -63,6 +63,7 @@ namespace DeepContract.Game
         private static string _pendingTool;
         private static bool _pendingUse, _pendingInteract;
         private static CreatureDirector _currentCreatures;
+        private static Player.DiverController _currentDiver;
 
         // Creature warnings (latched like the air warnings).
         private bool _warnedLeviathan, _warnedHunted, _wasCalm;
@@ -242,7 +243,7 @@ namespace DeepContract.Game
         {
             var s = _currentState;
             if (s == null) return "";
-            return FormattableString.Invariant($"phase={s.Phase} paused={s.Paused} survey={s.SurveyNumber} date={s.SurveyDate} rp={s.Credits} pending={s.PendingCount}/{s.PendingResearch} today={s.ResearchToday} dead={s.Dead} save={s.HasSave} pos={s.DiverPosition.X:0.00},{s.DiverPosition.Y:0.00},{s.DiverPosition.Z:0.00} onBoat={s.OnBoat} calm={(_currentCreatures?.Calm ?? false)} site={s.WorldSeed} deep={World.WorldLayout.DeepDir.X:0.000},{World.WorldLayout.DeepDir.Y:0.000} shift={World.WorldLayout.Shift:0} torch={s.HasTorch}");
+            return FormattableString.Invariant($"phase={s.Phase} paused={s.Paused} survey={s.SurveyNumber} date={s.SurveyDate} rp={s.Credits} pending={s.PendingCount}/{s.PendingResearch} today={s.ResearchToday} dead={s.Dead} save={s.HasSave} pos={s.DiverPosition.X:0.00},{s.DiverPosition.Y:0.00},{s.DiverPosition.Z:0.00} onBoat={s.OnBoat} calm={(_currentCreatures?.Calm ?? false)} site={s.WorldSeed} deep={World.WorldLayout.DeepDir.X:0.000},{World.WorldLayout.DeepDir.Y:0.000} shift={World.WorldLayout.Shift:0} torch={s.HasTorch} yaw={(_currentDiver?.Yaw ?? 0f):0.000} pitch={(_currentDiver?.Pitch ?? 0f):0.000} device={s.ActiveDevice}");
         }
 
         /// <summary>Puts a tool in the diver's hands (testing aid).</summary>
@@ -292,6 +293,7 @@ namespace DeepContract.Game
             _prey.Met = MeetCreature;
             InitCoop();
             _currentCreatures = _creatures;
+            _currentDiver = _diver;
             _salvage.Creatures = _creatures;
             BootWorld();
             Respawn();
@@ -957,6 +959,31 @@ namespace DeepContract.Game
             _audio.Update(MathF.Min((float)gameTime.ElapsedGameTime.TotalSeconds, 0.1f), _camera, _creatures);
         }
 
+        private float _rumbleHurtAt = -100f, _rumbleNext;
+        private bool _rumbleGrabbed, _rumbleDead;
+
+        /// <summary>Controller rumble / phone buzz: a jolt when you're hurt, a struggle while something holds
+        /// you, a slow heartbeat while you hold your breath, and one long shudder when you die.</summary>
+        private void Rumble()
+        {
+            Input.Haptics.Enabled = _state.Settings.Vibration;
+            if (_state.Paused && !Coop) { _rumbleNext = _time; return; }
+            if (_prey.LastHurtAt > _rumbleHurtAt + 0.05f && _time - _prey.LastHurtAt < 0.2f)
+                Input.Haptics.Rumble(0.9f, 0.6f, 260);
+            _rumbleHurtAt = _prey.LastHurtAt;
+
+            bool dead = _oxygen.Dead;
+            if (dead && !_rumbleDead) Input.Haptics.Rumble(1f, 1f, 700);
+            _rumbleDead = dead;
+            if (dead) { _rumbleGrabbed = false; return; }
+
+            if (_state.Grabbed && !_rumbleGrabbed) { Input.Haptics.Rumble(1f, 0.4f, 380); _rumbleNext = _time + 0.6f; }
+            _rumbleGrabbed = _state.Grabbed;
+            if (_time < _rumbleNext) return;
+            if (_state.Grabbed) { Input.Haptics.Rumble(0.45f, 0.25f, 120); _rumbleNext = _time + 0.45f; }
+            else if (_state.OutOfAir) { Input.Haptics.Rumble(0.35f, 0f, 90); _rumbleNext = _time + 0.75f; }
+        }
+
         private void PublishCreatures()
         {
             KelpStrangler holder = _creatures.HolderOf(_prey.Prey);
@@ -964,6 +991,7 @@ namespace DeepContract.Game
             _state.Grip = holder?.Grip ?? 0f;
             _state.HurtAt = _prey.LastHurtAt;
             _state.Swarmed = _time - _prey.LastDrainAt < 0.3f;
+            Rumble();
 
             // Sonar contacts, projected onto the screen while the ping lasts.
             float age = _time - _creatures.PingTime;
@@ -1019,6 +1047,17 @@ namespace DeepContract.Game
             _state.LoadKg = inv.TotalKg;
             _state.LoadFactor = _diver.LoadFactor;
             _state.Prompt = _salvage.Prompt;
+            _state.TouchAction = _state.Grabbed ? "KICK" : _state.LabPrompt.Length > 0 ? "GET LOG" : _salvage.TargetKind switch
+            {
+                InteractKind.PickUp or InteractKind.BasketTake => "TAKE",
+                InteractKind.Terminal => "OPEN",
+                InteractKind.Helm => "READ",
+                InteractKind.Deposit => "HAND IN",
+                InteractKind.BasketLoad => "LOAD",
+                InteractKind.BasketSend => "SEND",
+                _ => "",
+            };
+            _input.SetTouchContext(_state.HasTorch, _state.TouchAction);
             _state.ScooterRunning = _diver.ScooterThrust;
             _state.UseHint = inv.ActiveItem?.Def.Tool switch
             {

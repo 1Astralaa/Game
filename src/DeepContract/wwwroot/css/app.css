@@ -496,8 +496,34 @@ html, body {
 #touch-ui .t-scan { right: 186px; bottom: 186px; font-size: 0.65rem; }
 #touch-ui .t-up { right: 24px; bottom: 270px; }
 #touch-ui .t-down { right: 24px; bottom: 206px; width: 58px; height: 58px; }
-#touch-ui .t-pause { right: 290px; top: 12px; width: 44px; height: 44px; border-radius: 8px; }
-#touch-ui .t-full { right: 342px; top: 12px; width: 44px; height: 44px; border-radius: 8px; font-size: 1.1rem; }
+#touch-ui .t-btn[hidden] { display: none; }
+#touch-ui .t-btn { font-family: var(--dc-cond); font-weight: 700; letter-spacing: 0.08em; transition: transform 0.08s, background 0.12s, opacity 0.2s; }
+#touch-ui .t-btn.on { transform: scale(0.94); }
+
+/* The action button says what it would do (TAKE, OPEN, STEER, CATALOGUE...), dims when there's
+   nothing to do, and pulses when there is. touch-controls.js keeps it up to date. */
+#touch-ui .t-interact { border-color: rgba(127, 230, 162, 0.8); color: #dfffe9; background: rgba(10, 60, 36, 0.55); }
+#touch-ui .t-interact span { display: block; text-align: center; line-height: 1; }
+#touch-ui .t-interact.long { font-size: 0.62rem !important; }
+#touch-ui .t-interact:not(.idle) { animation: t-ready 1.2s ease-in-out infinite; }
+#touch-ui .t-interact.idle { opacity: 0.45; border-color: rgba(216, 238, 242, 0.35); background: rgba(4, 16, 24, 0.45); color: rgba(255, 255, 255, 0.85); }
+@keyframes t-ready { 0%, 100% { box-shadow: 0 0 0 0 rgba(127, 230, 162, 0.55); } 50% { box-shadow: 0 0 0 8px rgba(127, 230, 162, 0); } }
+
+/* Map, pause and full screen: a row along the top right (the depth panel moves down under it). */
+#touch-ui .t-top { position: absolute; top: 8px; right: calc(10px + env(safe-area-inset-right)); display: flex; gap: 8px; }
+#touch-ui .t-top .t-btn { position: static; width: 48px; height: 40px; border-radius: 6px; font-size: 0.85rem; }
+#touch-ui .t-top .t-map { width: 62px; color: var(--dc-yellow); border-color: rgba(92, 225, 212, 0.6); }
+#touch-ui .t-full { font-size: 1.1rem; }
+.dc-touch .depth-panel { top: 60px; }
+
+/* The swim stick: an outer dashed ring marks where sprinting starts. */
+#touch-ui .t-stick::after {
+    content: "";
+    position: absolute;
+    inset: -12px;
+    border-radius: 50%;
+    border: 1px dashed rgba(92, 225, 212, 0.35);
+}
 #touch-ui .t-help {
     position: absolute;
     left: 50%;
@@ -521,9 +547,11 @@ html, body {
     #touch-ui .t-torch { right: 88px; bottom: 82px; width: 46px; height: 46px; font-size: 0.56rem; }
     #touch-ui .t-down { right: 22px; bottom: 156px; width: 46px; height: 46px; }
     #touch-ui .t-up { right: 22px; bottom: 208px; width: 46px; height: 46px; }
-    #touch-ui .t-pause, #touch-ui .t-full { top: 8px; left: auto; margin-left: 0; width: 38px; height: 38px; }
-    #touch-ui .t-pause { right: 104px; }
-    #touch-ui .t-full { right: 148px; font-size: 1rem; }
+    /* Phones: the top row sits beside the depth readout instead of above it. */
+    #touch-ui .t-top { right: calc(100px + env(safe-area-inset-right)); gap: 6px; }
+    #touch-ui .t-top .t-btn { width: 40px; height: 38px; font-size: 0.75rem; }
+    #touch-ui .t-top .t-map { width: 50px; }
+    .dc-touch .depth-panel { top: 8px; }
     #touch-ui .t-help { display: none; }
 }
 @media (min-height: 521px) and (max-height: 760px) and (pointer: coarse) {

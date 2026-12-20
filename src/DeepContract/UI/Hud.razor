@@ -462,8 +462,13 @@ else if (GameState.InShift)
         0 => "FIND", 1 => "ORDER", 2 => "AIR?", 3 => "!", _ => "!!!",
     };
 
-    private string InteractKey => GameState.ActiveDevice == InputDevice.Gamepad ? "X" : "E";
-    private string UseKey => GameState.ActiveDevice == InputDevice.Gamepad ? "RT" : "Click";
+    private string InteractKey => GameState.ActiveDevice switch
+    {
+        InputDevice.Gamepad => "X",
+        InputDevice.Touch => GameState.TouchAction.Length > 0 ? GameState.TouchAction : "ACT",
+        _ => "E",
+    };
+    private string UseKey => GameState.ActiveDevice switch { InputDevice.Gamepad => "RT", InputDevice.Touch => "USE", _ => "Click" };
 
     public void Dispose() => _timer?.Dispose();
 }

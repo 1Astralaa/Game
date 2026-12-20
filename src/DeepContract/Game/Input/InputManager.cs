@@ -18,9 +18,22 @@ namespace DeepContract.Game.Input
     /// </summary>
     public sealed class InputManager
     {
-        private const float StickDeadzone = 0.18f;
+        // Sticks are read raw (no engine dead zone) and get one round dead zone here, so small
+        // movements register and diagonals stay smooth.
+        private const float StickDeadzone = 0.12f;
+        private const float StickOuter = 0.95f;
         private const float MouseRadiansPerPixel = 0.0022f;
-        private const float StickLookSpeed = 2.8f; // radians per second at full tilt
+        /// <summary>Turning speed at full tilt, radians per second (about 170°/s), before the turn boost.</summary>
+        private const float StickLookSpeed = 3.0f;
+        /// <summary>Up/down turns a little slower than left/right, so you don't overshoot.</summary>
+        private const float StickPitchScale = 0.7f;
+        /// <summary>Held at full tilt, turning speeds up by this much (for quick about-turns).</summary>
+        private const float TurnBoost = 0.65f;
+        private const float TurnBoostDelay = 0.2f, TurnBoostRamp = 0.3f;
+        /// <summary>Time constant for easing the stick look, seconds: smooths jitter without feeling laggy.</summary>
+        private const float StickLookSmoothing = 0.045f;
+        private Vector2 _stickLook;
+        private float _edgeTime;
 
         private static readonly Buttons[] AnyButtons =
         {
@@ -38,8 +51,9 @@ namespace DeepContract.Game.Input
         private float _prevStickY, _prevStickX;
 
         // Touch: what the on-screen controls report (see touch-controls.js).
-        private const float TouchRadiansPerPixel = 0.0048f;
-        private const int TouchUp = 1, TouchDown = 2, TouchUse = 4, TouchInteract = 8, TouchDrop = 16, TouchTorch = 32, TouchPause = 128, TouchSprint = 256, TouchScan = 512;
+        private const float TouchRadiansPerPixel = 0.0050f;
+        private const float TouchStickDeadzone = 0.1f;
+        private const int TouchUp = 1, TouchDown = 2, TouchUse = 4, TouchInteract = 8, TouchDrop = 16, TouchTorch = 32, TouchMap = 64, TouchPause = 128, TouchSprint = 256, TouchScan = 512;
         private readonly double[] _touch = new double[6];
         private bool _touchSeen, _touchShown;
 
@@ -90,6 +104,18 @@ namespace DeepContract.Game.Input
             TouchBridge.SetActive(show);
         }
 
+        private bool _ctxTorch;
+        private string _ctxAction;
+
+        /// <summary>Keeps the on-screen buttons in step with the game (only calls into the page when something changed).</summary>
+        public void SetTouchContext(bool torch, string action)
+        {
+            if (!_touchSeen || (torch == _ctxTorch && action == _ctxAction)) return;
+            _ctxTorch = torch;
+            _ctxAction = action;
+            TouchBridge.SetContext(torch, action);
+        }
+
         public void SetInitialDevice(InputDevice device)
         {
             if (ActiveDevice == InputDevice.Unknown) ActiveDevice = device;
@@ -101,7 +127,7 @@ namespace DeepContract.Game.Input
             _prevKb = _kb;
             _prevPad = _pad;
             _kb = Keyboard.GetState();
-            _pad = GamePad.GetState(PlayerIndex.One);
+            _pad = GamePad.GetState(PlayerIndex.One, GamePadDeadZone.None);
             _prevMouseDown = _mouseDown;
             MouseState mouse = Mouse.GetState();
             _mouseDown = mouse.LeftButton == ButtonState.Pressed;
@@ -135,7 +161,7 @@ namespace DeepContract.Game.Input
             ReadMenu();
             PausePressed |= (touchPressed & TouchPause) != 0;
             UsePressed = UseHeld = ScanHeld = false;
-            if (!gameplayActive) return;
+            if (!gameplayActive) { _stickLook = Vector2.Zero; _edgeTime = 0f; return; }
 
             // Mouse use only counts while the pointer is locked, so the click that locks it doesn't fire.
             if (PointerLocked)
@@ -201,17 +227,34 @@ namespace DeepContract.Game.Input
                 if (PadPressed(Buttons.DPadLeft)) SlotCycle = -1;
                 if (PadPressed(Buttons.DPadRight)) SlotCycle = 1;
 
-                // Response curve: precise near the centre, fast at full tilt.
-                float speed = StickLookSpeed * settings.GamepadSensitivity * dt;
-                Look.X += Curve(rs.X) * speed;
-                Look.Y += Curve(rs.Y) * speed * invert;
+                // Response curve on the stick's tilt (not each axis, so diagonals stay round):
+                // fine aiming near the centre, fast at full tilt, and faster still if you hold it there.
+                float tilt = rs.Length();
+                Vector2 target = Vector2.Zero;
+                if (tilt > 0f)
+                {
+                    _edgeTime = tilt > 0.9f ? _edgeTime + dt : 0f;
+                    float boost = 1f + TurnBoost * MathHelper.Clamp((_edgeTime - TurnBoostDelay) / TurnBoostRamp, 0f, 1f);
+                    Vector2 dir = rs / tilt;
+                    float speed = StickLookSpeed * settings.GamepadSensitivity * Curve(tilt);
+                    target = new Vector2(dir.X * speed * boost, dir.Y * speed * StickPitchScale * invert);
+                }
+                else _edgeTime = 0f;
+                _stickLook += (target - _stickLook) * (1f - MathF.Exp(-dt / StickLookSmoothing));
+                if (target == Vector2.Zero && _stickLook.LengthSquared() < 1e-4f) _stickLook = Vector2.Zero;
+                Look += _stickLook * dt;
             }
 
             // --- Touch ---
             if (_touchSeen)
             {
-                Move.X += (float)_touch[0];
-                Move.Z += (float)_touch[1];
+                Vector2 ts = new Vector2((float)_touch[0], (float)_touch[1]);
+                float tl = ts.Length();
+                if (tl > TouchStickDeadzone) ts *= MathF.Min(1f, (tl - TouchStickDeadzone) / (1f - TouchStickDeadzone)) / tl;
+                else ts = Vector2.Zero;
+                Move.X += ts.X;
+                Move.Z += ts.Y;
+                MapPressed |= (touchPressed & TouchMap) != 0;
                 if ((touchHeld & TouchUp) != 0) Move.Y += 1f;
                 if ((touchHeld & TouchDown) != 0) Move.Y -= 1f;
                 Sprint |= (touchHeld & TouchSprint) != 0;
@@ -221,7 +264,7 @@ namespace DeepContract.Game.Input
                 DropPressed |= (touchPressed & TouchDrop) != 0;
                 ScanHeld |= (touchHeld & TouchScan) != 0;
                 TorchPressed |= (touchPressed & TouchTorch) != 0;
-                float k = TouchRadiansPerPixel * settings.MouseSensitivity;
+                float k = TouchRadiansPerPixel * settings.TouchSensitivity;
                 Look.X += (float)_touch[2] * k;
                 Look.Y -= (float)_touch[3] * k * invert;
             }
@@ -288,9 +331,11 @@ namespace DeepContract.Game.Input
             float len = v.Length();
             if (len < StickDeadzone) return Vector2.Zero;
             // Rescale so movement starts smoothly at the deadzone edge.
-            return v / len * MathHelper.Clamp((len - StickDeadzone) / (1f - StickDeadzone), 0f, 1f);
+            return v / len * MathHelper.Clamp((len - StickDeadzone) / (StickOuter - StickDeadzone), 0f, 1f);
         }
 
-        private static float Curve(float v) => MathF.Sign(v) * MathF.Pow(MathF.Abs(v), 1.6f);
+        /// <summary>Tilt 0..1 to turning speed 0..1: a mix of linear (so half tilt still turns at a useful
+        /// speed) and squared (so the first part of the throw is fine aim).</summary>
+        private static float Curve(float t) => 0.35f * t + 0.65f * t * t;
     }
 }

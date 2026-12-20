@@ -148,13 +148,23 @@
 @keyframes blink { 50% { opacity: 0; } }
 @keyframes pulse-btn { 50% { box-shadow: 0 0 26px rgba(80, 255, 150, 0.5); } }
 
-@media (max-width: 760px), (max-height: 520px) {
+/* Narrow screens: the list above the details, each with its own share of the height. */
+@media (max-width: 760px) {
     .screen { padding: 10px 12px; gap: 8px; font-size: 0.8rem; }
     .status { grid-template-columns: 1fr 1fr; }
     .status .stat:last-child { display: none; }
-    .body { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
-    .detail { max-height: 40%; }
+    .body { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1.2fr) minmax(0, 1fr); }
     .d-blurb { font-size: 0.78rem; }
+}
+
+/* Phones on their side: short but wide. Keep the list and the details side by side and drop the
+   quota / day / target strip (the HUD behind already shows it) so the list gets the height. */
+@media (max-height: 520px) {
+    .screen { height: 94vh; padding: 10px 14px 8px; gap: 8px; font-size: 0.8rem; }
+    .status { display: none; }
+    .body { grid-template-columns: 1.1fr 1fr; grid-template-rows: minmax(0, 1fr); }
+    .row { padding-top: 7px; padding-bottom: 7px; }
+    .d-blurb { font-size: 0.76rem; }
 }
 
 /* Course (tomorrow's dive site) */
