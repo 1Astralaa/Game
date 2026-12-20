@@ -6,8 +6,8 @@ using DeepContract.Game.Rendering;
 namespace DeepContract.Game.World
 {
     /// <summary>
-    /// The Company dive-support vessel <i>Quarterly Outlook</i>: the crew's home between
-    /// dives. 28 m long and 8.6 m wide, built from code in its own local space (bow towards
+    /// The Nereid dive-support vessel <i>Quarterly Outlook</i>: the crew's hub between
+    /// dives (see <see cref="HubStations"/> for the things aboard you can use). 28 m long and 8.6 m wide, built from code in its own local space (bow towards
     /// +X, waterline at y = 0), then bobbed on the waves each frame.
     ///
     /// Divers start each shift standing on the long open work deck at the back. Steps lead
@@ -46,6 +46,32 @@ namespace DeepContract.Game.World
         /// <summary>Where the winch basket hangs when it's home, and the A-frame sheave above it.</summary>
         public static readonly Vector3 BasketHomeLocal = new Vector3(-20.3f, -1.3f, 1.7f);
         public static readonly Vector3 WinchTipLocal = new Vector3(-20.3f, 6.4f, 1.7f);
+
+        // ---------- The hub: stations round the boat that you can use between dives ----------
+
+        /// <summary>Something aboard you can walk up to and use (boat space).</summary>
+        public sealed class HubStation
+        {
+            public readonly string Id, Name, Prompt, TouchVerb;
+            public readonly Vector3 Local;
+            public readonly float Reach;
+            public HubStation(string id, string name, string prompt, string verb, Vector3 local, float reach = 2.8f)
+            { Id = id; Name = name; Prompt = prompt; TouchVerb = verb; Local = local; Reach = reach; }
+        }
+
+        /// <summary>The hub stations, deck first, then the cabin, then the crew room below.</summary>
+        public static HubStation[] HubStations => _hubStations ??= new[]
+        {
+            new HubStation("guide", "SPECIMEN LAB", "Open the field guide · the specimen lab", "GUIDE", new Vector3(-7.8f, MainDeck + 1.3f, 0.95f), 3.0f),
+            new HubStation("log", "CREW LOCKERS", "Check your locker · survey log", "LOG", new Vector3(-1.8f, 2.6f, -2.4f), 3.0f),
+            new HubStation("archive", "ARCHIVE BOARD", "Read the archive board · recovered lab logs", "READ", new Vector3(-1.6f, 2.85f, 2.82f), 2.6f),
+            new HubStation("map", "CHART TABLE", "Study the chart", "MAP", new Vector3(3.85f, SheerAt(3.8f) + 1.1f, 1.05f)),
+            new HubStation("coffee", "GALLEY", "Pour a coffee", "SIP", new Vector3(4.0f, SheerAt(3.9f) + 1.2f, -2.2f), 2.0f),
+            new HubStation("gear", "WORKBENCH", "Kit out at the workbench · gear", "GEAR", new Vector3(1.5f, BelowFloor + 1.15f, -2.4f)),
+            new HubStation("bunk", "BUNKS", "Turn in for the night · end the expedition", "SLEEP", new Vector3(-1.75f, BelowFloor + 0.75f, -2.35f)),
+            new HubStation("radio", "RADIO", "Listen to the radio", "TUNE", new Vector3(-0.3f, BelowFloor + 0.92f, -0.22f), 2.0f),
+        };
+        private static HubStation[] _hubStations;
 
         // ---------- Inside: the cabin in the deckhouse, and the crew room below it ----------
 
@@ -140,7 +166,8 @@ namespace DeepContract.Game.World
             new BoundingBox(new Vector3(-0.6f, BelowFloor, -0.5f), new Vector3(0.6f, BelowFloor + 0.8f, 0.5f)),
             new BoundingBox(new Vector3(-4.3f, MainDeck, -2.5f), new Vector3(HouseAft, 3.4f, -1.3f)),              // terminal kiosk
             new BoundingBox(new Vector3(-4.3f, MainDeck, 1.4f), new Vector3(HouseAft, 2.9f, 2.4f)),                // crates
-            new BoundingBox(new Vector3(-9.6f, MainDeck, 1.0f), new Vector3(-6.0f, 4.0f, 3.4f)),                   // container
+            new BoundingBox(new Vector3(-9.6f, MainDeck, 0.9f), new Vector3(-6.0f, 4.0f, 3.4f)),                   // container (the specimen lab)
+            new BoundingBox(new Vector3(-14.2f, MainDeck, 2.45f), new Vector3(-12.05f, 2.5f, 3.1f)),               // deck chairs and cool box
             new BoundingBox(new Vector3(-10.6f, MainDeck, -3.95f), new Vector3(-6.0f, 3.0f, -3.2f)),               // tank rack + reel
             new BoundingBox(new Vector3(-16.0f, MainDeck, 0.9f), new Vector3(-14.9f, 2.5f, 2.6f)),                 // winch drum
             new BoundingBox(new Vector3(-16.75f, MainDeck, 3.0f), new Vector3(-15.95f, 2.6f, 4.4f)),               // A-frame feet
@@ -712,6 +739,57 @@ namespace DeepContract.Game.World
                 b.AddBoxFromTo(new Vector3(x, d + 0.1f, 3.37f), new Vector3(x + 0.12f, d + 2.3f, 3.43f), rib);
             }
             b.AddBoxFromTo(new Vector3(-9.62f, d + 0.2f, 1.2f), new Vector3(-9.58f, d + 2.2f, 3.2f), Palette.Grating);
+            // It's the specimen lab now: three lit tank windows in its inboard side, a door, and a sign.
+            Color tank = new Color(36, 132, 140, 250);
+            Color tankDeep = new Color(16, 70, 96, 250);
+            for (int i = 0; i < 3; i++)
+            {
+                float x0 = -9.35f + i * 1.05f;
+                b.AddBoxFromTo(new Vector3(x0 - 0.06f, d + 0.55f, 0.93f), new Vector3(x0 + 0.86f, d + 1.95f, 0.98f), Palette.DarkMetal);
+                b.AddBoxFromTo(new Vector3(x0, d + 0.6f, 0.92f), new Vector3(x0 + 0.8f, d + 1.3f, 0.95f), tankDeep);
+                b.AddBoxFromTo(new Vector3(x0, d + 1.3f, 0.92f), new Vector3(x0 + 0.8f, d + 1.9f, 0.95f), tank);
+                // A specimen in each: a dark body with a tail, and kelp at the bottom.
+                float sx = x0 + 0.28f + i * 0.06f, sy = d + 1.15f + (i % 2) * 0.22f;
+                Color body = i == 1 ? new Color(220, 110, 60, 250) : new Color(200, 236, 230, 250);
+                b.AddBoxFromTo(new Vector3(sx, sy, 0.905f), new Vector3(sx + 0.26f, sy + 0.1f, 0.915f), body);
+                b.AddBoxFromTo(new Vector3(sx + 0.26f, sy - 0.03f, 0.905f), new Vector3(sx + 0.34f, sy + 0.13f, 0.915f), body);
+                for (int k = 0; k < 3; k++)
+                    b.AddBoxFromTo(new Vector3(x0 + 0.08f + k * 0.12f, d + 0.6f, 0.91f), new Vector3(x0 + 0.11f + k * 0.12f, d + 0.8f + k * 0.07f, 0.915f), new Color(60, 150, 80, 250));
+                for (int k = 0; k < 4; k++)
+                    b.AddBoxFromTo(new Vector3(x0 + 0.63f + (k % 2) * 0.03f, d + 0.7f + k * 0.28f, 0.905f), new Vector3(x0 + 0.655f + (k % 2) * 0.03f, d + 0.725f + k * 0.28f, 0.912f), new Color(190, 240, 240, 250));
+            }
+            b.AddBoxFromTo(new Vector3(-6.2f, d + 2.0f, 0.9f), new Vector3(-6.1f, d + 2.15f, 1.0f), new Color(80, 255, 160, 250)); // status lamp
+            b.AddBoxFromTo(new Vector3(-9.4f, d + 2.05f, 0.94f), new Vector3(-6.9f, d + 2.3f, 0.97f), Palette.HullNavy);   // sign
+            b.AddBoxFromTo(new Vector3(-9.3f, d + 2.12f, 0.93f), new Vector3(-7.0f, d + 2.23f, 0.94f), Palette.CompanyYellow);
+
+            // A pair of folding chairs and a cool box by the tanks: the crew's spot in the sun.
+            const float cz = 2.75f;
+            foreach (float cx in new[] { -13.9f, -13.0f })
+            {
+                b.AddBoxFromTo(new Vector3(cx - 0.3f, d + 0.4f, cz - 0.3f), new Vector3(cx + 0.3f, d + 0.45f, cz + 0.3f), Palette.SafetyOrange);
+                b.AddBoxFromTo(new Vector3(cx - 0.3f, d + 0.45f, cz + 0.25f), new Vector3(cx + 0.3f, d + 1.05f, cz + 0.3f), Palette.SafetyOrange);
+                foreach (float lx in new[] { -0.27f, 0.27f })
+                    b.AddBoxFromTo(new Vector3(cx + lx - 0.02f, d, cz - 0.28f), new Vector3(cx + lx + 0.02f, d + 0.42f, cz + 0.28f), Palette.DarkMetal);
+            }
+            b.AddBoxFromTo(new Vector3(-12.5f, d, 2.55f), new Vector3(-12.1f, d + 0.4f, 2.95f), Palette.HullWhite);
+            b.AddBoxFromTo(new Vector3(-12.52f, d + 0.4f, 2.53f), new Vector3(-12.08f, d + 0.46f, 2.97f), Palette.HullRed);
+
+            // String lights from the deckhouse to the A-frame, glowing warm.
+            Color bulb = new Color(255, 214, 140, 250);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 a = new Vector3(HouseAft - 0.1f, HouseRoof - 0.1f, side * 2.7f);
+                Vector3 c = new Vector3(-16.3f, d + 3.6f, side * 3.4f);
+                Vector3 prev = a;
+                for (int i = 1; i <= 16; i++)
+                {
+                    float u = i / 16f;
+                    Vector3 p = Vector3.Lerp(a, c, u) - new Vector3(0f, MathF.Sin(u * MathF.PI) * 0.9f, 0f);
+                    Shapes.Prism(b, prev, p, 0.012f, 0.012f, 3, Palette.DarkMetal);
+                    if (i < 16) b.AddBoxFromTo(p - new Vector3(0.06f, 0.12f, 0.06f), p + new Vector3(0.06f, -0.02f, 0.06f), bulb);
+                    prev = p;
+                }
+            }
 
             // Rack of dive tanks along the port rail, and a hose reel at its end.
             b.AddBoxFromTo(new Vector3(-9.6f, d, -3.9f), new Vector3(-6.0f, d + 0.12f, -3.25f), Palette.DarkMetal);
@@ -856,6 +934,21 @@ namespace DeepContract.Game.World
             b.AddBoxFromTo(new Vector3(-0.7f, d + 0.78f, 0.15f), new Vector3(-0.62f, d + 0.88f, 0.23f), Palette.SafetyOrange);
             b.AddBoxFromTo(new Vector3(-1.05f, d + 0.78f, -0.05f), new Vector3(-0.9f, d + 0.8f, 0.05f), Palette.HullRed);
 
+            // The archive board on the starboard wall: cork, pinned pages, a Company notice.
+            b.AddBoxFromTo(new Vector3(-2.6f, 2.35f, inH - 0.04f), new Vector3(-0.6f, 3.35f, inH - 0.01f), Wood);
+            b.AddBoxFromTo(new Vector3(-2.5f, 2.45f, inH - 0.05f), new Vector3(-0.7f, 3.25f, inH - 0.04f), new Color(176, 132, 84));
+            {
+                var rng = new Random(7);
+                for (int i = 0; i < 9; i++)
+                {
+                    float px = -2.4f + (i % 3) * 0.6f + (float)rng.NextDouble() * 0.12f;
+                    float py = 2.55f + (i / 3) * 0.24f + (float)rng.NextDouble() * 0.05f;
+                    Color paper = i == 4 ? Palette.CompanyYellow : i % 4 == 1 ? new Color(200, 220, 226) : Palette.HullWhite;
+                    b.AddBoxFromTo(new Vector3(px, py, inH - 0.06f), new Vector3(px + 0.34f, py + 0.2f, inH - 0.05f), paper);
+                    b.AddBoxFromTo(new Vector3(px + 0.15f, py + 0.16f, inH - 0.07f), new Vector3(px + 0.19f, py + 0.2f, inH - 0.06f), Palette.HullRed);
+                }
+            }
+
             // The galley counter along the fore wall, with the coffee machine.
             float gd = SheerAt(3.9f);
             b.AddBoxFromTo(new Vector3(3.6f, d, -inH), new Vector3(inF, gd + 0.92f, -0.4f), Palette.HullNavy);
@@ -986,6 +1079,11 @@ namespace DeepContract.Game.World
             b.AddBoxFromTo(new Vector3(-0.55f, f + 0.72f, -0.45f), new Vector3(0.55f, f + 0.78f, 0.45f), Wood);
             b.AddBoxFromTo(new Vector3(-0.05f, f, -0.05f), new Vector3(0.05f, f + 0.72f, 0.05f), Palette.DarkMetal);
             b.AddBoxFromTo(new Vector3(0.15f, f + 0.78f, 0.1f), new Vector3(0.3f, f + 0.95f, 0.25f), Palette.Lamp);
+            // The radio: crackles with Nereid traffic and other boats.
+            b.AddBoxFromTo(new Vector3(-0.5f, f + 0.78f, -0.38f), new Vector3(-0.1f, f + 1.0f, -0.08f), Palette.DarkMetal);
+            b.AddBoxFromTo(new Vector3(-0.45f, f + 0.84f, -0.07f), new Vector3(-0.25f, f + 0.95f, -0.06f), new Color(255, 170, 60, 250));
+            b.AddBoxFromTo(new Vector3(-0.2f, f + 0.85f, -0.07f), new Vector3(-0.14f, f + 0.93f, -0.05f), Palette.HullWhite);
+            Shapes.Prism(b, new Vector3(-0.15f, f + 1.0f, -0.3f), new Vector3(-0.1f, f + 1.45f, -0.35f), 0.008f, 0.008f, 3, Palette.DarkMetal);
             foreach (float x in new[] { -1.8f, 1.2f })
             {
                 b.AddBoxFromTo(new Vector3(x - 0.01f, c - 0.25f, -0.01f), new Vector3(x + 0.01f, c, 0.01f), Palette.BootTop);

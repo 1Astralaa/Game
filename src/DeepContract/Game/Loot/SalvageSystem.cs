@@ -12,7 +12,7 @@ using DeepContract.Game.World;
 namespace DeepContract.Game.Loot
 {
     /// <summary>What pressing interact would do right now.</summary>
-    public enum InteractKind { None, PickUp, Terminal, Deposit, BasketTake, BasketLoad, BasketSend, Helm }
+    public enum InteractKind { None, PickUp, Terminal, Deposit, BasketTake, BasketLoad, BasketSend, Helm, Station }
 
     /// <summary>
     /// The salvage loop: looking at things, picking up, dropping, using tools, handing
@@ -43,6 +43,10 @@ namespace DeepContract.Game.Loot
 
         public InteractKind TargetKind { get; private set; }
         public WorldItem TargetItem { get; private set; }
+        /// <summary>The hub station being looked at (with <see cref="InteractKind.Station"/>), or null.</summary>
+        public Boat.HubStation TargetStation { get; private set; }
+        /// <summary>A hub station that was just used, for the game to act on (then cleared).</summary>
+        public Boat.HubStation UsedStation;
         /// <summary>Description of the current interaction (without the key), e.g. "Pick up Gold Bar · 312 RP · 12 kg".</summary>
         public string Prompt { get; private set; } = "";
         private long _promptKey = -1;
@@ -127,10 +131,26 @@ namespace DeepContract.Game.Loot
             }
 
             Matrix boat = world.Boat.World;
-            Consider(Vector3.Transform(TerminalLocal, boat), 3.6f, 0.55f, InteractKind.Terminal, null);
+            // The kiosk is outside the deckhouse: not usable through its wall from the cabin or the crew room.
+            Vector3 eyeLocal = Vector3.Transform(eye, world.Boat.Inverse);
+            bool indoors = Boat.InBelowDeck(eyeLocal.X, eyeLocal.Z);
+            bool eyeBelow = eyeLocal.Y < Boat.MainDeck + 0.3f;
+            if (!indoors)
+                Consider(Vector3.Transform(TerminalLocal, boat), 3.6f, 0.55f, InteractKind.Terminal, null);
             Consider(Vector3.Transform(Boat.HelmLocal, boat), 2.6f, 0.6f, InteractKind.Helm, null);
             if (Inventory.SalvageCount > 0)
                 Consider(Vector3.Transform(DepositLocal, boat), 4.2f, 0.4f, InteractKind.Deposit, null);
+            Boat.HubStation station = null;
+            if (diver.OnBoat)
+                foreach (Boat.HubStation st in Boat.HubStations)
+                {
+                    // Not through the deck: crew-room stations from the cabin, or the other way.
+                    if ((st.Local.Y < Boat.MainDeck - 0.2f) != eyeBelow) continue;
+                    InteractKind before = kind;
+                    float beforeScore = bestScore;
+                    Consider(Vector3.Transform(st.Local, boat), st.Reach, 0.55f, InteractKind.Station, null);
+                    if (bestScore != beforeScore && kind == InteractKind.Station) station = st;
+                }
 
             Basket basket = Items.Basket;
             if (basket.Phase == BasketPhase.Home)
@@ -143,6 +163,7 @@ namespace DeepContract.Game.Loot
 
             TargetKind = kind;
             TargetItem = best;
+            TargetStation = kind == InteractKind.Station ? station : null;
             BuildPrompt();
 
             void Consider(Vector3 point, float reach, float minCos, InteractKind k, WorldItem item)
@@ -176,6 +197,9 @@ namespace DeepContract.Game.Loot
                 }
                 case InteractKind.Terminal: SetPrompt(2, "Use the Nereid field station"); break;
                 case InteractKind.Helm: SetPrompt(7, "Read today's survey orders"); break;
+                case InteractKind.Station:
+                    SetPrompt(8 + Array.IndexOf(Boat.HubStations, TargetStation) * 16L, TargetStation.Prompt);
+                    break;
                 case InteractKind.Deposit:
                     SetPrompt(3 + (Inventory.SalvageValue + Inventory.SalvageCount * 1000000L) * 16L,
                         $"Catalogue finds · {Inventory.SalvageCount} item{(Inventory.SalvageCount == 1 ? "" : "s")} · {Inventory.SalvageValue} RP");
@@ -234,6 +258,10 @@ namespace DeepContract.Game.Loot
                     _state.TerminalOpen = true;
                     _state.TerminalIndex = ShopCatalog.All.Length;
                     _state.TerminalMessage = "Today's survey orders are pinned up by the helm.";
+                    break;
+
+                case InteractKind.Station:
+                    UsedStation = TargetStation;
                     break;
 
                 case InteractKind.Deposit:

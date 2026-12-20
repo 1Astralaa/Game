@@ -406,8 +406,19 @@ namespace DeepContract.Game.Creatures
         public string Describe()
         {
             var sb = new System.Text.StringBuilder();
+            var colliders = W.World?.Colliders;
             foreach (var c in All)
-                sb.AppendLine(FormattableString.Invariant($"{c.Def.Kind},{c.Position.X:0.0},{c.Position.Y:0.0},{c.Position.Z:0.0},{c.State},{(c.Target != null ? "T" : "-")},{c.NearBoatSeconds:0}"));
+            {
+                // How far the walls would push it out: anything much above zero means it's stuck in one.
+                float embedded = 0f;
+                if (colliders != null)
+                {
+                    Vector3 p = c.Position, v = Vector3.Zero;
+                    colliders.Resolve(ref p, 0.3f, ref v);
+                    embedded = Vector3.Distance(p, c.Position);
+                }
+                sb.AppendLine(FormattableString.Invariant($"{c.Def.Kind},{c.Position.X:0.0},{c.Position.Y:0.0},{c.Position.Z:0.0},{c.State},{(c.Target != null ? "T" : "-")},{c.NearBoatSeconds:0},emb={embedded:0.00}"));
+            }
             return sb.ToString();
         }
 

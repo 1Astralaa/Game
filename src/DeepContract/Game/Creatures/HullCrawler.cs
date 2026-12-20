@@ -25,7 +25,8 @@ namespace DeepContract.Game.Creatures
         public HullCrawler(Wreck wreck, int seed) : base(CreatureCatalog.HullCrawler, Vector3.Zero, seed)
         {
             _wreck = wreck;
-            Home = wreck.ToWorld(new Vector3(0f, Wreck.FloorTop + 0.3f, 0f));
+            // Start on open floor: the middle of a lab is taken up by its bench.
+            Home = wreck.ToWorld(OpenFloorSpot(wreck, seed) + new Vector3(0f, 0.3f, 0f));
             Position = Home;
             _goal = Home;
             SetState(CreatureState.Patrol);
@@ -128,15 +129,54 @@ namespace DeepContract.Game.Creatures
 
         private Vector3 PatrolPoint()
         {
-            // Inside the hull most of the time, sometimes around the outside.
+            // Inside the hull most of the time (on the floor, never on a bench or shelf), sometimes around the outside.
             if (_wreck.LootSpots.Count > 0 && Rng.Chance(0.7f))
-                return _wreck.ToWorld(_wreck.LootSpots[Rng.RangeInt(0, _wreck.LootSpots.Count)]) + new Vector3(0f, 0.3f, 0f);
+            {
+                Vector3 spot = _wreck.LootSpots[Rng.RangeInt(0, _wreck.LootSpots.Count)];
+                if (spot.Y <= Wreck.FloorTop + 0.01f) return _wreck.ToWorld(spot) + new Vector3(0f, 0.3f, 0f);
+            }
             return WanderPoint(_wreck.Length * 0.8f, 0.3f, 1.2f);
         }
+
+        /// <summary>A loot spot on the floor (wreck space), or the middle if there's none.</summary>
+        private static Vector3 OpenFloorSpot(Wreck w, int seed)
+        {
+            int n = w.LootSpots.Count;
+            for (int i = 0; i < n; i++)
+            {
+                Vector3 s = w.LootSpots[(int)(((long)i + (long)seed * 3L) % n + n) % n];
+                if (s.Y <= Wreck.FloorTop + 0.01f) return s;
+            }
+            return new Vector3(0f, Wreck.FloorTop, w.IsLab ? 1.2f : 0f);
+        }
+
+        private const float BodyRadius = 0.42f, HeadRadius = 0.3f;
+        private float _blocked;
 
         protected override void Integrate(float dt)
         {
             base.Integrate(dt);
+
+            // Walls, benches and lockers are solid: push the body and the head back out of them
+            // (creatures otherwise swim through scenery), and find somewhere else to go if it's
+            // been walking into one for a while.
+            var colliders = W.World.Colliders;
+            Vector3 before = Position;
+            bool hit = colliders.Resolve(ref Position, BodyRadius, ref Velocity);
+            Vector3 fwd = Forward; fwd.Y = 0f;
+            if (fwd.LengthSquared() > 1e-4f)
+            {
+                fwd.Normalize();
+                Vector3 head = Position + fwd * 0.6f, headBefore = head;
+                if (colliders.Resolve(ref head, HeadRadius, ref Velocity)) { Position += head - headBefore; hit = true; }
+            }
+            _blocked = hit && Vector3.DistanceSquared(before, Position) > 1e-6f ? _blocked + dt : MathF.Max(0f, _blocked - dt);
+            if (_blocked > 1.5f && (State == CreatureState.Patrol || State == CreatureState.Idle))
+            {
+                _goal = PatrolPoint();
+                _blocked = 0f;
+            }
+
             // Hug the wreck floor when inside the hull.
             if (_wreck.Contains(Position, 0f))
             {

@@ -107,6 +107,12 @@ void main()
         col += vec3(1.0, 0.95, 0.82) * spec;
         float foam = smoothstep(0.78, 1.0, crest) * smoothstep(0.45, 0.8, seaNoise(p * 1.6 + vec2(uTime * 0.3, -uTime * 0.2)));
         col = mix(col, vec3(0.86, 0.92, 0.94), foam * 0.45 * near);
+        // Gusts darken and lighten broad patches of the sea, and the odd whitecap breaks
+        // on a crest further out.
+        float gust = seaNoise(p * 0.025 + vec2(uTime * 0.012, uTime * 0.007));
+        col *= 0.9 + 0.2 * gust;
+        float cap = smoothstep(0.84, 0.97, seaNoise(p * 0.11 + vec2(uTime * 0.05, uTime * 0.03))) * smoothstep(0.55, 0.95, crest);
+        col = mix(col, vec3(0.9, 0.94, 0.96), cap * 0.6);
     }
     col = applyFog(col, vWorldPos) + torchScatter(vd, dist);
     fragColor = vec4(col, 1.0);
@@ -185,17 +191,31 @@ void main()
     }
     else if (dir.y >= 0.0)
     {
-        col = mix(uSkyHorizon, uSkyZenith, pow(dir.y, 0.6));
+        col = mix(uSkyHorizon, uSkyZenith, pow(dir.y, 0.55));
         float sun = max(dot(dir, -uSunDir), 0.0);
-        // Soft drifting clouds, flattened towards the horizon.
-        vec2 cp = dir.xz / (dir.y + 0.12) * 2.2 + vec2(uTime * 0.012, uTime * 0.004);
-        float c = seaNoise(cp) * 0.55 + seaNoise(cp * 2.1 + 3.7) * 0.3 + seaNoise(cp * 4.3 + 7.1) * 0.15;
-        float cloud = smoothstep(0.5, 0.78, c) * smoothstep(0.0, 0.18, dir.y);
-        vec3 cloudCol = mix(vec3(0.95, 0.96, 0.98), uSkyHorizon * 1.05, 0.25) * (0.85 + 0.25 * pow(sun, 4.0));
-        col = mix(col, cloudCol, cloud * 0.85);
-        col += vec3(1.0, 0.92, 0.75) * (pow(sun, 400.0) * 2.0 * (1.0 - cloud) + pow(sun, 12.0) * 0.25);
-        // A pale haze band at the horizon.
-        col = mix(col, uSkyHorizon * 1.08, (1.0 - smoothstep(0.0, 0.08, dir.y)) * 0.5);
+        // Cumulus: several octaves of noise on a flat cloud deck, shaded darker underneath and
+        // on the side away from the sun, with a bright rim where the sun shines through.
+        vec2 wind = vec2(uTime * 0.010, uTime * 0.004);
+        vec2 cp = dir.xz / (dir.y + 0.1) * 1.7 + wind;
+        float n1 = seaNoise(cp) * 0.5 + seaNoise(cp * 2.03 + 3.7) * 0.25 + seaNoise(cp * 4.1 + 7.1) * 0.15 + seaNoise(cp * 8.3 + 1.3) * 0.1;
+        vec2 toSun = normalize(-uSunDir.xz + vec2(0.0001));
+        vec2 cs = cp + toSun * 0.18;
+        float n2 = seaNoise(cs) * 0.5 + seaNoise(cs * 2.03 + 3.7) * 0.25 + seaNoise(cs * 4.1 + 7.1) * 0.15 + seaNoise(cs * 8.3 + 1.3) * 0.1;
+        float cover = smoothstep(0.47, 0.72, n1) * smoothstep(0.0, 0.2, dir.y);
+        float shade = clamp(0.55 + (n1 - n2) * 3.5, 0.0, 1.0);
+        vec3 cloudLit = vec3(1.0, 0.99, 0.96);
+        vec3 cloudDark = mix(uSkyHorizon, vec3(0.55, 0.6, 0.68), 0.6);
+        vec3 cloudCol = mix(cloudDark, cloudLit, shade) + vec3(1.0, 0.9, 0.7) * pow(sun, 6.0) * (1.0 - cover) * 0.6;
+        // Wispy cirrus higher up: long thin streaks.
+        vec2 hp = dir.xz / (dir.y + 0.25) * 0.9 + wind * 0.6;
+        float ci = seaNoise(vec2(hp.x * 0.6, hp.y * 3.2)) * 0.6 + seaNoise(vec2(hp.x * 1.3, hp.y * 6.0) + 5.0) * 0.4;
+        float cirrus = smoothstep(0.58, 0.9, ci) * smoothstep(0.05, 0.4, dir.y) * 0.35;
+        col = mix(col, vec3(0.96, 0.97, 1.0), cirrus);
+        col = mix(col, cloudCol, cover * 0.92);
+        // The sun: a hard disc, a warm glow and a wide soft halo.
+        col += vec3(1.0, 0.93, 0.78) * (pow(sun, 700.0) * 3.0 * (1.0 - cover) + pow(sun, 28.0) * 0.35 + pow(sun, 4.0) * 0.08);
+        // Haze thickening towards the horizon.
+        col = mix(col, uSkyHorizon * 1.06, (1.0 - smoothstep(0.0, 0.12, dir.y)) * 0.6);
     }
     else
     {

@@ -342,7 +342,7 @@ else if (GameState.InShift)
             </div>
         }
 
-        @if (!GameState.TerminalOpen && !GameState.Paused)
+        @if (!GameState.OverlayOpen && !GameState.Paused)
         {
             @if (GameState.OnBoat || GameState.ShiftElapsed < HintSeconds)
             {
@@ -382,7 +382,7 @@ else if (GameState.InShift)
     private static string FormatSeconds(float s) => $"{(int)s / 60}:{(int)s % 60:00}";
 
     private const float ReceiptSeconds = 7f;
-    private bool ReceiptVisible => GameState.Receipt != null && GameState.GameTime - GameState.ReceiptAt < ReceiptSeconds && !GameState.TerminalOpen;
+    private bool ReceiptVisible => GameState.Receipt != null && GameState.GameTime - GameState.ReceiptAt < ReceiptSeconds && !GameState.OverlayOpen;
     private bool ToastVisible => GameState.Toast.Length > 0 && GameState.GameTime - GameState.ToastAt < ToastSeconds;
 
     private float O2Fraction => GameState.OxygenCapacity > 0 ? GameState.Oxygen / GameState.OxygenCapacity : 0f;

@@ -435,6 +435,20 @@ html, body {
     pointer-events: none;
 }
 .name-tag .dist { margin-left: 6px; opacity: 0.6; font-size: 0.7rem; }
+.station-tag {
+    position: absolute;
+    transform: translate(-50%, -100%);
+    padding: 1px 6px;
+    font-family: var(--dc-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+    color: rgba(255, 255, 255, 0.78);
+    background: rgba(4, 16, 24, 0.42);
+    border-left: 2px solid rgba(255, 204, 51, 0.6);
+    pointer-events: none;
+}
+.station-tag.on { color: #fff; background: rgba(4, 16, 24, 0.7); border-left-color: #ffcc33; }
 .paper .hint.waiting { font-size: 0.9rem; opacity: 0.8; margin-top: 14px; font-style: italic; }
 
 /* ---------- Touch controls (phones and tablets) ---------- */
@@ -1186,3 +1200,13 @@ html, body {
     .dc-menu:has(> .back-btn) { padding-top: 70px; }
 }
 @media (pointer: coarse) { .back-btn .key { display: none; } }
+
+/* ---------- Hub panels opened from stations aboard ---------- */
+.hub-overlay .hub-where {
+    font-family: var(--dc-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.1em;
+    color: #ffcc33;
+    margin-bottom: 8px;
+    text-align: center;
+}

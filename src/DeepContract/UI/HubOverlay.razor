@@ -1,0 +1,59 @@
+@inherits MenuBase
+@using DeepContract.Game.Company
+
+@* A panel opened from a station aboard the boat: the field guide (specimen lab), the lab archive
+   (archive board) or the survey log (crew lockers). Gameplay waits behind it, like the terminal. *@
+
+@if (Visible)
+{
+    <div class="dc-menu pause hub-overlay">
+        <BackButton OnClick="Close" To="the boat" />
+        @switch (GameState.HubPanel)
+        {
+            case "guide":
+                <div class="hub-where">SPECIMEN LAB · @Bestiary.FoundCount(GameState.Settings) / @Bestiary.Total species on file</div>
+                <BestiaryPanel @ref="_bestiary" OnBack="Close" />
+                break;
+            case "archive":
+                <div class="hub-where">ARCHIVE BOARD · logs recovered from the old Nereid labs</div>
+                <ArchivePanel @ref="_archive" OnBack="Close" />
+                break;
+            case "log":
+                <div class="hub-where">CREW LOCKERS · your best surveys</div>
+                <div class="dc-panel">
+                    <BestRunsPanel OnBack="Close" />
+                </div>
+                break;
+        }
+    </div>
+}
+
+@code {
+    private BestiaryPanel _bestiary;
+    private ArchivePanel _archive;
+
+    protected override bool Visible => GameState.InShift && GameState.HubPanel.Length > 0 && !GameState.Dead;
+
+    protected override void OnNav(NavKey key)
+    {
+        switch (GameState.HubPanel)
+        {
+            case "guide":
+                if (_bestiary != null && _bestiary.Nav(key)) Close();
+                break;
+            case "archive":
+                if (_archive != null && _archive.Nav(key)) Close();
+                break;
+            default:
+                if (key == NavKey.Back || key == NavKey.Select) Close();
+                break;
+        }
+    }
+
+    private void Close()
+    {
+        GameState.HubPanel = "";
+        // A click is a user gesture: take the mouse back straight away.
+        if (GameState.ActiveDevice == DeepContract.Game.Core.InputDevice.KeyboardMouse) DeepContract.Game.Input.BrowserInput.RequestLock();
+    }
+}

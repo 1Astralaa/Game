@@ -29,6 +29,9 @@ namespace DeepContract.Game.Rendering
         /// <summary>Distance at which unlit geometry is fully fogged this frame.</summary>
         public float Visibility { get; private set; }
 
+        /// <summary>The colour distance fades things to above water (the sky at the horizon).</summary>
+        public static readonly Vector3 Haze = new Vector3(178, 206, 222) / 255f;
+
         public void Compute(FrameEnvironment env, Camera camera, float time, float torchPower, Vector3 torchDir)
         {
             env.CamPos = camera.Position;
@@ -46,7 +49,7 @@ namespace DeepContract.Game.Rendering
             env.DepthLight = new Vector4(26f, 42f, 0.018f, 0f);
             env.Caustics = new Vector4(0.6f, 0.38f, 1.2f, 0f);
             env.SkyZenith = new Vector3(64, 124, 196) / 255f;
-            env.SkyHorizon = new Vector3(178, 206, 222) / 255f;
+            env.SkyHorizon = Haze;
             env.SeaColor = new Vector3(18, 66, 92) / 255f;
 
             if (env.Underwater)
